@@ -30,7 +30,7 @@
           </Button>
           <Popover v-model:open="showCropPopover">
             <PopoverTrigger as-child>
-              <Button variant="outline" class="flex-1 h-7 w-7 p-0">
+              <Button variant="outline" class="flex-1 h-7 w-7 p-0 text-muted-foreground">
                 <IconDown class="w-3 h-3" />
               </Button>
             </PopoverTrigger>

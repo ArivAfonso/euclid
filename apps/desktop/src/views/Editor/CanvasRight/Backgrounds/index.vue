@@ -11,7 +11,7 @@
       <div class="grid grid-cols-2 gap-2">
         <!-- Color picker on left for popover overflow -->
         <div class="space-y-1" v-if="background.fillType === 0">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><Palette class="h-2.5 w-2.5" />Color</Label>
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Palette class="h-2.5 w-2.5" />Color</Label>
           <Popover>
             <PopoverTrigger as-child>
               <Button variant="outline" class="h-7 px-2 w-full justify-start transition-all">
@@ -31,7 +31,7 @@
         </div>
 
         <div class="space-y-1" v-else-if="background.fillType === 1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><Maximize class="h-2.5 w-2.5" />Size</Label>
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Maximize class="h-2.5 w-2.5" />Size</Label>
           <Select v-model="background.imageSize" @update:model-value="changeImageSize">
             <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
               <SelectValue placeholder="Select size" />
@@ -50,7 +50,7 @@
         </div>
 
         <div class="space-y-1" v-else-if="background.fillType === 2">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><Paintbrush class="h-2.5 w-2.5" />Type</Label>
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Paintbrush class="h-2.5 w-2.5" />Type</Label>
           <Select v-model="background.gradientType" @update:model-value="changeGradientType">
             <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
               <SelectValue placeholder="Select type" />
@@ -69,7 +69,7 @@
         </div>
 
         <div class="space-y-1" v-else-if="background.fillType === 3">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><SlidersHorizontal class="h-2.5 w-2.5" />Mode</Label>
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><SlidersHorizontal class="h-2.5 w-2.5" />Mode</Label>
           <Select v-model="gridColorMode" @update:model-value="(val) => val && changeGridColorMode(val as 'interpolateLinear' | 'sparkle' | 'shadows')">
             <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
               <SelectValue placeholder="Select mode" />
@@ -92,7 +92,7 @@
 
         <!-- Mode always on right -->
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><SlidersHorizontal class="h-2.5 w-2.5" />Mode</Label>
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><SlidersHorizontal class="h-2.5 w-2.5" />Mode</Label>
           <Select v-model="background.fillType" @update:model-value="(val) => val !== undefined && changeBackgroundType(val as number)">
             <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
               <SelectValue placeholder="Select mode" />
@@ -145,7 +145,7 @@
       <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><Blend class="h-2.5 w-2.5" />Opacity</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Blend class="h-2.5 w-2.5" />Opacity</Label>
             <span class="text-[10px] text-muted-foreground font-mono">{{ gradientOpacity.toFixed(2) }}</span>
           </div>
           <Slider
@@ -161,7 +161,7 @@
       <div v-if="background.gradientType === 'linear'" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><RotateCw class="h-2.5 w-2.5" />Angle</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><RotateCw class="h-2.5 w-2.5" />Angle</Label>
             <span class="text-[10px] text-muted-foreground font-mono">{{ gradientRotate }}°</span>
           </div>
           <Slider
@@ -177,7 +177,7 @@
       <div v-if="background.gradientType === 'linear'" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Offset X</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Offset X</Label>
             <span class="text-[10px] text-muted-foreground font-mono">{{ gradientOffsetX.toFixed(2) }}</span>
           </div>
           <Slider
@@ -193,7 +193,7 @@
       <div v-else class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Offset X</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Offset X</Label>
             <span class="text-[10px] text-muted-foreground font-mono">{{ gradientOffsetX.toFixed(2) }}</span>
           </div>
           <Slider
@@ -207,7 +207,7 @@
 
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><MoveVertical class="h-2.5 w-2.5" />Offset Y</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveVertical class="h-2.5 w-2.5" />Offset Y</Label>
             <span class="text-[10px] text-muted-foreground font-mono">{{ gradientOffsetY.toFixed(2) }}</span>
           </div>
           <Slider
@@ -250,7 +250,7 @@
       <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Strength</Label>
+            <Label class="text-[10px] text-muted-foreground">Strength</Label>
             <span class="text-[10px] text-muted-foreground font-mono">{{ gridStrengthRef.toFixed(2) }}</span>
           </div>
           <Slider
@@ -264,7 +264,7 @@
 
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Variance</Label>
+            <Label class="text-[10px] text-muted-foreground">Variance</Label>
             <span class="text-[10px] text-muted-foreground font-mono">{{ gridVarianceRef.toFixed(2) }}</span>
           </div>
           <Slider
@@ -278,7 +278,7 @@
 
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Size</Label>
+            <Label class="text-[10px] text-muted-foreground">Size</Label>
             <span class="text-[10px] text-muted-foreground font-mono">{{ gridSizeRef.toFixed(2) }}</span>
           </div>
           <Slider
@@ -298,22 +298,22 @@
 
       <div class="flex gap-1">
         <Button
-          :variant="isGridLibData ? 'default' : 'outline'"
-          class="flex-1 text-[10px] h-6 px-2"
+          :variant="isGridLibData ? 'secondary' : 'outline'"
+          :class="['flex-1 text-[10px] h-6 px-2', isGridLibData ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
           @click="isGridLibData = true"
         >
           Color Select
         </Button>
         <Button
-          :variant="!isGridLibData ? 'default' : 'outline'"
-          class="flex-1 text-[10px] h-6 px-2"
+          :variant="!isGridLibData ? 'secondary' : 'outline'"
+          :class="['flex-1 text-[10px] h-6 px-2', !isGridLibData ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
           @click="isGridLibData = false"
         >
           Customize
         </Button>
         <Button
           variant="outline"
-          class="h-6 w-6 p-0 flex-shrink-0"
+          class="h-6 w-6 p-0 flex-shrink-0 text-muted-foreground"
           v-if="isGridLibData"
           @click="generateGridBackgroundRandColor"
           title="Random Colors"
@@ -322,7 +322,7 @@
         </Button>
         <Button
           variant="outline"
-          class="h-6 w-6 p-0 flex-shrink-0"
+          class="h-6 w-6 p-0 flex-shrink-0 text-muted-foreground"
           v-else
           @click="showGridColorSelf"
           title="Add Custom Colors"

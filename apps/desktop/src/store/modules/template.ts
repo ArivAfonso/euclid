@@ -69,6 +69,13 @@ const collectTemplateFonts = (templates: Template[]) => {
         collectFromObjects((obj as any).objects as Template['objects'])
       }
 
+      // Tables serialize their cells' text styles in cellData.
+      if (type === 'table' && Array.isArray((obj as any).cellData)) {
+        collectFromObjects(
+          ((obj as any).cellData as any[]).map((cell) => ({ ...cell, type: 'textbox' })) as Template['objects'],
+        )
+      }
+
       if (type === 'textbox' || type === 'text' || type === 'i-text') {
         const family = (obj as any).fontFamily as string | undefined
         if (!family) return

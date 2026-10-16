@@ -15,7 +15,7 @@
       
       <!-- Expression Display -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><FunctionSquare class="h-2.5 w-2.5" />Expression</Label>
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><FunctionSquare class="h-2.5 w-2.5" />Expression</Label>
         <div class="relative">
           <Input
             :model-value="mathExpression"
@@ -151,7 +151,7 @@
             <!-- Left: Expression Input -->
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
-                <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground flex items-center gap-1"><FunctionSquare class="h-2.5 w-2.5" />Expression</Label>
+                <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><FunctionSquare class="h-2.5 w-2.5" />Expression</Label>
               </div>
               <Textarea
                 v-model="tempExpression"
@@ -163,7 +163,7 @@
             <!-- Right: Preview -->
             <div class="space-y-1.5">
               <div class="flex items-center justify-between">
-                <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground flex items-center gap-1"><Eye class="h-2.5 w-2.5" />Preview</Label>
+                <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Eye class="h-2.5 w-2.5" />Preview</Label>
                 <Badge 
                   :variant="tempExpression.trim() ? 'default' : 'outline'" 
                   class="text-[9px] px-1 py-0"
@@ -182,7 +182,7 @@
           <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
             <div class="flex items-center gap-1.5 mb-1.5">
               <div class="w-1 h-1 bg-orange-500 rounded-sm"></div>
-              <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><ListPlus class="h-2.5 w-2.5" />Quick Insert</Label>
+              <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><ListPlus class="h-2.5 w-2.5" />Quick insert</Label>
             </div>
             
             <div class="grid grid-cols-6 gap-1.5 text-[10px]">

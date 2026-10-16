@@ -108,7 +108,7 @@
         <!-- Active Effects List with Inline Controls -->
         <div v-if="activeEffects.length > 0" class="space-y-3 pt-2 border-t border-border/30">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Active Effects</Label>
+            <Label class="text-[10px] text-muted-foreground">Active effects</Label>
             <Button variant="ghost" size="sm" class="h-5 text-[9px] px-1.5" @click="clearAllEffects">
               Clear All
             </Button>
@@ -129,7 +129,7 @@
                   <Button 
                     variant="ghost" 
                     size="icon" 
-                    class="h-5 w-5 hover:bg-destructive/10 hover:text-destructive"
+                    class="h-5 w-5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     @click="removeEffect(effect.type)"
                   >
                     <IconClose class="h-3 w-3" />
@@ -673,14 +673,14 @@
       <TabsContent value="adjust" class="mt-2 space-y-3">
         <!-- Grayscale Mode -->
         <div class="space-y-1.5">
-          <Label class="text-[10px] font-bold uppercase tracking-wide">Grayscale</Label>
+          <Label class="text-[10px] text-muted-foreground">Grayscale</Label>
           <div class="grid grid-cols-3 gap-1">
             <Button
               v-for="mode in ['average', 'luminosity', 'lightness']"
               :key="mode"
               variant="outline"
               size="sm"
-              :class="['h-6 text-[10px] transition-all capitalize', elementGrayscale === mode ? 'bg-primary text-primary-foreground border-primary' : '']"
+              :class="['h-6 text-[10px] transition-all capitalize', elementGrayscale === mode ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
               @click="changeGrayscaleMode(mode)"
             >
               {{ mode === 'lightness' ? 'Bright' : mode }}
@@ -692,14 +692,14 @@
 
         <!-- Quick Modes -->
         <div class="space-y-1.5">
-          <Label class="text-[10px] font-bold uppercase tracking-wide">Mode</Label>
+          <Label class="text-[10px] text-muted-foreground">Mode</Label>
           <div class="grid grid-cols-3 gap-1">
             <Button
               v-for="filter in ['Invert', 'Sharpen', 'Emboss']"
               :key="filter"
               variant="outline"
               size="sm"
-              :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-primary text-primary-foreground border-primary' : '']"
+              :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
               @click="toggleFilter(filter)"
             >
               {{ filter }}
@@ -711,7 +711,7 @@
 
         <!-- Adjustment Sliders -->
         <div class="space-y-2">
-          <Label class="text-[10px] font-bold uppercase tracking-wide">Adjustments</Label>
+          <Label class="text-[10px] text-muted-foreground">Adjustments</Label>
           
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">

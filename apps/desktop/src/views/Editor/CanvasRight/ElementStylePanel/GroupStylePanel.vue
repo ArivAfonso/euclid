@@ -14,7 +14,7 @@
       </div>
       
       <div class="space-y-1">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
           <PaintBucket class="h-2.5 w-2.5" />
           Color</Label>
         <Popover>
@@ -63,7 +63,7 @@
       <div class="space-y-2">
         <!-- Stroke Style -->
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Paintbrush class="h-2.5 w-2.5" />
               Style</Label>
           <Select 
@@ -82,7 +82,7 @@
 
         <!-- Stroke Color -->
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Palette class="h-2.5 w-2.5" />
               Color</Label>
           <Popover>
@@ -112,7 +112,7 @@
         <!-- Stroke Width -->
         <div class="space-y-1">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><Minus class="h-2.5 w-2.5" />Width</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Minus class="h-2.5 w-2.5" />Width</Label>
             <span class="text-[10px] font-mono text-muted-foreground">{{ outlineWidth }}px</span>
           </div>
           <SliderWithTicks 
@@ -150,7 +150,7 @@
         
         <div class="grid grid-cols-2 gap-2">
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><Type class="h-2.5 w-2.5" />Family</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Type class="h-2.5 w-2.5" />Family</Label>
             <VirtualizedFontSelect
               v-model="handleTextboxElement.fontFamily"
               :font-groups="fontOptionGroups"
@@ -159,7 +159,7 @@
           </div>
           
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><Palette class="h-2.5 w-2.5" />Size</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Palette class="h-2.5 w-2.5" />Size</Label>
             <NumberComboBox
               :model-value="String(handleTextboxElement.fontSize)"
               @update:model-value="(val) => val && changeFontSize(Number(val))"
@@ -238,39 +238,9 @@
             </Tooltip>
           </TooltipProvider>
           
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="h-7 px-2 transition-all hover:bg-primary/10 hover:text-primary"
-                  @click="handleElementFontsize('+')"
-                >
-                  <Plus class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Increase Size</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Increase Size" compact @click="handleElementFontsize('+')"><Plus class="h-3.5 w-3.5" /></IconButton>
           
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="h-7 px-2 transition-all hover:bg-destructive/10 hover:text-destructive"
-                  @click="handleElementFontsize('-')"
-                >
-                  <Minus class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Decrease Size</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Decrease Size" compact @click="handleElementFontsize('-')"><Minus class="h-3.5 w-3.5" /></IconButton>
         </div>
       </div>
 
@@ -284,85 +254,13 @@
         </div>
         
         <div class="grid grid-cols-4 gap-1">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  :class="[
-                    'h-7 px-2 transition-all',
-                    hasFontWeight ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                  ]"
-                  @click="handleElementBold()"
-                >
-                  <Bold class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Bold</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Bold" :active="!!hasFontWeight" compact @click="handleElementBold()"><Bold class="h-3.5 w-3.5" /></IconButton>
           
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  :class="[
-                    'h-7 px-2 transition-all',
-                    hasFontStyle ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                  ]"
-                  @click="handleElementItalic()"
-                >
-                  <Italic class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Italic</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Italic" :active="!!hasFontStyle" compact @click="handleElementItalic()"><Italic class="h-3.5 w-3.5" /></IconButton>
           
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  :class="[
-                    'h-7 px-2 transition-all',
-                    hasUnderline ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                  ]"
-                  @click="handleElementUnderline()"
-                >
-                  <Underline class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Underline</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Underline" :active="!!hasUnderline" compact @click="handleElementUnderline()"><Underline class="h-3.5 w-3.5" /></IconButton>
           
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  :class="[
-                    'h-7 px-2 transition-all',
-                    hasLinethrough ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                  ]"
-                  @click="handleElementLinethrough()"
-                >
-                  <Strikethrough class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Strikethrough</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Strikethrough" :active="!!hasLinethrough" compact @click="handleElementLinethrough()"><Strikethrough class="h-3.5 w-3.5" /></IconButton>
         </div>
       </div>
 
@@ -377,7 +275,7 @@
         
         <div class="grid grid-cols-2 gap-2">
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><ArrowUpDown class="h-2.5 w-2.5" />Line Height</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><ArrowUpDown class="h-2.5 w-2.5" />Line height</Label>
             <NumberComboBox
               :model-value="handleTextboxElement.lineHeight?.toString() ?? ''"
               @update:model-value="(val) => { if (val) { const num = parseFloat(val); changeLineHeight(num); } }"
@@ -387,7 +285,7 @@
           </div>
           
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><IndentIncrease class="h-2.5 w-2.5" />Char Spacing</Label>
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><IndentIncrease class="h-2.5 w-2.5" />Letter spacing</Label>
             <NumberComboBox
               :model-value="handleTextboxElement.charSpacing?.toString() ?? ''"
               @update:model-value="(val) => { if (val) { const num = parseInt(val); changeCharSpacing(num); } }"
@@ -409,56 +307,11 @@
         </div>
         
         <div class="flex gap-1">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="flex-1 h-7 px-2"
-                  @click="updateTextAlign('left')"
-                >
-                  <AlignLeft class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Align Left</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Align Left" :active="isAlign('left')" compact @click="updateTextAlign('left')"><AlignLeft class="h-3.5 w-3.5" /></IconButton>
           
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="flex-1 h-7 px-2"
-                  @click="updateTextAlign('center')"
-                >
-                  <AlignCenter class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Align Center</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Align Center" :active="isAlign('center')" compact @click="updateTextAlign('center')"><AlignCenter class="h-3.5 w-3.5" /></IconButton>
           
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="flex-1 h-7 px-2"
-                  @click="updateTextAlign('right')"
-                >
-                  <AlignRight class="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Align Right</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <IconButton label="Align Right" :active="isAlign('right')" compact @click="updateTextAlign('right')"><AlignRight class="h-3.5 w-3.5" /></IconButton>
         </div>
       </div>
     </div>
@@ -475,6 +328,7 @@ import { CanvasElement, GroupElement, ImageElement, PathElement, TextboxElement 
 import type { ActiveSelection } from 'fabric'
 import ElementPosition from '../Components/ElementPosition.vue'
 import ElementEffects from '../Components/ElementEffects.vue'
+import IconButton from '../Components/IconButton.vue'
 import VirtualizedFontSelect from '@/components/VirtualizedFontSelect.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
 import { toHex } from '@/utils/color'
@@ -836,6 +690,11 @@ const hasFontWeight = computed(() => {
 const hasFontStyle = computed(() => handleTextboxElement.value?.fontStyle !== 'normal')
 const hasUnderline = computed(() => handleTextboxElement.value?.underline)
 const hasLinethrough = computed(() => handleTextboxElement.value?.linethrough)
+const isAlign = (value: string) => {
+  // Align buttons may store "justify-*" values; accept both forms.
+  const current = handleTextboxElement.value?.textAlign
+  return current === value || current === value.replace('justify-', '')
+}
 
 const handleElementBold = () => {
   if (!handleGroupElement.value) return

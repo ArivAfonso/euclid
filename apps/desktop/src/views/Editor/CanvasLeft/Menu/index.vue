@@ -36,6 +36,7 @@ import CodeSection from './components/CodeSection.vue'
 import PagesSection from './components/PagesSection.vue'
 import UploadsSection from './components/UploadsSection.vue'
 import AdminSection from './components/AdminSection.vue'
+import TableSection from './components/TableSection.vue'
 
 const mainStore = useMainStore()
 const { poolType, poolShow } = storeToRefs(mainStore)
@@ -52,6 +53,7 @@ const leftMap: Record<string, any> = {
   'pages': PagesSection,
   'uploads': UploadsSection,
   'admin': AdminSection,
+  'table': TableSection,
 }
 const currentComponent = computed(() => {
   return leftMap[poolType.value] || null

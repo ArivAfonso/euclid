@@ -20,6 +20,7 @@ import { useMainStore, useTemplatesStore } from '@/store'
 import useCommon from './useCommon'
 import { SnapshotType, Snapshot } from '@/types/history'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
+import { initTableInteraction, type Table } from '@/extension/table'
 
 
 
@@ -72,6 +73,28 @@ const initConf = () => {
   }
 
   Object.assign(FabricObject.prototype, mixin)
+}
+
+/**
+ * Record a table edit (cell text, structure, styling) in the history.
+ * Normally the table is the active object, so the regular object:modified
+ * flow applies; when editing ended because another object was clicked, the
+ * snapshot is recorded directly for the table.
+ */
+const commitTableChange = (currentCanvas: FabricCanvas, table: Table) => {
+  if (currentCanvas.getActiveObject() === table) {
+    currentCanvas.fire('object:modified', { target: table } as any)
+    return
+  }
+  const index = currentCanvas._objects.indexOf(table)
+  if (index === -1) return
+  const { addHistorySnapshot } = useHistorySnapshot()
+  addHistorySnapshot({
+    type: SnapshotType.MODIFY,
+    index,
+    target: table.toObject(propertiesToInclude),
+    tid: useTemplatesStore().templateId,
+  })
 }
 
 // Update viewport dimensions
@@ -127,6 +150,11 @@ const initCanvas = () => {
     ruler,
     new FabricTouch(canvas),
   )
+  const tableCanvas = canvas
+  const disposeTableInteraction = initTableInteraction(tableCanvas, {
+    onCommit: (table) => commitTableChange(tableCanvas, table),
+  })
+  editorDisposables.push({ dispose: disposeTableInteraction })
   canvas.preserveObjectStacking = true
   canvas.renderAll()
 

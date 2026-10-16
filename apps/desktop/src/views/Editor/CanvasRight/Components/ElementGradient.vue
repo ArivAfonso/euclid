@@ -12,7 +12,7 @@
       <div class="space-y-2">
         <!-- Mask Color -->
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide">Mask Color</Label>
+          <Label class="text-[10px] text-muted-foreground">Mask color</Label>
           <Popover>
             <PopoverTrigger as-child>
               <Button
@@ -40,7 +40,7 @@
         <!-- Opacity -->
         <div class="space-y-1">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Opacity</Label>
+            <Label class="text-[10px] text-muted-foreground">Opacity</Label>
             <span class="text-[10px] font-mono text-muted-foreground">{{ maskAlpha.toFixed(2) }}</span>
           </div>
           <SliderWithTicks 

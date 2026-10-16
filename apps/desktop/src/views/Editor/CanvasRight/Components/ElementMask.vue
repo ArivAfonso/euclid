@@ -11,7 +11,7 @@
         <div class="grid grid-cols-2 gap-2">
           <!-- Mask Color (LEFT) -->
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Palette class="h-2.5 w-2.5" />
               Color</Label>
             <Popover>
@@ -40,7 +40,7 @@
 
           <!-- Blend Mode (RIGHT) -->
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Paintbrush class="h-2.5 w-2.5" />
               Mode</Label>
             <Select v-model="maskMode" @update:model-value="changeImageFilter">
@@ -66,7 +66,7 @@
         <!-- Opacity -->
         <div class="space-y-1">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Blend class="h-2.5 w-2.5" />
               Opacity</Label>
             <span class="text-[10px] font-mono text-muted-foreground">{{ Math.round(maskAlpha * 100) }}%</span>

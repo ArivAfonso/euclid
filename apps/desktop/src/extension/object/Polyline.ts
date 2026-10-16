@@ -1,5 +1,5 @@
 import { TControlSet } from '@/types/fabric'
-import { polygonPositionHandler, anchorWrapper, actionHandler} from '@/app/fabricControls'
+import { polygonPositionHandler, anchorWrapper, actionHandler, renderCornerControl, lineDimensionControl } from '@/app/fabricControls'
 import type {  Group , Canvas , StaticCanvas , ActiveSelection, TSVGReviver } from 'fabric'
 import { Object as FabricObject, Point, TransformActionHandler, Control, Polyline as OriginPolyline, classRegistry, XY, util, CanvasEvents } from 'fabric'
 import { ElementNames, LinePoint } from '@/types/elements'
@@ -127,9 +127,13 @@ export class Polyline extends OriginPolyline {
         positionHandler: polygonPositionHandler,
         actionHandler: anchorWrapper(index > 0 ? index - 1 : this.points.length - 1, actionHandler) as TransformActionHandler ,
         actionName: 'modifyPolyline',
-        pointIndex: index
+        pointIndex: index,
+        // Same white/blue anchor as every other element's transformer corners
+        render: renderCornerControl,
       })
     })
+    // Dimension badge: `length ∠ angle`, live while an endpoint is dragged
+    controls.size = lineDimensionControl()
     this.controls = controls
   }
 

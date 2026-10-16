@@ -9,14 +9,14 @@
     </div>
       <!-- Grayscale Mode -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
           <Blend class="h-2.5 w-2.5" />
           Grayscale</Label>
         <div class="grid grid-cols-3 gap-1">
           <Button
             variant="outline"
             size="sm"
-            :class="['h-6 text-[10px] transition-all', elementGrayscale === 'average' ? 'bg-primary text-primary-foreground border-primary' : '']"
+            :class="['h-6 text-[10px] transition-all', elementGrayscale === 'average' ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
             @click="changeGrayscaleMode('average')"
           >
             Average
@@ -24,7 +24,7 @@
           <Button
             variant="outline"
             size="sm"
-            :class="['h-6 text-[10px] transition-all', elementGrayscale === 'luminosity' ? 'bg-primary text-primary-foreground border-primary' : '']"
+            :class="['h-6 text-[10px] transition-all', elementGrayscale === 'luminosity' ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
             @click="changeGrayscaleMode('luminosity')"
           >
             Luminosity
@@ -32,7 +32,7 @@
           <Button
             variant="outline"
             size="sm"
-            :class="['h-6 text-[10px] transition-all', elementGrayscale === 'lightness' ? 'bg-primary text-primary-foreground border-primary' : '']"
+            :class="['h-6 text-[10px] transition-all', elementGrayscale === 'lightness' ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
             @click="changeGrayscaleMode('lightness')"
           >
             Bright
@@ -44,7 +44,7 @@
 
       <!-- Filter Modes -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
           <Paintbrush class="h-2.5 w-2.5" />
           Mode</Label>
         <div class="grid grid-cols-3 gap-1">
@@ -53,7 +53,7 @@
             :key="filter"
             variant="outline"
             size="sm"
-            :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-primary text-primary-foreground border-primary' : '']"
+            :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
             @click="toggleFilter(filter)"
           >
             {{ filter }}
@@ -65,7 +65,7 @@
 
       <!-- Matrix Filters -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
           <Grid3x3 class="h-2.5 w-2.5" />
           Matrix</Label>
         <div class="grid grid-cols-3 gap-1">
@@ -74,7 +74,7 @@
             :key="filter"
             variant="outline"
             size="sm"
-            :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-primary text-primary-foreground border-primary' : '']"
+            :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
             @click="toggleFilter(filter)"
           >
             {{ filter === 'BlackWhite' ? 'B&W' : filter }}
@@ -86,7 +86,7 @@
             :key="filter"
             variant="outline"
             size="sm"
-            :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-primary text-primary-foreground border-primary' : '']"
+            :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
             @click="toggleFilter(filter)"
           >
             {{ filter }}
@@ -98,7 +98,7 @@
 
       <!-- Color Adjustments -->
       <div class="space-y-2">
-        <Label class="text-[10px] font-bold uppercase tracking-wide">Color Adjustments</Label>
+        <Label class="text-[10px] text-muted-foreground">Color adjustments</Label>
         
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">

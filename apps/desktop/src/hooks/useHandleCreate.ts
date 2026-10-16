@@ -17,6 +17,8 @@ import { ArcText } from '@/extension/object/ArcText';
 import { Polyline } from '@/extension/object/Polyline';
 import { Circle, makeCurveCircle, makeCurvePoint } from '@/extension/object/Circle';
 import { VerticalText } from '@/extension/object/VerticalText'
+import { Table } from '@/extension/table'
+import { applyTablePreset, getTablePreset } from '@/configs/table'
 import JsBarcode from "jsbarcode";
 import useCenter from "@/views/Canvas/useCenter";
 import useCanvas from "@/views/Canvas/useCanvas";
@@ -456,6 +458,32 @@ export default () => {
     });
   };
 
+  const createTableElement = async (rows: number, cols: number, presetId?: string, data?: string[][]) => {
+    const { currentTemplateWidth } = storeToRefs(templatesStore);
+    const fontFamily = getDefaultFontFamily();
+    await mainStore.ensureFontLoaded(fontFamily);
+    // Size the table relative to the page so it reads well at any canvas size.
+    const pageWidth = currentTemplateWidth.value || 1080;
+    const fontSize = Math.min(64, Math.max(12, Math.round(pageWidth / 60)));
+    const cellWidth = Math.min(fontSize * 16, Math.max(fontSize * 3, (pageWidth * 0.7) / cols));
+    const table = new Table(rows, cols, {
+      id: nanoid(10),
+      name: ElementNames.TABLE,
+      cellWidth,
+      minCellHeight: Math.round(fontSize * 2.4),
+      cellPadding: Math.round(fontSize * 0.6),
+      fontSize,
+      fontFamily,
+      originX: "left",
+      originY: "top",
+    } as any);
+    applyTablePreset(table, getTablePreset(presetId));
+    data?.forEach((cells, r) => cells.forEach((value, c) => table.setCellTextValue(r, c, value)));
+    if (data) table.relayout();
+    renderCanvas(table);
+    return table;
+  };
+
   const createTextWithStyle = async (options: {
     fontSize: number
     fontWeight?: string
@@ -535,5 +563,6 @@ export default () => {
     createVideoElement,
     createArcTextElement,
     createVerticalTextElement,
+    createTableElement,
   };
 };

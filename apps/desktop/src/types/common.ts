@@ -1,5 +1,5 @@
 export type ExportTypes = 'image' | 'pdf' | 'json' | 'svg' | 'pptx' | ''
-export type PoolType = 'editor' | 'template' | 'material' | 'text' | 'image' | 'illustration' | 'layer' | 'code' | 'pages' | 'uploads' | 'admin'
+export type PoolType = 'editor' | 'template' | 'material' | 'text' | 'image' | 'illustration' | 'layer' | 'code' | 'pages' | 'uploads' | 'admin' | 'table'
 export type SystemFont = {
   label: string
   value: string

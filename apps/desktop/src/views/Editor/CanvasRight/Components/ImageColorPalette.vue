@@ -16,7 +16,7 @@
       <Button
         variant="ghost"
         size="sm"
-        class="h-6 w-6 p-0"
+        class="h-6 w-6 p-0 text-muted-foreground"
         @click="refreshPalette"
         :disabled="isLoading"
         title="Refresh palette"

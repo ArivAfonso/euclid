@@ -1,7 +1,7 @@
 import { noop } from '@vueuse/core'
 import { TControlSet } from '@/types/fabric'
 import { PolygonElement } from '@/types/canvas'
-import { toFixed, PiBy180 } from '@/utils/common'
+import { toFixed, PiBy180, clampAngle } from '@/utils/common'
 import { px2unit, UnitMode } from '@/utils/image'
 import { Control, Object as FabricObject, controlsUtils, Point, Polygon, TPointerEvent, Transform, TDegree, util,TransformActionHandler, Textbox, IText } from 'fabric'
 import { storeToRefs } from 'pinia'
@@ -10,8 +10,8 @@ import { ArcText } from '@/extension/object/ArcText'
 
 // ─── Shared visible control renderers (uniform across all elements) ───
 
-/** Corner resize handle — small filled circle */
-function renderCornerControl(
+/** Corner resize handle — small filled circle (also used for line endpoints) */
+export function renderCornerControl(
   ctx: CanvasRenderingContext2D,
   left: number,
   top: number,
@@ -48,7 +48,9 @@ function renderPillControl(
   const renderedEdge = isVertical
     ? (fabricObject.height || 0) * (fabricObject.scaleY || 1) * zoom
     : (fabricObject.width || 0) * (fabricObject.scaleX || 1) * zoom
-  if (renderedEdge < pillLength * 1.4) return
+  // Side pills drop out once the element is smaller than 2× the pill length
+  const minRenderedEdge = pillLength * 2
+  if (renderedEdge < minRenderedEdge) return
 
   ctx.save()
   const angle = (fabricObject.angle || 0) * (Math.PI / 180)
@@ -82,7 +84,25 @@ function renderPillControl(
 }
 
 
+/**
+ * Plain text boxes size their height from the text, so the transformer may
+ * never be dragged shorter than the last line (clipping text) or taller than
+ * it (empty space). Curved / arc text lays out differently and is excluded.
+ */
+const hasContentDrivenHeight = (target: FabricObject): target is Textbox | IText => {
+  if (!(target instanceof Textbox || target instanceof IText)) return false
+  return !(target instanceof ArcText) && target.type?.toLowerCase() !== 'curvedtext'
+}
+
 export const changeObjectHeight: TransformActionHandler = (eventData: TPointerEvent, transform: Transform, x: number, y: number) => {
+  if (hasContentDrivenHeight(transform.target)) {
+    // Height is pinned to the text; only heal a stale value left over from
+    // before this restriction (or from an interrupted layout).
+    const contentHeight = transform.target.calcTextHeight()
+    if (transform.target.height === contentHeight) return false
+    transform.target.set('height', contentHeight)
+    return true
+  }
   const localPoint = controlsUtils.getLocalPoint(transform, transform.originX, transform.originY, x, y);
   
   //  make sure the control changes width ONLY from it's side of target
@@ -237,6 +257,73 @@ export const getWidthHeight = (fabricObject: FabricObject, noFixed = false) => {
     point.setY(toFixed(point.y))
   }
   return point
+}
+
+/** Line-tool polylines and plain fabric Lines report length + angle, not W × H. */
+export const isLineObject = (object: FabricObject): boolean => {
+  const type = object.type?.toLowerCase()
+  return type === 'line' || type === 'polyline'
+}
+
+/** Endpoints of a line in scene coordinates (object transform included). */
+const getLineScenePoints = (object: FabricObject): Point[] => {
+  const matrix = object.calcTransformMatrix()
+  const line = object as any
+  if (object.type?.toLowerCase() === 'line' && typeof line.calcLinePoints === 'function') {
+    const { x1, y1, x2, y2 } = line.calcLinePoints()
+    return [new Point(x1, y1), new Point(x2, y2)].map((p) => p.transform(matrix))
+  }
+  const points: Point[] = line.points ?? []
+  const offset = line.pathOffset ?? new Point(0, 0)
+  return points.map((p) => new Point(p.x - offset.x, p.y - offset.y).transform(matrix))
+}
+
+/**
+ * Length (sum of segments, scene px) and direction (first → last point, in
+ * the same -180…180° clockwise convention as the sidebar's angle input).
+ */
+export const getLineMetrics = (object: FabricObject) => {
+  const points = getLineScenePoints(object)
+  let length = 0
+  for (let i = 1; i < points.length; i++) length += points[i].distanceFrom(points[i - 1])
+  const first = points[0]
+  const last = points[points.length - 1]
+  const angle = first && last && points.length > 1
+    ? Math.atan2(last.y - first.y, last.x - first.x) / PiBy180
+    : 0
+  return { length, angle: clampAngle(angle) }
+}
+
+const formatLength = (px: number, unitMode: number) =>
+  unitMode === UnitMode.PX ? `${toFixed(px)}` : `${toFixed(px2unit(px, unitMode))}`
+
+const formatAngle = (angle: number) => {
+  const rounded = Math.round(clampAngle(angle) * 10) / 10
+  return `${rounded === 0 ? 0 : rounded}°`
+}
+
+/** True while the user is dragging a rotate handle of this object. */
+export const isBeingRotated = (object: FabricObject) => {
+  const transform = (object.canvas as any)?._currentTransform
+  return !!transform && transform.target === object && transform.action === 'rotate'
+}
+
+/**
+ * Badge text:
+ * - lines → `length ∠ angle`
+ * - other elements → `W × H`, swapped for just `∠ angle` while a rotation is
+ *   being dragged, and back to `W × H` the moment the rotation is set
+ *
+ * The badge itself is always there; only its text changes.
+ */
+export const getDimensionLabel = (object: FabricObject, unitMode: number): string => {
+  if (isLineObject(object)) {
+    const { length, angle } = getLineMetrics(object)
+    return `${formatLength(length, unitMode)} ∠ ${formatAngle(angle)}`
+  }
+  if (isBeingRotated(object)) return formatAngle(object.getTotalAngle())
+  const { x, y } = getWidthHeight(object)
+  return `${formatLength(x, unitMode)} × ${formatLength(y, unitMode)}`
 }
 
 /**
@@ -412,8 +499,13 @@ const changeCurvature = controlsUtils.wrapWithFireEvent(
 )
 
 
-export const defaultControls = (): TControlSet => ({
-  size: new Control({
+/**
+ * The dimension badge ("size" control). `syncCorners` also resizes the
+ * ml/mr/mt/mb hit areas — only valid for control sets that have them, so
+ * lines (which only have endpoint handles) pass `false`.
+ */
+const createDimensionControl = (syncCorners: boolean) =>
+  new Control({
     x: 0,
     y: 0.5,
     cursorStyleHandler: () => '',
@@ -424,7 +516,6 @@ export const defaultControls = (): TControlSet => ({
     touchSizeY: 0.0001,
     render: (ctx, left, top, styleOverride, fabricObject: FabricObject) => {
       if (typeof window !== 'undefined' && window.localStorage.getItem('showDimensionLabel') === 'false') return
-
       // Follow the element but stay readable: the badge settles on the
       // nearest screen axis, so it merely tilts ±45° instead of ever
       // turning upside down. `getBadgePlacement` also drives the side swap.
@@ -437,11 +528,8 @@ export const defaultControls = (): TControlSet => ({
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
 
-      const { x, y } = getWidthHeight(fabricObject)
       const { unitMode } = storeToRefs(useMainStore())
-      let text = unitMode.value === UnitMode.PX
-        ? `${x} × ${y}`
-        : `${toFixed(px2unit(x, unitMode.value))} × ${toFixed(px2unit(y, unitMode.value))}`
+      const text = getDimensionLabel(fabricObject, unitMode.value)
       const width = ctx.measureText(text).width + 18
       const height = fontSize + 12
       const radius = 5
@@ -476,7 +564,7 @@ export const defaultControls = (): TControlSet => ({
           ? fabricObject.canvas?.getActiveObject()
           : null
 
-      if (activeObject && activeObject === fabricObject) {
+      if (syncCorners && activeObject && activeObject === fabricObject) {
         // Update other corner sizes together here to prevent multiple runs
         setCornersSize(fabricObject)
       }
@@ -486,7 +574,13 @@ export const defaultControls = (): TControlSet => ({
         anchorY * dim.y + offsetY,
       ).transform(finalMatrix)
     },
-  }),
+  })
+
+/** Badge for line-tool polylines: shows `length ∠ angle`. */
+export const lineDimensionControl = () => createDimensionControl(false)
+
+export const defaultControls = (): TControlSet => ({
+  size: createDimensionControl(true),
 
   tlr: new Control({
     x: -0.5,
@@ -619,11 +713,12 @@ export const resizeControls = (): TControlSet => ({
     render: noop,
     // positionHandler: positionHandlerH,
   }),
+  // Top/bottom of text stay draggable but show the normal arrow, not a resize cursor
   mt: new Control({
     x: 0,
     y: -0.5,
     actionHandler: changeHeight,
-    cursorStyleHandler: controlsUtils.scaleSkewCursorStyleHandler,
+    cursorStyleHandler: () => 'default',
     render: noop,
     // positionHandler: positionHandlerH,
   }),
@@ -631,7 +726,7 @@ export const resizeControls = (): TControlSet => ({
     x: 0,
     y: 0.5,
     actionHandler: changeHeight,
-    cursorStyleHandler: controlsUtils.scaleSkewCursorStyleHandler,
+    cursorStyleHandler: () => 'default',
     render: noop,
     // positionHandler: positionHandlerH,
   }),
@@ -679,7 +774,25 @@ export const lineControls = (): TControlSet => ({
   }),
 })
 
+/**
+ * Left/right pill anchors for text boxes. `resizeControls` hides them (render
+ * is a no-op), so they are re-added here with the same pill look as every
+ * other element. Width changes still go through `changeWidth`.
+ */
+const textSideControl = (key: 'ml' | 'mr', x: number): Control =>
+  new Control({
+    x,
+    y: 0,
+    actionHandler: changeWidth,
+    cursorStyleHandler: controlsUtils.scaleSkewCursorStyleHandler,
+    actionName: 'scaling',
+    render: (ctx: CanvasRenderingContext2D, left: number, top: number, styleOverride: any, fabricObject: any) =>
+      renderPillControl(key, ctx, left, top, styleOverride, fabricObject),
+  })
+
 export const textboxControls = (): TControlSet => ({
   ...defaultControls(),
   ...resizeControls(),
+  ml: textSideControl('ml', -0.5),
+  mr: textSideControl('mr', 0.5),
 })

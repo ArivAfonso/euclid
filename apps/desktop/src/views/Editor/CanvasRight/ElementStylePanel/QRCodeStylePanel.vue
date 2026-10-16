@@ -73,9 +73,9 @@
           v-for="option in paddingOptions"
           :key="option.value"
           @click="handleElement.codeOption.codeSpace = option.value; updateCodeSpace()"
-          :variant="handleElement.codeOption.codeSpace === option.value ? 'default' : 'outline'"
+          :variant="handleElement.codeOption.codeSpace === option.value ? 'secondary' : 'outline'"
           size="sm"
-          class="flex-1 h-7 text-xs"
+          :class="['flex-1 h-7 text-xs', handleElement.codeOption.codeSpace === option.value ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
         >
           {{ option.label }}
         </Button>
@@ -98,10 +98,10 @@
         <Button
           v-for="option in errorLevelOptions"
           :key="option.value"
-          @click="handleElement.codeOption.codeError = option.value; updateCodeError()"
-          :variant="handleElement.codeOption.codeError === option.value ? 'default' : 'outline'"
+          @click="handleElement.codeOption.codeError = Number(option.value); updateCodeError()"
+          :variant="String(handleElement.codeOption.codeError) === option.value ? 'secondary' : 'outline'"
           size="sm"
-          class="h-7 text-xs"
+          :class="['h-7 text-xs', String(handleElement.codeOption.codeError) === option.value ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
         >
           {{ option.label }}
         </Button>

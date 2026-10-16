@@ -44,8 +44,8 @@
           @click="setPoolType(tab.key)"
           :class="{
             'relative w-full h-10 mb-1.5 flex flex-col justify-center items-center cursor-pointer rounded-lg transition-all duration-200 group select-none': true,
-            'bg-gradient-to-br from-gray-100 to-gray-200/50 dark:from-gray-800/50 dark:to-gray-700/30 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-gray-300/50 dark:ring-gray-600/50': tab.key === poolType,
-            'text-gray-500 dark:text-gray-400 hover:bg-gray-100/80 dark:hover:bg-gray-800/80 hover:text-gray-800 dark:hover:text-gray-200': tab.key !== poolType
+            'bg-gradient-to-br from-gray-100 to-gray-200/50 dark:from-gray-800/50 dark:to-gray-700/30 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-gray-300/50 dark:ring-gray-600/50': tab.key === activeTab,
+            'text-gray-500 dark:text-gray-400 hover:bg-gray-100/80 dark:hover:bg-gray-800/80 hover:text-gray-800 dark:hover:text-gray-200': tab.key !== activeTab
           }"
         >
           <div class="flex justify-center items-center flex-col z-10" :id="`left-tabs-${tab.key}`">
@@ -53,7 +53,7 @@
               :is="tab.icon" 
               :class="{
                 'w-[18px] h-[18px] transition-transform duration-200': true,
-                'scale-105': tab.key === poolType
+                'scale-105': tab.key === activeTab
               }"
             />
           </div>
@@ -91,6 +91,7 @@ import { useMainStore } from "@/store";
 import { PoolType } from "@/types/common";
 import { storeToRefs } from "pinia";
 import { useRouter } from 'vue-router'
+import { computed } from 'vue'
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import SettingsModal from '@/components/SettingsModal.vue'
@@ -101,6 +102,9 @@ import { Home, Layers, Pencil, LayoutTemplate, Shapes, Type, Image, GalleryVerti
 const router = useRouter()
 const mainStore = useMainStore();
 const { poolType, poolShow } = storeToRefs(mainStore);
+
+// The table editor opens from the Components module, so keep that rail tab lit while it is showing.
+const activeTab = computed(() => (poolType.value === 'table' ? 'editor' : poolType.value));
 
 const hasHotkey = ref(false);
 const showSettingsModal = ref(false);

@@ -54,6 +54,7 @@ export const enum ElementNames {
   CIRCLE = 'circle',
   REFERENCELINE = 'referenceline',
   DOT = 'dot',
+  TABLE = 'table',
 }
 
 export const SupportEffects = [

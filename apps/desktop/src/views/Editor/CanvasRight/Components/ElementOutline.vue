@@ -12,7 +12,7 @@
         <div class="grid grid-cols-2 gap-2">
           <!-- Border Color (LEFT) -->
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Palette class="h-2.5 w-2.5" />
               Color</Label>
             <Popover>
@@ -41,7 +41,7 @@
 
           <!-- Border Style (RIGHT) -->
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Paintbrush class="h-2.5 w-2.5" />
               Style</Label>
             <Select :model-value="String(outlineStyle)" @update:model-value="(val) => { outlineStyle = Number(val); changeOutlineStyle(); }">
@@ -59,9 +59,9 @@
         <!-- Dash Length (only visible for dashed border) -->
         <div v-if="outlineStyle === 1" class="space-y-1">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <SeparatorHorizontal class="h-2.5 w-2.5" />
-              Dash Length</Label>
+              Dash length</Label>
             <span class="text-[10px] font-mono text-muted-foreground">{{ dashLength }}px</span>
           </div>
           <SliderWithTicks 
@@ -77,7 +77,7 @@
         <!-- Border Thickness -->
         <div class="space-y-1">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Weight class="h-2.5 w-2.5" />
               Thickness</Label>
             <span class="text-[10px] font-mono text-muted-foreground">{{ handleElement.strokeWidth }}px</span>

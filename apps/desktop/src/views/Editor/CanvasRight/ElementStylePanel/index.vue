@@ -22,6 +22,7 @@ import QRCodeStylePanel from './QRCodeStylePanel.vue'
 import BarCodeStylePanel from './BarCodeStylePanel.vue'
 import MathStylePanel from './MathStylePanel.vue'
 import GroupStylePanel from './GroupStylePanel.vue'
+import TableStylePanel from './TableStylePanel.vue'
 
 const panelMap = {
   [ElementNames.TEXTBOX]: TextboxStylePanel,
@@ -46,6 +47,7 @@ const panelMap = {
   [ElementNames.MATH]: MathStylePanel,
   [ElementNames.GROUP]: GroupStylePanel,
   [ElementNames.ACTIVE]: GroupStylePanel,
+  [ElementNames.TABLE]: TableStylePanel,
 }
 
 const { canvasObject } = storeToRefs(useMainStore())

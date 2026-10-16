@@ -33,7 +33,7 @@
     <template v-if="!useIndividual">
       <div class="space-y-1">
         <div class="flex items-center justify-between text-[10px]">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1"><Radius class="h-2.5 w-2.5" />Radius</Label>
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Radius class="h-2.5 w-2.5" />Radius</Label>
           <span class="text-[10px] font-mono text-muted-foreground">{{ uniformValue }}px</span>
         </div>
         <SliderWithTicks

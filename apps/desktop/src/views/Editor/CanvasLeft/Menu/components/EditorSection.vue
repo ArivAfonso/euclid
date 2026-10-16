@@ -268,7 +268,7 @@
             <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">Components</Badge>
           </div>
           
-          <div class="grid grid-cols-3 gap-1">
+          <div class="grid grid-cols-4 gap-1">
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger as-child>
@@ -307,6 +307,20 @@
                 </TooltipTrigger>
                 <TooltipContent side="top" class="text-xs">
                   <p>Math Formula</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="openTableEditor">
+                    <TableIcon class="size-3.5" />
+                    <span class="text-[10px] font-medium">Table</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" class="text-xs">
+                  <p>Insert and edit tables</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -623,7 +637,7 @@
 
 <script lang="ts" setup>
 import { onUnmounted, ref, watch } from 'vue'
-import { ArrowDownAZ, CircleDot, Heading2, Loader2, PencilLine, Pilcrow, Rainbow, SprayCan, TypeOutline } from 'lucide-vue-next'
+import { ArrowDownAZ, CircleDot, Heading2, Loader2, PencilLine, Pilcrow, Rainbow, SprayCan, Table as TableIcon, TypeOutline } from 'lucide-vue-next'
 import * as fabric from 'fabric'
 import { nanoid } from 'nanoid'
 
@@ -656,12 +670,16 @@ import { getImageDataURL, getImageText } from '@/utils/image'
 import useCanvas from '@/views/Canvas/useCanvas'
 import PathSection from './MaterialComponents/PathSection.vue'
 import LineSection from './MaterialComponents/LineSection.vue'
-import { useTemplatesStore } from '@/store'
+import { useMainStore, useTemplatesStore } from '@/store'
 
 
 const { addTemplate } = useHandleTemplate()
 const { setCanvasTransform } = useCanvasScale()
 const templatesStore = useTemplatesStore()
+const mainStore = useMainStore()
+
+// Tables have no rail tab of their own: this swaps the same left panel to the table editor.
+const openTableEditor = () => mainStore.setPoolType('table')
 const {
   createQRCodeElement,
   createBarCodeElement,

@@ -23,7 +23,7 @@
 
     <!-- Active Effects List -->
     <div v-if="activeEffects.length > 0" class="space-y-1.5">
-      <Label class="text-[10px] font-bold uppercase tracking-wide">Active Effects</Label>
+      <Label class="text-[10px] text-muted-foreground">Active effects</Label>
       <div class="space-y-1">
         <div 
           v-for="effect in activeEffects" 

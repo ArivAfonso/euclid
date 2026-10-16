@@ -47,7 +47,7 @@
       <!-- Autoplay -->
       <div class="flex items-center justify-between pt-1">
         <Label
-          class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground cursor-pointer select-none"
+          class="text-[10px] text-muted-foreground cursor-pointer select-none"
           @click="autoplay = !autoplay; setAutoplay(autoplay)"
         >
           Autoplay when added
@@ -58,7 +58,7 @@
       <!-- Playback Speed -->
       <div class="space-y-1 pt-2 border-t border-border/50">
         <div class="flex items-center justify-between">
-          <Label class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
             <Gauge class="h-2.5 w-2.5" /> Speed
           </Label>
           <span class="text-[10px] font-mono text-muted-foreground">{{ playbackSpeed }}×</span>

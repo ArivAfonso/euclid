@@ -18,7 +18,7 @@
       <!-- Stroke Width -->
       <div class="space-y-1">
         <div class="flex items-center justify-between">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Minus class="h-2.5 w-2.5" />
               Width</Label>
           <span class="text-[10px] font-mono text-muted-foreground">{{ handleElement.strokeWidth }}px</span>
@@ -37,7 +37,7 @@
       <div class="grid grid-cols-2 gap-2">
         <!-- Stroke Color (LEFT) -->
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Palette class="h-2.5 w-2.5" />
               Color</Label>
           <Popover>
@@ -66,9 +66,9 @@
 
         <!-- Corner Style (RIGHT) -->
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Square class="h-2.5 w-2.5" />
-              Corner Style</Label>
+              Corner style</Label>
           <Select 
             :model-value="handleElement.strokeLineJoin" 
             @update:model-value="(val) => val && updateStrokeLineJoin(String(val))"

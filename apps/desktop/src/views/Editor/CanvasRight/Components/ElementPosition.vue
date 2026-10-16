@@ -10,113 +10,17 @@
 
     <!-- Alignment Controls -->
     <div class="grid grid-cols-6 gap-0.5">
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="alignElement(AlignCommand.LEFT)"
-            >
-              <IconAlignLeft class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Left Align</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Left Align" compact @click="alignElement(AlignCommand.LEFT)"><IconAlignLeft class="h-3.5 w-3.5" /></IconButton>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="alignElement(AlignCommand.VERTICAL)"
-            >
-              <IconAlignHorizontally class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Vertical Center</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Vertical Center" compact @click="alignElement(AlignCommand.VERTICAL)"><IconAlignHorizontally class="h-3.5 w-3.5" /></IconButton>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="alignElement(AlignCommand.RIGHT)"
-            >
-              <IconAlignRight class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Right Align</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Right Align" compact @click="alignElement(AlignCommand.RIGHT)"><IconAlignRight class="h-3.5 w-3.5" /></IconButton>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="alignElement(AlignCommand.TOP)"
-            >
-              <IconAlignTop class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Top Align</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Top Align" compact @click="alignElement(AlignCommand.TOP)"><IconAlignTop class="h-3.5 w-3.5" /></IconButton>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="alignElement(AlignCommand.HORIZONTAL)"
-            >
-              <IconAlignVertically class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Center Horizontally</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Center Horizontally" compact @click="alignElement(AlignCommand.HORIZONTAL)"><IconAlignVertically class="h-3.5 w-3.5" /></IconButton>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="alignElement(AlignCommand.BOTTOM)"
-            >
-              <IconAlignBottom class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Bottom Align</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Bottom Align" compact @click="alignElement(AlignCommand.BOTTOM)"><IconAlignBottom class="h-3.5 w-3.5" /></IconButton>
     </div>
 
     <!-- Position X & Y -->
@@ -137,11 +41,11 @@
         <Tooltip>
           <TooltipTrigger as-child>
             <Button
-              variant="ghost"
+              variant="outline"
               size="icon"
               :class="[
-                'h-7 w-7 transition-all',
-                isFixed ? 'bg-primary/10 text-primary hover:bg-primary/20' : 'hover:bg-muted'
+                'h-7 w-7',
+                isFixed ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground hover:bg-muted'
               ]"
               @click="changeFixedRatio(!isFixed)"
             >
@@ -186,11 +90,11 @@
         <Tooltip>
           <TooltipTrigger as-child>
             <Button
-              variant="ghost"
+              variant="outline"
               size="icon"
               :class="[
-                'h-7 w-7 transition-all',
-                isFixed ? 'bg-primary/10 text-primary hover:bg-primary/20' : 'hover:bg-muted'
+                'h-7 w-7',
+                isFixed ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground hover:bg-muted'
               ]"
               @click="changeFixedRatio(!isFixed)"
             >
@@ -220,7 +124,7 @@
     <!-- Rotation -->
     <div class="space-y-1.5">
       <div class="flex items-center justify-between">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
             <RotateCw class="h-2.5 w-2.5" />
             Rotation</Label>
         <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{{ Math.round(angle.modelValue as number) }}°</Badge>
@@ -267,7 +171,7 @@
     <!-- Flip -->
     <div v-if="!isTextElement" class="space-y-1.5">
       <div class="flex items-center justify-between">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
           <FlipVertical class="h-2.5 w-2.5" />
           Flip</Label>
       </div>
@@ -279,7 +183,7 @@
                 variant="outline"
                 :class="[
                   'h-7 px-2 transition-all',
-                  handleFlip.includes('flipY') ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
+                  handleFlip.includes('flipY') ? 'bg-secondary text-foreground ring-1 ring-primary/40' : '[&_svg]:text-muted-foreground hover:bg-muted'
                 ]"
                 @click="toggleFlip('flipY')"
               >
@@ -299,7 +203,7 @@
                 variant="outline"
                 :class="[
                   'h-7 px-2 transition-all',
-                  handleFlip.includes('flipX') ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
+                  handleFlip.includes('flipX') ? 'bg-secondary text-foreground ring-1 ring-primary/40' : '[&_svg]:text-muted-foreground hover:bg-muted'
                 ]"
                 @click="toggleFlip('flipX')"
               >
@@ -316,77 +220,13 @@
 
     <!-- Layer Controls -->
     <div class="grid grid-cols-4 gap-0.5 pt-1">
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="layerElement(LayerCommand.TOP)"
-            >
-              <IconSendToBack class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Send to Top</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Send to Top" compact @click="layerElement(LayerCommand.TOP)"><IconSendToBack class="h-3.5 w-3.5" /></IconButton>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="layerElement(LayerCommand.BOTTOM)"
-            >
-              <IconBringToFrontOne class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Send to Bottom</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Send to Bottom" compact @click="layerElement(LayerCommand.BOTTOM)"><IconBringToFrontOne class="h-3.5 w-3.5" /></IconButton>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="layerElement(LayerCommand.DOWN)"
-            >
-              <IconSendBackward class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Move Down</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Move Down" compact @click="layerElement(LayerCommand.DOWN)"><IconSendBackward class="h-3.5 w-3.5" /></IconButton>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 p-0 transition-all hover:bg-primary/10 hover:text-primary"
-              @click="layerElement(LayerCommand.UP)"
-            >
-              <IconBringForward class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>Move Up</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <IconButton label="Move Up" compact @click="layerElement(LayerCommand.UP)"><IconBringForward class="h-3.5 w-3.5" /></IconButton>
     </div>
 
     <!-- Show in Export -->
@@ -416,6 +256,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import IconButton from "./IconButton.vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { RotateCw, FlipVertical } from 'lucide-vue-next';

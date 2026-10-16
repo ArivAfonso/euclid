@@ -29,11 +29,11 @@
             <Tooltip>
               <TooltipTrigger as-child>
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="icon"
                   :class="[
-                    'h-7 w-7 transition-all',
-                    isFixed ? 'bg-primary/10 text-primary hover:bg-primary/20' : 'hover:bg-muted'
+                    'h-7 w-7',
+                    isFixed ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground hover:bg-muted'
                   ]"
                   @click="changeFixedRatio(!isFixed)"
                 >
@@ -95,11 +95,11 @@
             <Tooltip>
               <TooltipTrigger as-child>
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="icon"
                   :class="[
-                    'h-7 w-7 transition-all',
-                    isRound ? 'bg-accent text-accent-foreground hover:bg-accent/80' : 'hover:bg-muted'
+                    'h-7 w-7',
+                    isRound ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground hover:bg-muted'
                   ]"
                   @click="changeWorkRound(!isRound)"
                 >
@@ -143,7 +143,7 @@
       <!-- Unit and Size Mode Selectors -->
       <div class="grid grid-cols-2 gap-2 mt-2">
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
             <IconRuler class="h-2.5 w-2.5" />
             Unit
           </Label>
@@ -187,7 +187,7 @@
       
       <div class="space-y-1.5">
         <div class="flex items-center justify-between text-[10px] px-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
             <Blend class="h-2.5 w-2.5" />
             Opacity</Label>
           <div class="font-mono text-primary">{{ Math.round(opacity * 100) }}%</div>

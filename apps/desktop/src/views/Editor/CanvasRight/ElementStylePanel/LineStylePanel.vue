@@ -18,7 +18,7 @@
         <div class="grid grid-cols-2 gap-2">
           <!-- Color (LEFT) -->
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Palette class="h-2.5 w-2.5" />
               Color</Label>
             <Popover>
@@ -46,7 +46,7 @@
           </div>
           <!-- Line Style (RIGHT) -->
           <div class="space-y-1">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Paintbrush class="h-2.5 w-2.5" />
               Style</Label>
             <Select 
@@ -67,9 +67,9 @@
         <!-- Dash Length (only visible for dashed lines) -->
         <div v-if="lineStyle === 1" class="space-y-1">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <SeparatorHorizontal class="h-2.5 w-2.5" />
-              Dash Length</Label>
+              Dash length</Label>
             <span class="text-[10px] font-mono text-muted-foreground">{{ dashLength }}px</span>
           </div>
           <SliderWithTicks 
@@ -85,7 +85,7 @@
         <!-- Line Width -->
         <div class="space-y-1">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Minus class="h-2.5 w-2.5" />
               Width</Label>
             <span class="text-[10px] font-mono text-muted-foreground">{{ handleElement.strokeWidth }}px</span>
@@ -116,7 +116,7 @@
       <div class="grid grid-cols-2 gap-2">
         <!-- Start Point Style -->
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <ArrowRightFromLine class="h-2.5 w-2.5" />
               Start</Label>
           <Select 
@@ -136,7 +136,7 @@
 
         <!-- End Point Style -->
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <ArrowRightToLine class="h-2.5 w-2.5" />
               End</Label>
           <Select 

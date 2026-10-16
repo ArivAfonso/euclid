@@ -25,7 +25,7 @@
               <Button
                 variant="ghost"
                 size="icon"
-                class="h-6 w-6 hover:bg-primary/10"
+                class="h-6 w-6 text-muted-foreground hover:bg-primary/10"
                 @click="addStroke"
               >
                 <IconPlus class="h-3.5 w-3.5" />
@@ -54,7 +54,7 @@
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <Button variant="ghost" size="icon" class="h-6 w-6">
+                  <Button variant="ghost" size="icon" class="h-6 w-6 text-muted-foreground">
                     <IconCopy class="h-3 w-3" />
                   </Button>
                 </TooltipTrigger>
@@ -66,7 +66,7 @@
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <Button variant="ghost" size="icon" class="h-6 w-6" @click.stop="toggleVisible(item.id)">
+                  <Button variant="ghost" size="icon" class="h-6 w-6 text-muted-foreground" @click.stop="toggleVisible(item.id)">
                     <IconPreviewOpen v-if="item.visible" class="h-3 w-3" />
                     <IconPreviewClose v-else class="h-3 w-3" />
                   </Button>
@@ -82,7 +82,7 @@
                   <Button 
                     variant="ghost" 
                     size="icon" 
-                    class="h-6 w-6 hover:bg-destructive/10 hover:text-destructive"
+                    class="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     @click.stop="subEffect(item.id)"
                   >
                     <IconMinus class="h-3 w-3" />
@@ -222,7 +222,7 @@
               <Button
                 variant="ghost"
                 size="icon"
-                class="h-6 w-6 hover:bg-primary/10"
+                class="h-6 w-6 text-muted-foreground hover:bg-primary/10"
                 @click="addShadow"
               >
                 <IconPlus class="h-3.5 w-3.5" />
@@ -252,7 +252,7 @@
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <Button variant="ghost" size="icon" class="h-6 w-6">
+                  <Button variant="ghost" size="icon" class="h-6 w-6 text-muted-foreground">
                     <IconCopy class="h-3 w-3" />
                   </Button>
                 </TooltipTrigger>
@@ -264,7 +264,7 @@
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <Button variant="ghost" size="icon" class="h-6 w-6" @click.stop="toggleVisible(item.id)">
+                  <Button variant="ghost" size="icon" class="h-6 w-6 text-muted-foreground" @click.stop="toggleVisible(item.id)">
                     <IconPreviewOpen v-if="item.visible" class="h-3 w-3" />
                     <IconPreviewClose v-else class="h-3 w-3" />
                   </Button>
@@ -280,7 +280,7 @@
                   <Button 
                     variant="ghost" 
                     size="icon" 
-                    class="h-6 w-6 hover:bg-destructive/10 hover:text-destructive"
+                    class="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     @click.stop="subEffect(item.id)"
                   >
                     <IconMinus class="h-3 w-3" />

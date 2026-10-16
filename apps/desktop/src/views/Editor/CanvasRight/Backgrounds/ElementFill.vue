@@ -121,7 +121,7 @@
 
       <!-- Opacity Slider -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center justify-between">
+        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
           <span class="flex items-center gap-1"><Blend class="h-2.5 w-2.5" />Opacity</span>
           <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ gradientOpacity }}</Badge>
         </Label>
@@ -137,7 +137,7 @@
 
       <!-- Angle Slider (Linear only) -->
       <div v-if="background.gradientType === 'linear'" class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center justify-between">
+        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
           <span class="flex items-center gap-1"><RotateCw class="h-2.5 w-2.5" />Angle</span>
           <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ gradientRotate }}°</Badge>
         </Label>
@@ -153,7 +153,7 @@
 
       <!-- Offset X Slider -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center justify-between">
+        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
           <span class="flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Offset X</span>
           <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ gradientOffsetX.toFixed(2) }}</Badge>
         </Label>
@@ -169,7 +169,7 @@
 
       <!-- Offset Y Slider -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center justify-between">
+        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
           <span class="flex items-center gap-1"><MoveVertical class="h-2.5 w-2.5" />Offset Y</span>
           <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ gradientOffsetY.toFixed(2) }}</Badge>
         </Label>
@@ -216,7 +216,7 @@
 
       <!-- Strength Slider -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center justify-between">
+        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
           <span class="flex items-center gap-1"><GripHorizontal class="h-2.5 w-2.5" />Strength</span>
           <span class="text-muted-foreground font-mono">{{ gridStrengthRef.toFixed(2) }}</span>
         </Label>
@@ -232,7 +232,7 @@
 
       <!-- Variance Slider -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center justify-between">
+        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
           <span class="flex items-center gap-1"><GitCompare class="h-2.5 w-2.5" />Variance</span>
           <span class="text-muted-foreground font-mono">{{ gridVarianceRef.toFixed(2) }}</span>
         </Label>
@@ -248,7 +248,7 @@
 
       <!-- Size Slider -->
       <div class="space-y-1.5">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center justify-between">
+        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
           <span class="flex items-center gap-1"><Maximize class="h-2.5 w-2.5" />Size</span>
           <span class="text-muted-foreground font-mono">{{ gridSizeRef.toFixed(2) }}</span>
         </Label>
@@ -273,15 +273,15 @@
       <!-- Color Select / Customize Toggle -->
       <div class="flex gap-1">
         <Button 
-          :variant="isGridLibData ? 'default' : 'outline'" 
-          class="flex-1 text-[10px] h-6 px-2"
+          :variant="isGridLibData ? 'secondary' : 'outline'" 
+          :class="['flex-1 text-[10px] h-6 px-2', isGridLibData ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
           @click="isGridLibData = true"
         >
           Color Select
         </Button>
         <Button 
-          :variant="!isGridLibData ? 'default' : 'outline'" 
-          class="flex-1 text-[10px] h-6 px-2"
+          :variant="!isGridLibData ? 'secondary' : 'outline'" 
+          :class="['flex-1 text-[10px] h-6 px-2', !isGridLibData ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
           @click="isGridLibData = false"
         >
           Customize
@@ -289,7 +289,7 @@
         <Button 
           v-if="isGridLibData" 
           variant="outline" 
-          class="h-6 w-6 p-0 flex-shrink-0" 
+          class="h-6 w-6 p-0 flex-shrink-0 text-muted-foreground" 
           @click="generateGridBackgroundRandColor"
           title="Random Colors"
         >
@@ -298,7 +298,7 @@
         <Button 
           v-else 
           variant="outline" 
-          class="h-6 w-6 p-0 flex-shrink-0" 
+          class="h-6 w-6 p-0 flex-shrink-0 text-muted-foreground" 
           @click="showGridColorSelf"
           title="Add Custom Colors"
         >

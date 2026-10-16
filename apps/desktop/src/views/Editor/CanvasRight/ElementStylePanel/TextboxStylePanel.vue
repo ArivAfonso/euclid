@@ -16,7 +16,7 @@
       
       <div class="grid grid-cols-2 gap-2">
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
             <Type class="h-2.5 w-2.5" />
             Family
           </Label>
@@ -28,7 +28,7 @@
         </div>
         
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
             <Palette class="h-2.5 w-2.5" />
             Size
           </Label>
@@ -42,7 +42,7 @@
       </div>
 
       <div class="space-y-1" v-if="availableFontWeights.length > 1">
-        <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
           <Weight class="h-2.5 w-2.5" />
           Weight
         </Label>
@@ -80,7 +80,7 @@
       
       <div class="grid grid-cols-2 gap-2">
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground select-none flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
             <Type class="h-2.5 w-2.5" />
             Text</Label>
           <Popover>
@@ -102,7 +102,7 @@
         </div>
 
         <div class="space-y-1">
-          <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground select-none flex items-center gap-1">
+          <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
             <Square class="h-2.5 w-2.5" />
             Background</Label>
           <Popover>
@@ -140,20 +140,15 @@
         <!-- Style -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground select-none flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
               <Paintbrush class="h-2.5 w-2.5" />
               Style</Label>
           </div>
 
           <div class="grid grid-cols-5 gap-1">
-            <!-- Emoji Button -->
             <Popover v-model:open="isEmojiPickerOpen">
               <PopoverTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="h-7 px-2 transition-all hover:bg-primary/10 hover:text-primary"
-                  title="Insert Emoji"
-                >
+                <Button variant="outline" size="sm" class="h-7 w-full px-0 text-muted-foreground" title="Insert emoji">
                   <Smile class="h-3.5 w-3.5" />
                 </Button>
               </PopoverTrigger>
@@ -161,228 +156,47 @@
                 <EmojiPicker @select="onEmojiSelect" />
               </PopoverContent>
             </Popover>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 px-2 transition-all',
-                      hasFontWeight ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                    ]"
-                    @click="handleElementBlod()"
-                  >
-                    <Bold class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Bold</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 px-2 transition-all',
-                      hasFontStyle ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                    ]"
-                    @click="handleElementItalic()"
-                  >
-                    <Italic class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Italic</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 px-2 transition-all',
-                      hasUnderline ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                    ]"
-                    @click="handleElementUnderline()"
-                  >
-                    <Underline class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Underline</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 px-2 transition-all',
-                      hasLinethrough ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                    ]"
-                    @click="handleElementLinethrough()"
-                  >
-                    <Strikethrough class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Strikethrough</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <IconButton label="Bold" :active="!!hasFontWeight" compact @click="handleElementBlod()"><Bold class="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Italic" :active="!!hasFontStyle" compact @click="handleElementItalic()"><Italic class="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Underline" :active="!!hasUnderline" compact @click="handleElementUnderline()"><Underline class="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Strikethrough" :active="!!hasLinethrough" compact @click="handleElementLinethrough()"><Strikethrough class="h-3.5 w-3.5" /></IconButton>
           </div>
         </div>
 
         <!-- Layout -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
               <Layout class="h-2.5 w-2.5" />
               Layout</Label>
           </div>
 
           <div class="grid grid-cols-2 gap-1">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    class="h-7 px-2 transition-all hover:bg-destructive/10 hover:text-destructive"
-                    @click="handleElementCharSpacing('-')"
-                  >
-                    <IndentDecrease class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Decrease Indent</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    class="h-7 px-2 transition-all hover:bg-primary/10 hover:text-primary"
-                    @click="handleElementCharSpacing('+')"
-                  >
-                    <IndentIncrease class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Increase Indent</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <IconButton label="Decrease indent" compact @click="handleElementCharSpacing('-')"><IndentDecrease class="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Increase indent" compact @click="handleElementCharSpacing('+')"><IndentIncrease class="h-3.5 w-3.5" /></IconButton>
           </div>
         </div>
 
         <!-- Align -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground select-none flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
               <AlignLeft class="h-2.5 w-2.5" />
               Align</Label>
           </div>
 
           <div class="grid grid-cols-4 gap-1">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 px-2 transition-all',
-                      textAlign === 'justify-left' ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                    ]"
-                    @click="handleTextAlign('justify-left')"
-                  >
-                    <AlignLeft class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Align Left</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 px-2 transition-all',
-                      textAlign === 'justify-center' ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                    ]"
-                    @click="handleTextAlign('justify-center')"
-                  >
-                    <AlignCenter class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Align Center</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 px-2 transition-all',
-                      textAlign === 'justify-right' ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                    ]"
-                    @click="handleTextAlign('justify-right')"
-                  >
-                    <AlignRight class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Align Right</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 px-2 transition-all',
-                      textAlign === 'justify' ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
-                    ]"
-                    @click="handleTextAlign('justify')"
-                  >
-                    <AlignJustify class="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Justify</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <IconButton label="Align left" :active="isAlign('justify-left')" compact @click="handleTextAlign('justify-left')"><AlignLeft class="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Align center" :active="isAlign('justify-center')" compact @click="handleTextAlign('justify-center')"><AlignCenter class="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Align right" :active="isAlign('justify-right')" compact @click="handleTextAlign('justify-right')"><AlignRight class="h-3.5 w-3.5" /></IconButton>
+            <IconButton label="Justify" :active="isAlign('justify')" compact @click="handleTextAlign('justify')"><AlignJustify class="h-3.5 w-3.5" /></IconButton>
           </div>
         </div>
 
         <!-- Advanced -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground select-none flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
               <Settings class="h-2.5 w-2.5" />
               Advanced</Label>
           </div>
@@ -393,7 +207,7 @@
                 <TooltipTrigger as-child>
                   <Button
                     variant="outline"
-                    class="h-7 text-[11px] font-semibold transition-all hover:bg-primary/10 hover:text-primary"
+                    class="h-7 text-[11px] font-semibold transition-all [&_svg]:text-muted-foreground hover:bg-primary/10 hover:text-primary"
                     @click="handleElementVector"
                   >
                     <Spline class="h-3.5 w-3.5 mr-1.5" />
@@ -413,7 +227,7 @@
                     variant="outline"
                     :class="[
                       'h-7 text-[11px] font-semibold transition-all',
-                      handleElement.type.toLowerCase() === ElementNames.ARCTEXT ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
+                      handleElement.type.toLowerCase() === ElementNames.ARCTEXT ? 'bg-secondary text-foreground ring-1 ring-primary/40' : '[&_svg]:text-muted-foreground hover:bg-muted'
                     ]"
                     @click="handleElementDeformation"
                   >
@@ -454,9 +268,9 @@
 
           <div class="grid grid-cols-2 gap-2">
             <div class="space-y-1">
-              <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+              <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
                 <ArrowUpDown class="h-2.5 w-2.5" />
-                Line Height</Label>
+                Line height</Label>
               <NumberComboBox
                 :model-value="handleElement.lineHeight?.toString() ?? ''"
                 @update:model-value="(val) => { if (val) { const num = parseFloat(val); handleElement.lineHeight = num; changeLineHeight(num); } }"
@@ -466,9 +280,9 @@
             </div>
 
             <div class="space-y-1">
-              <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+              <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
                 <IndentIncrease class="h-2.5 w-2.5" />
-                Char Spacing</Label>
+                Letter spacing</Label>
               <NumberComboBox
                 :model-value="handleElement.charSpacing?.toString() ?? ''"
                 @update:model-value="(val) => { if (val) { const num = parseInt(val); handleElement.charSpacing = num; changeCharSpacing(num); } }"
@@ -483,7 +297,7 @@
         <!-- Fill -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
-            <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground select-none flex items-center gap-1">
+            <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
               <PaintBucket class="h-2.5 w-2.5" />
               Fill</Label>
           </div>
@@ -533,6 +347,7 @@ import ElementShadow from '../Components/ElementShadow.vue'
 import ElementOpacity from '../Components/ElementOpacity.vue'
 import ElementEffects from '../Components/ElementEffects.vue'
 import ElementFill from '../Backgrounds/ElementFill.vue'
+import IconButton from '../Components/IconButton.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
 import EmojiPicker from '@/components/EmojiPicker/EmojiPicker.vue'
 import useEmojiInsert from '@/hooks/useEmojiInsert'
@@ -674,6 +489,11 @@ const hasFontStyle = computed(() => handleElement.value.fontStyle !== 'normal')
 const hasUnderline = computed(() => handleElement.value.underline)
 const hasLinethrough = computed(() => handleElement.value.linethrough)
 const textAlign = computed(() => handleElement.value.textAlign)
+const isAlign = (value: string) => {
+  // Align buttons store "justify-*" values, but new text starts as "left" / "center" / "right".
+  const current = textAlign.value
+  return current === value || current === value.replace('justify-', '')
+}
 const hasStroke = computed(() => handleElement.value.stroke ? true : false)
 const hasShadow = computed(() => handleElement.value.shadow ? true : false)
 const elementFontFamily = ref<string>(hasFontFamily.value)
