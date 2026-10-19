@@ -97,6 +97,7 @@ export const propertiesToInclude = [
   'reverse',
   'startStyle',
   'endStyle',
+  'curveType',
   'effects',
   'imageEffects',
   'imageEffectsOriginalSrc',

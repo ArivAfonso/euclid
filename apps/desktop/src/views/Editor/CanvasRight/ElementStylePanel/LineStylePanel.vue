@@ -64,6 +64,48 @@
           </div>
         </div>
 
+        <!-- Path + corner style -->
+        <div class="grid grid-cols-2 gap-2">
+        <!-- Path: straight segments, elbowed or a Bezier curve through the same points -->
+        <div class="space-y-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
+            <Spline class="h-2.5 w-2.5" />
+            Path</Label>
+          <Select
+            :model-value="curveType"
+            @update:model-value="(val) => changeCurveType(val as LineCurveType)"
+          >
+            <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
+              <SelectValue placeholder="Straight" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="straight" class="text-xs py-1">Straight segments</SelectItem>
+              <SelectItem value="elbow" class="text-xs py-1">Elbowed</SelectItem>
+              <SelectItem value="bezier" class="text-xs py-1">Bezier curve</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <!-- Corner: how the line turns at its bends -->
+        <div class="space-y-1">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
+            <CornerUpRight class="h-2.5 w-2.5" />
+            Corner</Label>
+          <Select
+            :model-value="lineJoin"
+            @update:model-value="(val) => changeLineJoin(val as LineJoin)"
+          >
+            <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
+              <SelectValue placeholder="Round" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="round" class="text-xs py-1">Round</SelectItem>
+              <SelectItem value="miter" class="text-xs py-1">Miter</SelectItem>
+              <SelectItem value="bevel" class="text-xs py-1">Bevel</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        </div>
+
         <!-- Dash Length (only visible for dashed lines) -->
         <div v-if="lineStyle === 1" class="space-y-1">
           <div class="flex items-center justify-between">
@@ -164,9 +206,9 @@
 <script lang="ts" setup>
 import { useMainStore, useTemplatesStore } from '@/store'
 import useCanvas from '@/views/Canvas/useCanvas'
-import { Polyline } from '@/extension/object/Polyline'
+import { Polyline, type LineCurveType } from '@/extension/object/Polyline'
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import ElementPosition from '../Components/ElementPosition.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
@@ -178,7 +220,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
-import { Paintbrush, Palette, Minus, SeparatorHorizontal, ArrowRightFromLine, ArrowRightToLine } from 'lucide-vue-next'
+import { Paintbrush, Palette, Minus, SeparatorHorizontal, ArrowRightFromLine, ArrowRightToLine, Spline, CornerUpRight } from 'lucide-vue-next'
 
 const mainStore = useMainStore()
 const templatesStore = useTemplatesStore()
@@ -189,6 +231,30 @@ const hasShadow = computed(() => handleElement.value?.shadow ? true : false)
 const strokeColor = computed(() => String(handleElement.value?.stroke ?? ''))
 const lineStyle = ref<number>(handleElement.value?.strokeDashArray ? 1 : 0)
 const dashLength = ref<number>((handleElement.value?.strokeDashArray?.[0] as number) || 6)
+const curveType = ref<LineCurveType>(handleElement.value?.curveType ?? 'straight')
+watch(handleElement, (element) => { curveType.value = element?.curveType ?? 'straight' })
+
+type LineJoin = 'round' | 'miter' | 'bevel'
+const lineJoin = ref<LineJoin>((handleElement.value?.strokeLineJoin as LineJoin) ?? 'miter')
+watch(handleElement, (element) => { lineJoin.value = (element?.strokeLineJoin as LineJoin) ?? 'miter' })
+
+/** The corner style also shapes the line's two ends: round → round, miter → square, bevel → flat. */
+const LINE_CAP_FOR_JOIN = { round: 'round', miter: 'square', bevel: 'butt' } as const
+
+const changeLineJoin = (value: LineJoin) => {
+  if (!handleElement.value) return
+  lineJoin.value = value
+  updateTemplateElement({ strokeLineJoin: value, strokeLineCap: LINE_CAP_FOR_JOIN[value] })
+}
+
+const changeCurveType = (value: LineCurveType) => {
+  const element = handleElement.value
+  if (!element || typeof element.setCurveType !== 'function') return
+  element.setCurveType(value)
+  curveType.value = element.curveType
+  lineJoin.value = element.strokeLineJoin as LineJoin
+  updateTemplateElement({ curveType: element.curveType, points: element.points, left: element.left, top: element.top, strokeLineJoin: element.strokeLineJoin, strokeLineCap: element.strokeLineCap })
+}
 
 const updateStrokeColor = (color: string) => {
   if (!handleElement.value) return

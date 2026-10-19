@@ -223,17 +223,78 @@ describe('Polyline controls', () => {
     expect(() => line.setCoords()).not.toThrow()
     expect((line as any).oCoords.size).toBeDefined()
   })
+
+  it('drops the length/angle badge for multi-segment polylines and curves', () => {
+    const broken = new Polyline([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 200, y: 100 }], {})
+    expect(broken.controls.size).toBeUndefined()
+
+    const curve = new Polyline(
+      [{ x: 0, y: 0 }, { x: 60, y: -100 }, { x: 140, y: 100 }, { x: 200, y: 0 }],
+      { curveType: 'bezier' },
+    )
+    expect(curve.curveType).toBe('bezier')
+    expect(curve.controls.size).toBeUndefined()
+    // Anchors keep the corner handle, control handles get their own look
+    expect(curve.controls[0].render).toBe(renderCornerControl)
+    expect(curve.controls[3].render).toBe(renderCornerControl)
+    expect(curve.controls[1].render).not.toBe(renderCornerControl)
+  })
+
+  it('falls back to straight segments when a bezier point list is malformed', () => {
+    const line = new Polyline([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }], { curveType: 'bezier' })
+    expect(line.curveType).toBe('straight')
+  })
+
+  it('switches between straight and bezier without moving the line', () => {
+    const line = new Polyline([{ x: 0, y: 0 }, { x: 100, y: 100 }, { x: 200, y: 0 }], { left: 40, top: 60 })
+    const firstBefore = line.pointToViewport(0)
+    const lastBefore = line.pointToViewport(2)
+
+    line.setCurveType('bezier')
+    expect(line.points).toHaveLength(7)
+    expect(Object.keys(line.controls)).toHaveLength(7)
+    expect(line.pointToViewport(0).distanceFrom(firstBefore)).toBeLessThan(1e-6)
+    expect(line.pointToViewport(6).distanceFrom(lastBefore)).toBeLessThan(1e-6)
+
+    line.setCurveType('straight')
+    expect(line.points.map(({ x, y }) => ({ x, y }))).toEqual([{ x: 0, y: 0 }, { x: 100, y: 100 }, { x: 200, y: 0 }])
+    expect(line.pointToViewport(2).distanceFrom(lastBefore)).toBeLessThan(1e-6)
+  })
+
+  it('gives an elbowed line end handles plus one pill per run, and no badge', () => {
+    const elbow = new Polyline(
+      [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 200, y: 100 }],
+      { curveType: 'elbow', strokeLineJoin: 'round' },
+    )
+    expect(elbow.curveType).toBe('elbow')
+    expect(Object.keys(elbow.controls).sort()).toEqual(['0', '3', 'run0', 'run1', 'run2'])
+    expect(elbow.controls[0].render).toBe(renderCornerControl)
+    expect(elbow.toSVG()).toMatch(/<path [^>]*d="M [^"]* Q /)
+  })
+
+  it('converts a straight line to an elbowed route and back without moving it', () => {
+    const line = new Polyline([{ x: 0, y: 0 }, { x: 200, y: 100 }], { left: 10, top: 20 })
+    const lastBefore = line.pointToViewport(1)
+    line.setCurveType('elbow')
+    expect(line.points.map(({ x, y }) => ({ x, y }))).toEqual([{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 100 }])
+    expect(line.pointToViewport(2).distanceFrom(lastBefore)).toBeLessThan(1e-6)
+    line.setCurveType('bezier')
+    expect(line.points).toHaveLength(7)
+  })
+
+  it('exports a bezier line as an SVG path', () => {
+    const curve = new Polyline(
+      [{ x: 0, y: 0 }, { x: 60, y: -100 }, { x: 140, y: 100 }, { x: 200, y: 0 }],
+      { curveType: 'bezier' },
+    )
+    expect(curve.toSVG()).toMatch(/<path [^>]*d="M -?[\d.]+ -?[\d.]+ C /)
+  })
 })
 
 describe('textbox frame height', () => {
   const makeText = () =>
     // Explicit line breaks: independent of how the test canvas wraps text
-    new EuclidTextbox('one
-two
-three
-four
-five
-six', {
+    new EuclidTextbox('one\ntwo\nthree\nfour\nfive\nsix', {
       width: 60,
       left: 0,
       top: 0,

@@ -162,6 +162,7 @@ const filteredLineGroups = computed(() => {
           line.isBroken ? 'broken' : '',
           line.isCurve ? 'curve' : '',
           line.isCubic ? 'cubic' : '',
+          line.isElbow ? 'elbow elbowed connector' : '',
         ].filter(Boolean).join(' ')
 
         return matchesSearch(itemLabels)
@@ -180,7 +181,7 @@ const hasVisibleMaterials = computed(() => filteredLineGroups.value.length > 0 |
 const drawLine = (line: LinePoolItem) => {
   const strokeDashArray: [number, number] | undefined =
     line.style === 'dashed' ? [6, 6] : undefined
-  createLineElement(line.data, line.points[0], line.points[1], strokeDashArray)
+  createLineElement(line.data, line.points[0], line.points[1], strokeDashArray, Boolean(line.isCurve), Boolean(line.isCubic), Boolean(line.isElbow))
 }
 
 const drawPath = (shape: PathPoolItem) => {

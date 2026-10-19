@@ -939,6 +939,7 @@ const drawLine = (line: LinePoolItem) => {
     strokeDashArray,
     Boolean(line.isCurve),
     Boolean(line.isCubic),
+    Boolean(line.isElbow),
   )
 }
 

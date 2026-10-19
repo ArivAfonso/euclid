@@ -198,20 +198,23 @@ export const anchorWrapper = (anchorIndex: number, fn: Function) => {
   }
 }
 
+/** Pointer position during a transform, in the polygon's own `points` space. */
+export const pointerToPolygonPoint = (transform: any, x: number, y: number): Point => {
+  const polygon = transform.target as PolygonElement
+  const mouseLocalPosition = controlsUtils.getLocalPoint(transform, 'center', 'center', x, y)
+  const polygonBaseSize = getObjectSizeWithStroke(polygon)
+  const size = polygon._getTransformedDimensions(0)
+  return new Point(
+    mouseLocalPosition.x * polygonBaseSize.x / size.x + polygon.pathOffset.x,
+    mouseLocalPosition.y * polygonBaseSize.y / size.y + polygon.pathOffset.y,
+  )
+}
+
 export const actionHandler = (eventData: TPointerEvent, transform: any, x: number, y: number) => {
   const polygon = transform.target as PolygonElement
   if (!polygon.__corner) return
   const currentControl = polygon.controls[polygon.__corner]
-  const mouseLocalPosition = controlsUtils.getLocalPoint(transform, 'center', 'center', x, y)
-  // const mouseLocalPosition = polygon.toLocalPoint(new fabric.Point(x, y), 'center', 'center')
-  const polygonBaseSize = getObjectSizeWithStroke(polygon)
-
-  const size = polygon._getTransformedDimensions(0)
-  const finalPointPosition = {
-    x: mouseLocalPosition.x * polygonBaseSize.x / size.x + polygon.pathOffset.x,
-    y: mouseLocalPosition.y * polygonBaseSize.y / size.y + polygon.pathOffset.y
-  } as Point
-  polygon.points[currentControl.pointIndex as number] = finalPointPosition
+  polygon.points[currentControl.pointIndex as number] = pointerToPolygonPoint(transform, x, y)
   return true
 }
 

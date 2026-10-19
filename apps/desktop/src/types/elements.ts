@@ -96,6 +96,13 @@ export interface Mask extends ImageElement {
   defaultColor: number
 }
 
+/** Sidebar icon for a line preset: a path in its own viewBox (`filled` for solid shapes, otherwise stroked). */
+export interface LineIcon {
+  d: string
+  viewBox: string
+  filled?: boolean
+}
+
 export interface LinePoolItem {
   path: string
   style: 'solid' | 'dashed'
@@ -104,6 +111,8 @@ export interface LinePoolItem {
   isBroken?: boolean
   isCurve?: boolean
   isCubic?: boolean
+  isElbow?: boolean
+  icon?: LineIcon
 }
 
 export const enum ShapePathFormulasKeys {

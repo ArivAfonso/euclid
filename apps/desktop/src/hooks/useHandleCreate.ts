@@ -6,7 +6,8 @@ import { RightStates, ElementNames } from "@/types/elements";
 import { nanoid } from "nanoid";
 import { QRCodeElement, QRCodeOption } from "@/types/canvas";
 import { getImageSize } from "@/utils/image";
-import { Object as FabricObject, Path, classRegistry, XY, util, Image as FabricImage } from "fabric";
+import { Object as FabricObject, classRegistry, XY, util, Image as FabricImage } from "fabric";
+import { Path } from "@/extension/object/Path";
 import { Textbox } from "@/extension/object/Textbox";
 import { LinePoint } from "@/types/elements";
 import { Image } from "@/extension/object/Image";
@@ -14,7 +15,8 @@ import { GifImage } from "@/extension/object/GifImage";
 import { QRCode } from "@/extension/object/QRCode";
 import { BarCode } from "@/extension/object/BarCode";
 import { ArcText } from '@/extension/object/ArcText';
-import { Polyline } from '@/extension/object/Polyline';
+import { Polyline, type LineCurveType } from '@/extension/object/Polyline';
+import { quadraticToCubic } from '@/utils/bezier';
 import { Circle, makeCurveCircle, makeCurvePoint } from '@/extension/object/Circle';
 import { VerticalText } from '@/extension/object/VerticalText'
 import { Table } from '@/extension/table'
@@ -174,7 +176,7 @@ export default () => {
     renderCanvas(pathElement);
   };
 
-  const createLineElement = (path: XY[], startStyle: LinePoint, endStyle: LinePoint, strokeDashArray?: [number, number]) => {
+  const createLineElement = (path: XY[], startStyle: LinePoint, endStyle: LinePoint, strokeDashArray?: [number, number], isCurve = false, isCubic = false, isElbow = false) => {
     // const { centerPoint } = useCenter()
     // const lineElement = new Line([0, 0, 300, 0], {
     //   id: nanoid(10),
@@ -193,7 +195,10 @@ export default () => {
     // canvas.setActiveObject(lineElement)
     // rightState.value = RightStates.ELEMENT_STYLE
     // setZindex(canvas)
-    createPolylineElement(path, startStyle, endStyle, strokeDashArray);
+    // Curve presets become editable cubic Beziers (a quadratic is converted exactly)
+    const points = isCurve && path.length === 3 ? quadraticToCubic(path[0], path[1], path[2]) : path;
+    const curveType: LineCurveType = isElbow ? "elbow" : isCurve || isCubic ? "bezier" : "straight";
+    createPolylineElement(points, startStyle, endStyle, strokeDashArray, curveType);
     // createArrowElement(path)
     // createCurverElement()
   };
@@ -227,7 +232,7 @@ export default () => {
     canvas.add(p2);
   }
 
-  const createPolylineElement = (path: XY[], startStyle: LinePoint, endStyle: LinePoint, strokeDashArray?: [number, number]) => {
+  const createPolylineElement = (path: XY[], startStyle: LinePoint, endStyle: LinePoint, strokeDashArray?: [number, number], curveType: LineCurveType = "straight") => {
     const { centerPoint } = useCenter();
     // const points = [ { x: 0, y: 0 }, { x: 200, y: 0 } ]
 
@@ -244,6 +249,9 @@ export default () => {
       originY: "top",
       startStyle,
       endStyle,
+      curveType,
+      // Elbowed lines start with rounded corners (fabric would default to miter)
+      ...(curveType === "elbow" ? { strokeLineJoin: "round" as const, strokeLineCap: "round" as const } : {}),
       hasBorders: false,
       objectCaching: false,
       transparentCorners: false,

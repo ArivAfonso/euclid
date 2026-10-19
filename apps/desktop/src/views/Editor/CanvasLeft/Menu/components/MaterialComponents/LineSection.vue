@@ -13,6 +13,25 @@
           @click="selectLine(line)"
         >
           <svg
+            v-if="line.icon"
+            overflow="visible"
+            width="20"
+            height="20"
+            :viewBox="line.icon.viewBox"
+            class="text-muted-foreground transition-colors group-hover:text-primary"
+          >
+            <path
+              :d="line.icon.d"
+              :fill="line.icon.filled ? 'currentColor' : 'none'"
+              :stroke="line.icon.filled ? 'none' : 'currentColor'"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
+            />
+          </svg>
+          <svg
+            v-else
             overflow="visible"
             width="20"
             height="20"
