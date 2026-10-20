@@ -51,13 +51,13 @@
 
         <div class="space-y-1" v-else-if="background.fillType === 2">
           <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Paintbrush class="h-2.5 w-2.5" />Type</Label>
-          <Select v-model="background.gradientType" @update:model-value="changeGradientType">
+          <Select :model-value="background.gradientType" @update:model-value="(val) => val && withGradientHistory(() => changeGradientType(val as GradientKind))">
             <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
               <SelectValue placeholder="Select type" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem 
-                v-for="item in BackgroundFillGradientMode" 
+                v-for="item in BackgroundGradientModes" 
                 :key="item.id" 
                 :value="item.value"
                 class="text-xs py-1"
@@ -130,118 +130,128 @@
 
     <!-- Gradient Fill -->
     <div v-if="background.fillType === 2" class="space-y-2">
-      <div class="grid grid-cols-3 gap-2 max-h-[200px] overflow-y-auto p-1">
-        <div v-for="(item, nameIndex) in GradientColorLibs" :key="nameIndex">
-          <button 
-            class="h-7 rounded-md border-2 transition-all hover:scale-105 hover:border-primary dark:border-gray-600/50 "
-            :class="background.gradientName === item.name ? 'border-primary ring-2 ring-primary/20' : 'border-border'"
-            @click.stop="changeGradientName(item.name)"
-          >
-            <GradientFill :name="item.name" :type="background.gradientType" :colors="item.colors" />
-          </button>
+      <!-- On-canvas editing -->
+      <div class="space-y-1">
+        <Button
+          :variant="gradientEditing ? 'secondary' : 'outline'"
+          class="w-full h-7 text-[11px]"
+          :class="gradientEditing && 'ring-1 ring-primary/40'"
+          @click="gradientEditing = !gradientEditing"
+        >
+          <span class="flex items-center gap-1.5">
+            <Check v-if="gradientEditing" class="h-3.5 w-3.5" />
+            <SquareDashedMousePointer v-else class="h-3.5 w-3.5" />
+            {{ gradientEditing ? 'Done' : 'Edit on canvas' }}
+          </span>
+        </Button>
+        <p v-if="gradientEditing" class="text-[10px] leading-snug text-muted-foreground">
+          Drag handles &amp; colors · <kbd class="font-mono">Shift</kbd> snaps 15° · double-click the line to add a color · <kbd class="font-mono">Esc</kbd> or click away to finish
+        </p>
+      </div>
+
+      <!-- Presets -->
+      <div class="space-y-1">
+        <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><SwatchBook class="h-2.5 w-2.5" />Presets</Label>
+        <div class="grid grid-cols-8 gap-1 max-h-[76px] overflow-y-auto p-0.5 -m-0.5">
+          <button
+            v-for="item in GradientColorLibs"
+            :key="item.name"
+            :title="item.name"
+            class="aspect-square rounded-[5px] ring-1 ring-inset ring-black/10 dark:ring-white/10 transition-transform hover:scale-110 focus-visible:outline-none"
+            :class="background.gradientName === item.name && 'outline outline-2 outline-offset-1 outline-primary'"
+            :style="{ background: gradientCss(item.colors, background.gradientType) }"
+            @click.stop="withGradientHistory(() => changeGradientName(item.name))"
+          />
         </div>
       </div>
-      
-      <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
+
+      <!-- Opacity & angle -->
+      <div class="space-y-2 border border-border/50 rounded-md p-2 bg-muted/20">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Blend class="h-2.5 w-2.5" />Opacity</Label>
-            <span class="text-[10px] text-muted-foreground font-mono">{{ gradientOpacity.toFixed(2) }}</span>
+            <span class="text-[10px] text-muted-foreground font-mono">{{ Math.round(gradientOpacity * 100) }}%</span>
           </div>
           <Slider
             :min="0"
             :max="1"
             :step="0.01"
             :model-value="[gradientOpacity]"
-            @update:model-value="(val) => { if(val?.[0] !== undefined) { gradientOpacity = val[0]; generateGradientBackground(); } }"
+            @update:model-value="(val) => { if(val?.[0] !== undefined) withGroupedGradientHistory(() => changeGradientOpacity(val[0])); }"
           />
         </div>
-      </div>
-
-      <div v-if="background.gradientType === 'linear'" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><RotateCw class="h-2.5 w-2.5" />Angle</Label>
-            <span class="text-[10px] text-muted-foreground font-mono">{{ gradientRotate }}°</span>
+            <span class="text-[10px] text-muted-foreground font-mono">{{ gradientAngleValue }}°</span>
           </div>
           <Slider
             :min="0"
             :max="360"
             :step="1"
-            :model-value="[gradientRotate]"
-            @update:model-value="(val) => { if(val?.[0] !== undefined) { gradientRotate = val[0]; generateGradientBackground(); } }"
+            :model-value="[gradientAngleValue]"
+            @update:model-value="(val) => { if(val?.[0] !== undefined) withGroupedGradientHistory(() => changeGradientAngle(val[0])); }"
           />
         </div>
       </div>
 
-      <div v-if="background.gradientType === 'linear'" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Offset X</Label>
-            <span class="text-[10px] text-muted-foreground font-mono">{{ gradientOffsetX.toFixed(2) }}</span>
-          </div>
-          <Slider
-            :min="0"
-            :max="1"
-            :step="0.01"
-            :model-value="[gradientOffsetX]"
-            @update:model-value="(val) => { if(val?.[0] !== undefined) { gradientOffsetX = val[0]; generateGradientBackground(); } }"
-          />
-        </div>
-      </div>
-
-      <div v-else class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Offset X</Label>
-            <span class="text-[10px] text-muted-foreground font-mono">{{ gradientOffsetX.toFixed(2) }}</span>
-          </div>
-          <Slider
-            :min="0"
-            :max="1"
-            :step="0.01"
-            :model-value="[gradientOffsetX]"
-            @update:model-value="(val) => { if(val?.[0] !== undefined) { gradientOffsetX = val[0]; generateGradientBackground(); } }"
-          />
+      <!-- Colour stops -->
+      <div class="space-y-1.5 border border-border/50 rounded-md p-2 bg-muted/20">
+        <div class="flex items-center justify-between">
+          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
+            <Palette class="h-2.5 w-2.5" />Colors
+            <span class="font-mono text-muted-foreground/70">{{ gradientStops().length }}/{{ MAX_GRADIENT_STOPS }}</span>
+          </Label>
+          <Button
+            variant="ghost"
+            class="h-5 w-5 p-0 text-muted-foreground"
+            :disabled="gradientStops().length >= MAX_GRADIENT_STOPS"
+            title="Add color"
+            @click="withGradientHistory(() => addGradientStop())"
+          >
+            <Plus class="h-3 w-3" />
+          </Button>
         </div>
 
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveVertical class="h-2.5 w-2.5" />Offset Y</Label>
-            <span class="text-[10px] text-muted-foreground font-mono">{{ gradientOffsetY.toFixed(2) }}</span>
-          </div>
-          <Slider
-            :min="0"
-            :max="1"
-            :step="0.01"
-            :model-value="[gradientOffsetY]"
-            @update:model-value="(val) => { if(val?.[0] !== undefined) { gradientOffsetY = val[0]; generateGradientBackground(); } }"
-          />
-        </div>
-      </div>
-
-      <div class="flex gap-1">
         <div
-          v-for="(item, index) in background.gradientColor"
+          v-for="(item, index) in gradientStops()"
           :key="index"
-          class="flex-1"
+          class="flex items-center gap-1"
         >
           <Popover>
             <PopoverTrigger as-child>
-              <Button variant="outline" class="h-7 w-full px-2 justify-start transition-all">
-                <div class="flex items-center gap-2">
-                  <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: item.color || '#fff' }"></div>
-                  <span class="text-[10px] font-mono">{{ toHex(item.color || '#fff') }}</span>
-                </div>
+              <Button variant="outline" class="h-6 flex-1 min-w-0 px-1.5 justify-start gap-1.5">
+                <span class="w-3.5 h-3.5 shrink-0 rounded-[3px] ring-1 ring-inset ring-black/15" :style="{ backgroundColor: item.color || '#fff' }"></span>
+                <span class="text-[10px] font-mono truncate">{{ toHex(item.color || '#fff').toUpperCase() }}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent class="w-[256px]" align="end">
               <ColorPicker
                 :modelValue="item.color"
-                @update:modelValue="(color: string) => updateGradientBackground(index, color)"
+                @update:modelValue="(color: string) => withGroupedGradientHistory(() => updateGradientStop(index, { color }))"
               />
             </PopoverContent>
           </Popover>
+          <div class="relative w-[52px] shrink-0">
+            <Input
+              type="number"
+              class="h-6 pl-1.5 pr-4 text-[10px] font-mono [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+              :min="0"
+              :max="100"
+              :model-value="Math.round(item.offset * 100)"
+              @change="(e: Event) => withGradientHistory(() => changeGradientStopOffset(index, (e.target as HTMLInputElement).value))"
+            />
+            <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">%</span>
+          </div>
+          <Button
+            variant="ghost"
+            class="h-6 w-6 p-0 shrink-0 text-muted-foreground hover:text-destructive"
+            :disabled="gradientStops().length <= MIN_GRADIENT_STOPS"
+            title="Remove color"
+            @click="withGradientHistory(() => removeGradientStop(index))"
+          >
+            <Minus class="h-3 w-3" />
+          </Button>
         </div>
       </div>
     </div>
@@ -381,29 +391,34 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch, onMounted } from "vue";
+import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { useMainStore, useTemplatesStore } from "@/store";
 import { storeToRefs } from "pinia";
 import { debounce } from "lodash-es";
-import { Gradient, Pattern, Image, util } from "fabric";
+import { Pattern, Image, util } from "fabric";
+import { Gradient } from "@/extension/gradient/Gradient";
+import { GradientOverlay } from "@/app/fabricGradientOverlay";
+import { GradientGeometry, GradientKind, defaultGeometry, gradientAngle, gradientOptions, setGradientAngle } from "@/utils/gradientGeometry";
+import type { ColorStop } from "@/types/elements";
 import {
   TransparentFill,
   BackgroundFillMode,
   BackgroundFillImageMode,
   BackgroundFillGridMode,
-  BackgroundFillGradientMode,
+  BackgroundGradientModes,
 } from "@/configs/background";
 import { GridColorLibs } from "@/configs/colorGrid";
 import { GradientColorLibs } from "@/configs/colorGradient";
-import { GradientCoords } from "@/types/elements";
 import { WorkSpaceDrawType, propertiesToInclude } from "@/configs/canvas";
 import { ImageElement, WorkSpaceElement } from "@/types/canvas";
 import { getImageDataURL } from "@/utils/image";
 import trianglify from "@/plugins/trianglify/trianglify";
 import useCanvas from "@/views/Canvas/useCanvas";
 import GridFill from "./GridFill.vue";
-import GradientFill from "./GradientFill.vue";
+import tinycolor from "tinycolor2";
 import useHandleBackground from "@/hooks/useHandleBackground";
+import useHistorySnapshot from "@/hooks/useHistorySnapshot";
+import { SnapshotType } from "@/types/history";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
@@ -412,17 +427,19 @@ import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import ColorPicker from "@/components/ColorPicker/index.vue";
 import { toHex } from "@/utils/color";
-import { Palette, Paintbrush, Maximize, SlidersHorizontal, Blend, RotateCw, MoveHorizontal, MoveVertical, Layers } from 'lucide-vue-next';
+import { Input } from "@/components/ui/input";
+import { Palette, Paintbrush, Maximize, SlidersHorizontal, Blend, RotateCw, Layers, Plus, Minus, SwatchBook, Check, SquareDashedMousePointer } from 'lucide-vue-next';
 
 const templatesStore = useTemplatesStore();
 const { setBackgroudImage } = useHandleBackground();
 const { currentTemplate } = storeToRefs(templatesStore);
 
-// Gradient offset parameters
+// Gradient opacity (follows the stored value, e.g. after undo)
 const gradientOpacity = ref(1);
-const gradientRotate = ref(0);
-const gradientOffsetX = ref(0);
-const gradientOffsetY = ref(0);
+const changeGradientOpacity = (value: number) => {
+  gradientOpacity.value = value;
+  generateGradientBackground();
+};
 
 // Grid predefined parameters
 const RECENT_GRIDS = "RECENT_GRIDS";
@@ -520,6 +537,7 @@ const changeBackgroundType = (type: number) => {
     };
     updateBackground(templateBackground);
     generateGradientBackground();
+    gradientEditing.value = true;
   }
 };
 
@@ -574,61 +592,254 @@ const changeGradientName = (gradientName: string) => {
     (item) => item.name === gradientName
   )[0];
   if (gradientColorLib) {
-    background.value.gradientName = gradientName;
-    updateBackground({ gradientColor: gradientColorLib.colors });
+    // Copy the stops so editing them never changes the preset itself
+    updateBackground({ gradientName, gradientColor: gradientColorLib.colors.map((stop) => ({ ...stop })) });
     generateGradientBackground();
+    gradientEditing.value = true;
   }
 };
 
 // Update gradient type
-const changeGradientType = () => {
-  updateBackground({ gradientType: background.value.gradientType });
+const changeGradientType = (gradientType: GradientKind) => {
+  updateBackground({ gradientType });
   generateGradientBackground();
+  gradientEditing.value = true;
 };
 
-// Update gradient colors
-const updateGradientBackground = (index: number, color: string) => {
-  const gradientBackgroundColor = background.value.gradientColor;
-  if (gradientBackgroundColor) {
-    gradientBackgroundColor[index].color = color;
-    updateBackground({ gradientColor: gradientBackgroundColor });
-    generateGradientBackground();
+// CSS preview of a gradient (sidebar preset swatches)
+const gradientCss = (stops: ColorStop[], type?: string) => {
+  const list = stops.map((stop) => `${stop.color} ${stop.offset * 100}%`).join(", ");
+  if (type === "radial") return `radial-gradient(circle, ${list})`;
+  if (type === "conic") return `conic-gradient(${list})`;
+  return `linear-gradient(90deg, ${list})`;
+};
+
+/* ── Colour stops ── */
+
+const MIN_GRADIENT_STOPS = 2;
+const MAX_GRADIENT_STOPS = 6;
+
+const sortStops = (stops: ColorStop[]) => [...stops].sort((a, b) => a.offset - b.offset);
+
+const setGradientStops = (stops: ColorStop[]) => generateGradientBackground(currentGeometry(), sortStops(stops));
+
+const updateGradientStop = (index: number, props: Partial<ColorStop>) => {
+  setGradientStops(gradientStops().map((stop, i) => (i === index ? { ...stop, ...props } : stop)));
+};
+
+const changeGradientStopOffset = (index: number, value: string) => {
+  const percent = Number(value);
+  if (!Number.isFinite(percent)) return;
+  updateGradientStop(index, { offset: Math.min(100, Math.max(0, percent)) / 100 });
+};
+
+// Colour the gradient already has at an offset (0–1)
+const colorAtOffset = (stops: ColorStop[], offset: number) => {
+  const sorted = sortStops(stops);
+  const after = sorted.findIndex((stop) => stop.offset >= offset);
+  if (after <= 0) return sorted[after === 0 ? 0 : sorted.length - 1].color;
+  const a = sorted[after - 1], b = sorted[after];
+  const t = b.offset > a.offset ? (offset - a.offset) / (b.offset - a.offset) : 0;
+  return tinycolor.mix(a.color, b.color, t * 100).toHexString();
+};
+
+/** Add a stop at `offset`, or in the middle of the widest gap; it takes the gradient's colour there. */
+const addGradientStop = (offset?: number) => {
+  const stops = sortStops(gradientStops());
+  if (stops.length >= MAX_GRADIENT_STOPS) return;
+  let at = offset;
+  if (at === undefined) {
+    let gap = -1;
+    for (let i = 1; i < stops.length; i++) {
+      if (stops[i].offset - stops[i - 1].offset > gap) {
+        gap = stops[i].offset - stops[i - 1].offset;
+        at = (stops[i].offset + stops[i - 1].offset) / 2;
+      }
+    }
   }
+  at = Math.round((at ?? 0.5) * 100) / 100;
+  setGradientStops([...stops, { color: colorAtOffset(stops, at), offset: at }]);
+};
+
+const removeGradientStop = (index: number) => {
+  const stops = gradientStops();
+  if (stops.length <= MIN_GRADIENT_STOPS) return;
+  setGradientStops(stops.filter((_, i) => i !== index));
+};
+
+// The page rect the background fills
+const getWorkSpaceDraw = () => {
+  const [canvas] = useCanvas();
+  return canvas.getObjects().find((item) => item.id === WorkSpaceDrawType);
+};
+
+const gradientKind = (): GradientKind => (background.value.gradientType as GradientKind) || "linear";
+
+const gradientStops = (): ColorStop[] => background.value.gradientColor || GradientColorLibs[0].colors;
+
+/** Handle positions of the current gradient type (kept per type, as fractions of the page). */
+const currentGeometry = (): GradientGeometry | null => {
+  const workSpaceDraw = getWorkSpaceDraw();
+  if (!workSpaceDraw?.width || !workSpaceDraw?.height) return null;
+  const kind = gradientKind();
+  return background.value.gradientGeometry?.[kind]
+    ?? defaultGeometry(kind, { width: workSpaceDraw.width, height: workSpaceDraw.height });
+};
+
+const buildGradient = (kind: GradientKind, geometry: GradientGeometry, stops: ColorStop[]) => {
+  const workSpaceDraw = getWorkSpaceDraw()!;
+  return new Gradient(gradientOptions(kind, geometry, { width: workSpaceDraw.width, height: workSpaceDraw.height }, stops));
 };
 
 // Generate gradient background
-const generateGradientBackground = () => {
-  const [canvas] = useCanvas();
-  const workSpaceDraw = canvas
-    .getObjects()
-    .filter((item) => item.id === WorkSpaceDrawType)[0];
-  if (!workSpaceDraw) return;
-  const width = workSpaceDraw.width;
-  const height = workSpaceDraw.height;
-  if (!width || !height) return;
-  let coords: GradientCoords = { x1: 0, y1: 0, x2: width, y2: 0 };
-  if (background.value.gradientType !== "linear") {
-    coords = {
-      r1: 0,
-      r2: height / 2,
-      x1: width / 2,
-      y1: height / 2,
-      x2: width / 2,
-      y2: height / 2,
-    };
-  }
-  const rotateCos = Math.cos((gradientRotate.value * Math.PI) / 180.0);
-  const rotateSin = Math.sin((gradientRotate.value * Math.PI) / 180.0);
-  const gradient = new Gradient({
-    type: background.value.gradientType,
-    colorStops: background.value.gradientColor || GradientColorLibs[0].colors,
-    coords: coords,
-    offsetX: gradientOffsetX.value * width,
-    offsetY: gradientOffsetY.value * height,
-    gradientTransform: [rotateCos, rotateSin, -1 * rotateSin, rotateCos, 0, 0],
+const generateGradientBackground = (geometry: GradientGeometry | null = currentGeometry(), stops: ColorStop[] = gradientStops()) => {
+  if (!geometry) return;
+  const kind = gradientKind();
+  updateBackground({
+    fill: buildGradient(kind, geometry, stops) as any,
+    opacity: gradientOpacity.value,
+    gradientColor: stops,
+    gradientGeometry: { ...background.value.gradientGeometry, [kind]: geometry },
   });
-  updateBackground({ fill: gradient, opacity: gradientOpacity.value });
+  gradientOverlay?.refresh();
 };
+
+// Angle slider: turns the gradient's handles
+const gradientAngleValue = computed(() => {
+  // Recompute when the stored handles or the type change
+  void background.value.gradientGeometry;
+  void background.value.gradientType;
+  const workSpaceDraw = getWorkSpaceDraw();
+  const geometry = currentGeometry();
+  if (!workSpaceDraw || !geometry) return 0;
+  return gradientAngle(gradientKind(), geometry, { width: workSpaceDraw.width, height: workSpaceDraw.height });
+});
+
+const changeGradientAngle = (deg: number) => {
+  const workSpaceDraw = getWorkSpaceDraw();
+  const geometry = currentGeometry();
+  if (!workSpaceDraw || !geometry) return;
+  generateGradientBackground(setGradientAngle(gradientKind(), geometry, { width: workSpaceDraw.width, height: workSpaceDraw.height }, deg));
+};
+
+/* ── Undo history for gradient edits ── */
+
+const { addHistorySnapshot } = useHistorySnapshot();
+
+/** The page's gradient settings as plain data (the fill serialised). */
+const gradientHistoryState = () => {
+  const ws = background.value as WorkSpaceElement & { opacity?: number };
+  const fill = ws.fill && typeof ws.fill === "object" && "toObject" in ws.fill ? (ws.fill as any).toObject() : ws.fill;
+  return JSON.parse(JSON.stringify({
+    fill,
+    opacity: ws.opacity,
+    gradientType: ws.gradientType,
+    gradientName: ws.gradientName,
+    gradientColor: ws.gradientColor,
+    gradientGeometry: ws.gradientGeometry,
+  }));
+};
+
+/** Record one undo step from `before` to the current state (restored by the snapshot store's applyWorkSpace). */
+const recordGradientHistory = (before: Record<string, any>) => {
+  const workSpaceDraw = getWorkSpaceDraw();
+  const after = gradientHistoryState();
+  if (!workSpaceDraw || JSON.stringify(before) === JSON.stringify(after)) return;
+  const [canvas] = useCanvas();
+  addHistorySnapshot({
+    type: SnapshotType.MODIFY,
+    index: canvas.getObjects().indexOf(workSpaceDraw),
+    target: { id: workSpaceDraw.id, workSpace: after } as any,
+    transform: { original: { workSpace: before } } as any,
+    tid: templatesStore.templateId,
+  });
+};
+
+// Continuous edits (slider / colour picker drags) become one step once they pause
+let groupedBefore: Record<string, any> | null = null;
+const commitGroupedGradientHistory = debounce(() => {
+  if (!groupedBefore) return;
+  const before = groupedBefore;
+  groupedBefore = null;
+  recordGradientHistory(before);
+}, 400);
+
+/** A discrete gradient change: one undo step. */
+const withGradientHistory = (change: () => void) => {
+  // Close any open slider / picker step first so steps stay in order
+  commitGroupedGradientHistory.flush();
+  const before = gradientHistoryState();
+  change();
+  recordGradientHistory(before);
+};
+
+/** A step of a continuous gradient change: the whole burst becomes one undo step. */
+const withGroupedGradientHistory = (change: () => void) => {
+  if (!groupedBefore) groupedBefore = gradientHistoryState();
+  change();
+  commitGroupedGradientHistory();
+};
+
+watch(
+  () => (background.value as WorkSpaceElement & { opacity?: number }).opacity,
+  (opacity) => { if (background.value.fillType === 2 && typeof opacity === "number") gradientOpacity.value = opacity; },
+  { immediate: true },
+);
+onBeforeUnmount(() => commitGroupedGradientHistory.flush());
+
+// On-canvas gradient editing: entered from the sidebar or by double-clicking the page,
+// left with Esc, a click off the controls, selecting an object or "Done"
+const gradientEditing = ref(false);
+let gradientOverlay: GradientOverlay | null = null;
+const syncGradientOverlay = () => {
+  const show = background.value.fillType === 2 && gradientEditing.value;
+  if (show && !gradientOverlay) {
+    const [canvas] = useCanvas();
+    if (!canvas) return;
+    gradientOverlay = new GradientOverlay(canvas, {
+      getPage: getWorkSpaceDraw,
+      getState: () => {
+        const geometry = currentGeometry();
+        return geometry ? { kind: gradientKind(), geometry, stops: gradientStops() } : null;
+      },
+      onChange: ({ kind, geometry, stops }, done) => {
+        if (done) {
+          // The store still holds the pre-drag gradient, so this records the whole drag as one step
+          withGradientHistory(() => generateGradientBackground(geometry, stops));
+          return;
+        }
+        // Live preview while dragging; the store is only updated on release
+        getWorkSpaceDraw()?.set({ fill: buildGradient(kind, geometry, stops) as any });
+      },
+      onAddStop: (offset) => withGradientHistory(() => addGradientStop(offset)),
+      onExit: () => { gradientEditing.value = false; },
+    });
+  } else if (!show && gradientOverlay) {
+    gradientOverlay.dispose();
+    gradientOverlay = null;
+  }
+};
+watch([() => background.value.fillType, gradientEditing], syncGradientOverlay);
+// Leaving gradient fill ends editing, so coming back doesn't reopen it unasked
+watch(() => background.value.fillType, (type) => { if (type !== 2) gradientEditing.value = false; });
+
+// Double-clicking the page (not an object) while it has a gradient starts editing
+const onCanvasDoubleClick = (opt: { target?: { id?: string } }) => {
+  if (background.value.fillType !== 2 || gradientEditing.value) return;
+  if (opt.target && opt.target.id !== WorkSpaceDrawType) return;
+  gradientEditing.value = true;
+};
+onMounted(() => {
+  syncGradientOverlay();
+  const [canvas] = useCanvas();
+  canvas?.on("mouse:dblclick", onCanvasDoubleClick as any);
+});
+onBeforeUnmount(() => {
+  const [canvas] = useCanvas();
+  canvas?.off("mouse:dblclick", onCanvasDoubleClick as any);
+  gradientOverlay?.dispose();
+  gradientOverlay = null;
+});
 
 // Update recent grid cache (keep max length)
 const updateGridColorRecentCache = debounce(

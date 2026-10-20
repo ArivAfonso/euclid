@@ -5,6 +5,21 @@ import { classRegistry, FabricObject, SerializedObjectProps } from "fabric"
 import { db } from '@/utils/database'
 import { Snapshot, SnapshotType } from '@/types/history'
 import useCanvas from "@/views/Canvas/useCanvas"
+import { WorkSpaceDrawType, propertiesToInclude } from "@/configs/canvas"
+
+/**
+ * Page background edits (e.g. the gradient overlay) record the page's
+ * background settings before (`transform.original.workSpace`) and after
+ * (`target.workSpace`); undo / redo restore them in place instead of
+ * rebuilding the page object.
+ */
+const workSpaceState = (snapshot: Snapshot, direction: 'undo' | 'redo') => {
+  if (snapshot.target?.id !== WorkSpaceDrawType) return null
+  const state = direction === 'undo'
+    ? (snapshot.transform as any)?.original?.workSpace
+    : (snapshot.target as any).workSpace
+  return state ?? null
+}
 
 const FabricInstance = async (object: SerializedObjectProps) => {
   return await (classRegistry.getClass(object.type) as typeof FabricObject).fromObject(object) as FabricObject
@@ -94,6 +109,12 @@ export const useSnapshotStore = defineStore('snapshot', {
       
       const findIndex = canvas._objects.findIndex(item => item.id === target.id)
       console.log('type:', type, findIndex)
+      const pageState = workSpaceState(snapshot, 'undo')
+      if (pageState) {
+        this.applyWorkSpace(pageState)
+        this.setSnapshotCursor(snapshotCursor - 1)
+        return
+      }
       switch (type) {
         case SnapshotType.ADD:
           canvas.remove(canvas._objects[findIndex]);
@@ -141,6 +162,12 @@ export const useSnapshotStore = defineStore('snapshot', {
       const snapshot = snapshots[snapshotCursor]
       const { type, index, transform, action, target, objects, tid } = snapshot
       const findIndex = canvas._objects.findIndex(item => item.id === target.id)
+      const pageState = workSpaceState(snapshot, 'redo')
+      if (pageState) {
+        this.applyWorkSpace(pageState)
+        this.setSnapshotCursor(snapshotCursor)
+        return
+      }
       switch (type) {
         case SnapshotType.ADD:
           this.addTarget(target, findIndex)
@@ -170,6 +197,23 @@ export const useSnapshotStore = defineStore('snapshot', {
       await db.snapshots.bulkDelete(allKeys as number[])
       this.setSnapshotCursor(-1)
       this.setSnapshotLength(0)
+    },
+
+    /** Put the page background back to a recorded state: canvas fill and the template's background settings. */
+    applyWorkSpace(state: Record<string, any>) {
+      const [ canvas ] = useCanvas()
+      const templatesStore = useTemplatesStore()
+      const page = canvas.getObjects().find(item => item.id === WorkSpaceDrawType)
+      if (!page) return
+      const GradientClass = classRegistry.getClass('gradient') as any
+      const fill = state.fill && typeof state.fill === 'object' && state.fill.colorStops
+        ? new GradientClass(state.fill)
+        : state.fill
+      const props = { ...state, fill }
+      page.set(props)
+      templatesStore.updateWorkSpace({ workSpace: { ...templatesStore.currentTemplate.workSpace, ...props } })
+      templatesStore.updateElement({ id: page.id, props: { ...page.toObject(propertiesToInclude as any[]), ...props } })
+      canvas.requestRenderAll()
     },
 
     async addTarget(target: SerializedObjectProps, findIndex: number) {

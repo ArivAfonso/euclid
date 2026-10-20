@@ -35,6 +35,12 @@ export const BackgroundFillGradientMode = [
   {id: 1, name: 'Radial Gradient', value: 'radial'}, 
 ]
 
+// Page background also offers angular (conic) gradients, edited on the canvas
+export const BackgroundGradientModes = [
+  ...BackgroundFillGradientMode,
+  {id: 2, name: 'Angular Gradient', value: 'conic'},
+]
+
 // Grid images
 export const BackgroundFillGridMode = [
   {id: 0, name: 'Gradient', value: 'interpolateLinear'}, 

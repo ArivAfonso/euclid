@@ -1,5 +1,6 @@
 import type { Gradient, Pattern, Textbox, SerializedImageProps, Path, Rect, Image, Point, Polygon, Group, Line, FabricObject, ImageProps, IText, SerializedObjectProps } from "fabric"
 import { ColorStop } from "./elements"
+import type { GradientGeometryMap } from "@/utils/gradientGeometry"
 import JsBarcode from "jsbarcode"
 import { EffectItem } from "./common"
 export type LineOption = [number, number, number, number]
@@ -56,10 +57,12 @@ export interface WorkSpaceElement {
   gaidImageURL?: string
   gaidImageMode?: string
   shadingImageURL?: string
-  gradientType?: 'linear' | 'radial'
+  gradientType?: 'linear' | 'radial' | 'conic'
   gradientName?: string
   gradientColor?: ColorStop[]
   gradientRotate?: number
+  /** On-canvas gradient handles per gradient type (fractions of the page). */
+  gradientGeometry?: GradientGeometryMap
   backgroundColor?: string
 }
 
