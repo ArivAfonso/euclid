@@ -308,9 +308,13 @@
     </div>
     
     <Separator class="my-2" />
-    
+
+    <ElementWarp />
+
+    <Separator class="my-2" />
+
     <ElementEffects />
-    
+
     <Separator class="my-2" />
     
     <ElementBorder :hasStroke="hasStroke" />
@@ -346,6 +350,7 @@ import ElementBorder from '../Components/ElementBorder.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
 import ElementOpacity from '../Components/ElementOpacity.vue'
 import ElementEffects from '../Components/ElementEffects.vue'
+import ElementWarp from '../Components/ElementWarp.vue'
 import ElementFill from '../Backgrounds/ElementFill.vue'
 import IconButton from '../Components/IconButton.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'

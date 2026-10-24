@@ -318,9 +318,8 @@ const drawText = async (fontSize: number) => {
 }
 
 const applyTextPreset = async (preset: TextPreset) => {
-  // Pre-load the font before creating the text
-  await mainStore.ensureFontLoaded(preset.fontFamily)
-  
+  // createTextWithStyle waits briefly for the font (preloaded on mount) and
+  // re-measures the text if it arrives later, so the click is never blocked
   await createTextWithStyle({
     fontSize: preset.fontSize,
     fontWeight: preset.fontWeight,

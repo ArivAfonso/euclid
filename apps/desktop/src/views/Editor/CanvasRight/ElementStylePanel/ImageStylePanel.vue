@@ -25,12 +25,12 @@
     <div class="flex mt-2">
       <div class="flex-1">
         <div class="flex gap-1">
-          <Button variant="outline" class="flex-[2] h-7 text-[10px]" @click="clipImage">
+          <Button variant="outline" class="flex-[2] h-7 text-[10px]" :disabled="isWarpedImage" @click="clipImage">
             <IconTailoring class="w-3 h-3 mr-1" /> Crop
           </Button>
           <Popover v-model:open="showCropPopover">
             <PopoverTrigger as-child>
-              <Button variant="outline" class="flex-1 h-7 w-7 p-0 text-muted-foreground">
+              <Button variant="outline" class="flex-1 h-7 w-7 p-0 text-muted-foreground" :disabled="isWarpedImage">
                 <IconDown class="w-3 h-3" />
               </Button>
             </PopoverTrigger>
@@ -84,6 +84,13 @@
       </div>
     </div>
 
+    <p v-if="isWarpedImage" class="mt-1 text-[9px] leading-snug text-muted-foreground">
+      Reset the transform to crop this image.
+    </p>
+
+    <Separator class="my-3" />
+    <ElementWarp />
+    <Separator class="my-3" />
     <ElementBlend />
     <Separator class="my-3" />
     <ElementEffects />
@@ -132,7 +139,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, watch, toRaw } from "vue";
 import { storeToRefs } from "pinia";
 import { useMainStore, useTemplatesStore } from "@/store";
 import { CLIPPATHS, ClipPathType } from "@/configs/images";
@@ -157,6 +164,8 @@ import ElementEffects from "../Components/ElementEffects.vue";
 import ElementOpacity from "../Components/ElementOpacity.vue";
 import ImageColorPalette from "../Components/ImageColorPalette.vue";
 import UnifiedEffects from "../Components/UnifiedEffects.vue";
+import ElementWarp from "../Components/ElementWarp.vue";
+import { isWarped, type WarpHost } from "@/extension/warp";
 import CornersEditor, { type CornerValues } from "../Components/CornersEditor.vue";
 import { hasIndividualCorners, setIndividualCorners, clearIndividualCorners } from "@/extension/util/cornerClip";
 import useCanvas from "@/views/Canvas/useCanvas";
@@ -178,6 +187,14 @@ type ExtendedImage = Image & {
 
 const handleElement = computed(() => canvasObject.value as ExtendedImage);
 const hasShadow = computed(() => (handleElement.value.shadow ? true : false));
+
+// Cropping works on the plain image, so it waits until the warp is reset
+const warpRevision = ref(0);
+const bumpWarpRevision = () => warpRevision.value++;
+const isWarpedImage = computed(() => {
+  void warpRevision.value;
+  return !!handleElement.value && isWarped(toRaw(handleElement.value) as unknown as WarpHost);
+});
 const showCropPopover = ref(false);
 
 type UnifiedEffectsSection = "filters" | "effects" | "adjust";
@@ -420,6 +437,8 @@ onMounted(() => {
   canvas?.on("selection:cleared", handleSelectionChange);
   canvas?.on("mouse:dblclick", handleCanvasDoubleClick);
   canvas?.on("object:modified", handleObjectModified);
+  canvas?.on("object:modified", bumpWarpRevision);
+  canvas?.on("warp:changed" as any, bumpWarpRevision);
   updateCornerRadiusState(canvasObject.value as ExtendedImage | undefined);
 });
 
@@ -429,5 +448,7 @@ onBeforeUnmount(() => {
   canvas?.off("selection:cleared", handleSelectionChange);
   canvas?.off("mouse:dblclick", handleCanvasDoubleClick);
   canvas?.off("object:modified", handleObjectModified);
+  canvas?.off("object:modified", bumpWarpRevision);
+  canvas?.off("warp:changed" as any, bumpWarpRevision);
 });
 </script>

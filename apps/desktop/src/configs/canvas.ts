@@ -114,6 +114,7 @@ export const propertiesToInclude = [
   'brRx',
   'cornerRadius',
   'showInExport',
+  'warp',
 ]
 
 export const WorkSpaceDrawData = {

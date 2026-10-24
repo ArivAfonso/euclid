@@ -4,6 +4,7 @@ import type { FabricObjectProps as FabricObjectPropsOrigin } from 'fabric/src/sh
 import type { GroupOwnProps } from 'fabric/src/shapes/Group'
 import { LinePoint, Mask } from "./types/elements"
 import { EffectItem } from "./types/common"
+import type { WarpSettings } from "./utils/warp/settings"
 
 export declare module 'fabric' {
   export declare type ObjectRef = Pick<
@@ -156,6 +157,8 @@ export declare module 'fabric' {
     name: string
     layer?: string
     effects?: EffectItem[]
+    /** 2D / 3D warp (see utils/warp) */
+    warp?: WarpSettings | null
     ref: ObjectRef
     mask?: FabricObject
     getParent<T extends boolean = false>(strict?: T): T extends true ? Group | undefined : Group | Canvas | StaticCanvas

@@ -14,6 +14,7 @@ import { StaticCanvas } from 'fabric'
 import type { Template, SerializedObjectProps } from '@/types/canvas'
 import type { EffectItem } from '@/types/common'
 import { classifyElement } from './pptClassifier'
+import { warpedBoxSize } from './warp'
 import {
   pxToInches,
   pxToPoints,
@@ -520,8 +521,10 @@ async function addFallbackToSlide(
 ): Promise<void> {
   const scaleX = (obj as any).scaleX ?? 1
   const scaleY = (obj as any).scaleY ?? 1
-  const width = (obj.width ?? 100) * scaleX
-  const height = (obj.height ?? 100) * scaleY
+  // A warped element's box is the warped shape's, not its width × height
+  const warped = warpedBoxSize(obj.width ?? 0, obj.height ?? 0, (obj as any).warp)
+  const width = (warped?.width ?? obj.width ?? 100) * scaleX
+  const height = (warped?.height ?? obj.height ?? 100) * scaleY
 
   // Stroke/shadow padding (must match the padding used inside rasterizeObject)
   const strokePadPx = Math.max((obj as any).strokeWidth ?? 0, 8)
@@ -582,6 +585,12 @@ async function addElementToSlide(
   }
 
   const strategy = classifyElement(obj.type || '')
+
+  // PowerPoint has no warped text / images: export what the canvas shows
+  if (strategy !== 'group' && strategy !== 'skip' && warpedBoxSize(obj.width ?? 0, obj.height ?? 0, (obj as any).warp)) {
+    await addFallbackToSlide(slide, obj, dpi)
+    return
+  }
 
   switch (strategy) {
     case 'text':

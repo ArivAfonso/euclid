@@ -6,7 +6,7 @@ import { RightStates, ElementNames } from "@/types/elements";
 import { nanoid } from "nanoid";
 import { QRCodeElement, QRCodeOption } from "@/types/canvas";
 import { getImageSize } from "@/utils/image";
-import { Object as FabricObject, classRegistry, XY, util, Image as FabricImage } from "fabric";
+import { Object as FabricObject, classRegistry, XY, util, Image as FabricImage, cache as fabricCache } from "fabric";
 import { Path } from "@/extension/object/Path";
 import { Textbox } from "@/extension/object/Textbox";
 import { LinePoint } from "@/types/elements";
@@ -26,6 +26,9 @@ import useCenter from "@/views/Canvas/useCenter";
 import useCanvas from "@/views/Canvas/useCanvas";
 import useCanvasZindex from "./useCanvasZindex";
 
+/** Longest a click waits for a web font before its text is added anyway. */
+const FONT_WAIT_MS = 300
+
 
 export default () => {
 
@@ -39,6 +42,29 @@ export default () => {
     const robotoFont = fontOptions.value.find(f => f.value === 'Roboto');
     return robotoFont?.value || fontOptions.value[0]?.value || 'Roboto';
   };
+
+  /**
+   * Give the font a moment so new text is measured with it, but never let a
+   * slow download hold up the click. Returns a callback for the created text:
+   * if the font was late, the text is re-measured once it arrives.
+   */
+  const prepareTextFont = async (fontFamily: string) => {
+    const loading = mainStore.ensureFontLoaded(fontFamily).then(() => true, () => false)
+    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), FONT_WAIT_MS))
+    const ready = await Promise.race([loading, timeout])
+    return (element: FabricObject & { initDimensions?: () => void }) => {
+      if (ready) return
+      loading.then((loaded) => {
+        if (!loaded || !element.canvas) return
+        // Glyph widths measured with the fallback font are cached per family
+        fabricCache.clearFontCache(fontFamily)
+        element.initDimensions?.()
+        element.setCoords()
+        element.set('dirty', true)
+        element.canvas.requestRenderAll()
+      })
+    }
+  }
 
   const renderCanvas = (element: FabricObject) => {
     const [ canvas ] = useCanvas();
@@ -62,8 +88,7 @@ export default () => {
     }
     const { centerPoint } = useCenter();
     const fontFamily = getDefaultFontFamily();
-    // Ensure font is loaded before creating element
-    await mainStore.ensureFontLoaded(fontFamily);
+    const refitWhenFontLoads = await prepareTextFont(fontFamily);
     const textBoxElement = new Textbox(textValue, {
       id: nanoid(10),
       left: centerPoint.x,
@@ -91,6 +116,7 @@ export default () => {
       textBoxElement.strokeWidth = 1;
     }
     renderCanvas(textBoxElement);
+    refitWhenFontLoads(textBoxElement);
   };
 
   const createArcTextElement = (fontSize: number, textStyle = 'transverse', textHollow = false, textValue = 'Double Click Edit Text') => {
@@ -129,7 +155,7 @@ export default () => {
   const createVerticalTextElement = async (fontSize: number, textHollow = false, textValue = 'Double Click Edit Text') => {
     const { centerPoint } = useCenter()
     const fontFamily = getDefaultFontFamily()
-    await mainStore.ensureFontLoaded(fontFamily)
+    const refitWhenFontLoads = await prepareTextFont(fontFamily)
 
     const textBoxElement = new VerticalText(textValue, {
       id: nanoid(10),
@@ -155,6 +181,7 @@ export default () => {
       textBoxElement.strokeWidth = 1;
     }
     renderCanvas(textBoxElement)
+    refitWhenFontLoads(textBoxElement)
   }
 
   const createPathElement = (path: string, left?: number, top?: number) => {
@@ -520,10 +547,8 @@ export default () => {
 
     const { centerPoint } = useCenter()
     const fontFamily = customFontFamily || getDefaultFontFamily()
-    // Font should already be loaded before calling this function
-    // but ensure it's loaded just in case
-    await mainStore.ensureFontLoaded(fontFamily)
-    
+    const refitWhenFontLoads = await prepareTextFont(fontFamily)
+
     const textBoxElement = new Textbox(textValue, {
       id: nanoid(10),
       left: centerPoint.x,
@@ -555,8 +580,9 @@ export default () => {
       textBoxElement.stroke = 'black'
       textBoxElement.strokeWidth = 1
     }
-    
+
     renderCanvas(textBoxElement)
+    refitWhenFontLoads(textBoxElement)
   }
 
   return {
