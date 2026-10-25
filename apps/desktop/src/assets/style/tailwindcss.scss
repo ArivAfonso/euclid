@@ -58,6 +58,13 @@
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%
   }
+  .dark .sidebar-panel {
+    --foreground: 0 0% 90%;
+    --card-foreground: 0 0% 90%;
+    --secondary-foreground: 0 0% 90%;
+    --accent-foreground: 0 0% 90%;
+    color: hsl(var(--foreground));
+  }
 }
 
 @layer base {

@@ -102,6 +102,7 @@
     "delaunator": "^5.0.1",
     "dexie": "^3.2.7",
     "driver.js": "^1.8.0",
+    "echarts": "^6.1.0",
     "electron-log": "^5.4.4",
     "electron-updater": "^6.8.9",
     "fabric": "^6.4.1",

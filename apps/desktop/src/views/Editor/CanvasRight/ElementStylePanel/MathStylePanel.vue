@@ -1,465 +1,214 @@
 <template>
-  <div class="space-y-3">
+  <div v-if="formula" class="space-y-3 select-none" @keydown="stopUnlessEscape">
+    <!-- v-show, not v-if: rebuilding these on every reselect is slow -->
+    <div v-show="isActive">
+      <ElementPosition />
+    </div>
+
+    <!-- LaTeX & editor -->
+    <SettingsCard title="Formula">
+      <template #action>
+        <Badge :variant="quickError ? 'destructive' : 'secondary'" class="text-[10px] px-1.5 py-0">{{ quickError ? 'Error' : style.display ? 'Display' : 'Inline' }}</Badge>
+      </template>
+      <button
+        type="button"
+        class="block w-full rounded-md border border-border bg-background text-foreground transition-colors hover:border-primary/50"
+        title="Open formula editor"
+        @click="openEditor"
+      >
+        <MathThumb
+          :latex="expression"
+          :display="style.display"
+          :align="style.align"
+          :line-spacing="style.lineSpacing"
+          :max-font-size="22"
+          class="h-16"
+        />
+      </button>
+      <textarea
+        :value="quickText"
+        rows="3"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="LaTeX"
+        class="w-full resize-y rounded-md border bg-background px-2 py-1.5 font-mono text-[11px] leading-relaxed focus-visible:outline-none focus-visible:ring-1"
+        :class="quickError ? 'border-destructive focus-visible:ring-destructive' : 'border-input focus-visible:ring-ring'"
+        @input="onQuickInput"
+        @focus="quickFocused = true"
+        @blur="onQuickBlur"
+      ></textarea>
+      <p v-if="quickError" class="text-[10px] text-destructive">{{ quickError }} The page keeps the last formula that worked.</p>
+      <Button size="sm" class="h-8 w-full text-xs" @click="openEditor">
+        <Maximize2 class="mr-1.5 h-3.5 w-3.5" />Open formula editor
+      </Button>
+    </SettingsCard>
+
+    <MathSettings :math-style="style" @update:style="applyStyle" />
+
+    <div v-show="isActive" class="space-y-3">
+      <!-- Keyed by formula: they read their initial values once, on creation. -->
+      <ElementBorder :key="`border-${formulaKey}`" :hasStroke="true" />
+      <ElementShadow :key="`shadow-${formulaKey}`" :hasShadow="!!formula.shadow" />
+      <ElementOpacity :key="`opacity-${formulaKey}`" />
+    </div>
+  </div>
+
+  <!-- Formulas saved by older versions are plain pictures: offer to replace them. -->
+  <div v-else-if="legacy" class="space-y-3 select-none">
     <ElementPosition />
-    
-    <Separator class="my-2" />
-    
-    <!-- Math Formula Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Math Formula
-        </h3>
-      </div>
-      
-      <!-- Expression Display -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><FunctionSquare class="h-2.5 w-2.5" />Expression</Label>
-        <div class="relative">
-          <Input
-            :model-value="mathExpression"
-            readonly
-            class="text-xs pr-16 font-mono"
-            placeholder="No expression"
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            class="absolute right-1 top-1/2 -translate-y-1/2 h-6 px-2 text-[10px]"
-            @click="openEditDialog"
-          >
-            Edit
-          </Button>
-        </div>
-      </div>
-    </div>
-
-    <Separator class="my-2" />
-    
-    <!-- Appearance Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Appearance
-        </h3>
-      </div>
-      
-      <div class="space-y-2">
-        <!-- Font Size -->
-        <div class="space-y-1">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Type class="h-2.5 w-2.5" />Font Size</Label>
-            <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">{{ mathFontSize }}px</Badge>
-          </div>
-          <div class="flex items-center gap-2">
-            <SliderWithTicks
-              :model-value="[mathFontSize]"
-              @update:model-value="updateFontSize"
-              :min="12"
-              :max="120"
-              :step="1"
-              class="flex-1"
-            />
-          </div>
-        </div>
-        
-        <!-- Text Color + Background Color in one row -->
-        <div class="grid grid-cols-2 gap-2">
-          <div class="space-y-1">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Palette class="h-2.5 w-2.5" />Text</Label>
-            <Popover>
-              <PopoverTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="h-7 w-full justify-start text-xs font-normal px-2 hover:bg-accent hover:text-accent-foreground"
-                >
-                  <div class="flex items-center gap-2">
-                    <div 
-                      class="w-4 h-4 rounded border border-border"
-                      :style="{ backgroundColor: mathColor }"
-                    ></div>
-                    <span class="text-xs font-mono">{{ toHex(mathColor) }}</span>
-                  </div>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent class="w-[256px]" align="end">
-                <ColorPicker
-                  :model-value="mathColor"
-                  @update:model-value="updateColor"
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-          
-          <div class="space-y-1">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Square class="h-2.5 w-2.5" />Background</Label>
-            <Popover>
-              <PopoverTrigger as-child>
-                <Button
-                  variant="outline"
-                  class="h-7 w-full justify-start text-xs font-normal px-2 hover:bg-accent hover:text-accent-foreground"
-                >
-                  <div class="flex items-center gap-2">
-                    <div 
-                      class="w-4 h-4 rounded border border-border"
-                      :style="{ backgroundColor: mathBackgroundColor }"
-                    ></div>
-                    <span class="text-xs font-mono">{{ toHex(mathBackgroundColor) }}</span>
-                  </div>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent class="w-[256px]" align="end">
-                <ColorPicker
-                  :model-value="mathBackgroundColor"
-                  @update:model-value="updateBackgroundColor"
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <ElementBorder :hasStroke="true" />
-    
-    <Separator class="my-2" />
-    
-    <ElementShadow :hasShadow="true" />
-    
-    <Separator class="my-2" />
-    
-    <ElementOpacity />
-    
-    <!-- Math Edit Dialog -->
-    <Dialog v-model:open="isEditDialogOpen">
-      <DialogContent class="sm:max-w-3xl max-h-[85vh] flex flex-col">
-        <DialogHeader class="border-b pb-2">
-          <DialogTitle class="text-2xl text-foreground font-extralight flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
-            Edit Math Expression
-          </DialogTitle>
-          <DialogDescription class="text-xs">
-            Update LaTeX expression · Live preview · Quick insert templates
-          </DialogDescription>
-        </DialogHeader>
-        
-        <div class="flex-1 overflow-y-auto space-y-3 py-3">
-          <!-- Expression Input & Preview in Grid -->
-          <div class="grid grid-cols-2 gap-3">
-            <!-- Left: Expression Input -->
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><FunctionSquare class="h-2.5 w-2.5" />Expression</Label>
-              </div>
-              <Textarea
-                v-model="tempExpression"
-                placeholder="e.g., E = mc^2"
-                class="font-mono text-[11px] min-h-[120px] resize-none"
-              />
-            </div>
-            
-            <!-- Right: Preview -->
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Eye class="h-2.5 w-2.5" />Preview</Label>
-                <Badge 
-                  :variant="tempExpression.trim() ? 'default' : 'outline'" 
-                  class="text-[9px] px-1 py-0"
-                >
-                  {{ tempExpression.trim() ? 'Valid' : 'Empty' }}
-                </Badge>
-              </div>
-              <div 
-                class="border border-border/50 rounded-md p-3 min-h-[120px] bg-muted/20 flex items-center justify-center text-sm"
-                v-html="previewHtml"
-              ></div>
-            </div>
-          </div>
-          
-          <!-- Quick Insert Section -->
-          <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-            <div class="flex items-center gap-1.5 mb-1.5">
-              <div class="w-1 h-1 bg-orange-500 rounded-sm"></div>
-              <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><ListPlus class="h-2.5 w-2.5" />Quick insert</Label>
-            </div>
-            
-            <div class="grid grid-cols-6 gap-1.5 text-[10px]">
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\frac{a}{b}')"
-              >
-                frac
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\sqrt{x}')"
-              >
-                sqrt
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\sum_{i}^{n}')"
-              >
-                sum
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\int_{a}^{b}')"
-              >
-                int
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('x^{2}')"
-              >
-                power
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('x_{i}')"
-              >
-                sub
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\alpha')"
-              >
-                greek
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\lim')"
-              >
-                lim
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\frac{\\partial}{\\partial x}')"
-              >
-                deriv
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\begin{pmatrix}\\end{pmatrix}')"
-              >
-                matrix
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\pm')"
-              >
-                ±
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertSyntax('\\infty')"
-              >
-                ∞
-              </Button>
-            </div>
-          </div>
-        </div>
-        
-        <DialogFooter class="border-t pt-2">
-          <Button variant="outline" size="sm" @click="isEditDialogOpen = false">Cancel</Button>
-          <Button 
-            size="sm" 
-            @click="saveExpression"
-            :disabled="!tempExpression.trim()"
-          >
-            Apply Changes
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <SettingsCard title="Formula">
+      <p class="text-[11px] leading-snug text-muted-foreground">
+        This formula was saved by an older version of Euclid as a picture, so its LaTeX can’t be edited or restyled.
+      </p>
+      <Button size="sm" class="h-8 w-full text-xs" @click="replaceLegacy">
+        <RefreshCw class="mr-1.5 h-3.5 w-3.5" />Replace with an editable formula
+      </Button>
+    </SettingsCard>
+    <ElementShadow :key="`shadow-${legacy.id}`" :hasShadow="!!legacy.shadow" />
+    <ElementOpacity :key="`opacity-${legacy.id}`" />
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { debounce } from 'lodash-es'
+import { Maximize2, RefreshCw } from 'lucide-vue-next'
 import { useMainStore } from '@/store'
-import { MathElement } from '@/types/canvas'
-import useCanvas from '@/views/Canvas/useCanvas'
-import useHistorySnapshot from '@/hooks/useHistorySnapshot'
-
+import { ElementNames } from '@/types/elements'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import ElementPosition from '../Components/ElementPosition.vue'
 import ElementOpacity from '../Components/ElementOpacity.vue'
 import ElementBorder from '../Components/ElementBorder.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
-import ColorPicker from '@/components/ColorPicker/index.vue'
-import { toHex } from '@/utils/color'
+import SettingsCard from '@/components/ChartEditor/SettingsCard.vue'
+import MathSettings from '@/components/MathEditor/MathSettings.vue'
+import MathThumb from '@/components/MathEditor/MathThumb.vue'
+import { MathFormula } from '@/extension/object/Math'
+import useMathEditor from '@/hooks/useMathEditor'
+import { commitMathChange, findMath } from '@/hooks/useMathElement'
+import useCanvas from '@/views/Canvas/useCanvas'
+import type { MathStyle } from '@/utils/math/types'
+import { DEFAULT_MATH_STYLE } from '@/utils/math/style'
+import { ensureMathEngine, layoutMath } from '@/utils/math/layout'
 
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
-import { Textarea } from '@/components/ui/textarea'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { FunctionSquare, Type, Palette, Square, Eye, ListPlus } from 'lucide-vue-next'
+const { canvasObject } = storeToRefs(useMainStore())
+const { openEdit, openCreate } = useMathEditor()
 
-const mainStore = useMainStore()
-const { canvasObject } = storeToRefs(mainStore)
-const { addHistorySnapshot } = useHistorySnapshot()
-const [canvas] = useCanvas()
+// The formula is changed outside Vue; `version` invalidates the computed views.
+const version = ref(0)
+const bump = () => {
+  version.value++
+}
+const formula = shallowRef<MathFormula | null>(null)
 
-const handleElement = computed(() => canvasObject.value as MathElement)
-const mathExpression = computed(() => handleElement.value?.mathExpression || '')
-const mathColor = computed(() => handleElement.value?.mathColor || '#000000')
-const mathBackgroundColor = computed(() => handleElement.value?.mathBackgroundColor || '#ffffff')
-const mathFontSize = computed(() => handleElement.value?.mathFontSize || 48)
+/** Undo / redo replace the object: follow the new one with the same id. */
+const onRemoved = () => {
+  const id = (formula.value as any)?.id
+  setTimeout(() => {
+    const next = findMath(id)
+    if (next && next !== formula.value) subscribe(next)
+  }, 0)
+}
 
-const isEditDialogOpen = ref(false)
-const tempExpression = ref('')
-const previewHtml = ref('')
+const subscribe = (next: MathFormula | null) => {
+  if (next === formula.value) return
+  formula.value?.off('math:changed' as any, bump)
+  formula.value?.off('removed', onRemoved)
+  formula.value = next
+  next?.on('math:changed' as any, bump)
+  next?.on('removed', onRemoved)
+  bump()
+}
 
-watch(tempExpression, async (newVal) => {
-  try {
-    const katex = await import('katex')
-    previewHtml.value = katex.default.renderToString(newVal || 'x = y', {
-      throwOnError: false,
-      displayMode: true,
-      output: 'html'
-    })
-  } catch (error) {
-    previewHtml.value = '<span style="color: red;">Invalid expression</span>'
-  }
+/** An old picture-only formula (a plain image named "math"). */
+const legacy = computed<any>(() => {
+  const raw = toRaw(canvasObject.value) as any
+  return raw && !(raw instanceof MathFormula) && raw.name === ElementNames.MATH ? raw : null
 })
 
-const openEditDialog = () => {
-  tempExpression.value = mathExpression.value
-  isEditDialogOpen.value = true
-}
+watch(canvasObject, (obj) => {
+  const raw = toRaw(obj)
+  if (raw instanceof MathFormula) subscribe(raw)
+  else if (legacy.value) subscribe(null)
+}, { immediate: true })
+onBeforeUnmount(() => subscribe(null))
 
-const insertSyntax = (syntax: string) => {
-  tempExpression.value += syntax
-}
+const isActive = computed(() => !!formula.value && toRaw(canvasObject.value) === formula.value)
+const formulaKey = computed(() => (formula.value as any)?.id ?? '')
+const expression = computed(() => (version.value, formula.value?.mathExpression ?? ''))
+const style = computed<MathStyle>(() => (version.value, formula.value?.mathStyle ?? DEFAULT_MATH_STYLE))
 
-const updateFontSize = async (value: number[] | undefined) => {
-  if (!handleElement.value || !value || value.length === 0) return
-  
-  const newFontSize = value[0]
-  await regenerateMathImage(mathExpression.value, mathColor.value, newFontSize, mathBackgroundColor.value)
-  handleElement.value.mathFontSize = newFontSize
-  canvas.renderAll()
-  addHistorySnapshot()
-}
+// ─── Applying changes ───
 
-const updateColor = async (color: string) => {
-  if (!handleElement.value) return
-  
-  await regenerateMathImage(mathExpression.value, color, mathFontSize.value, mathBackgroundColor.value)
-  handleElement.value.mathColor = color
-  canvas.renderAll()
-  addHistorySnapshot()
-}
+const commitSoon = debounce(() => formula.value && commitMathChange(formula.value), 400)
 
-const updateBackgroundColor = async (color: string) => {
-  if (!handleElement.value) return
-  
-  await regenerateMathImage(mathExpression.value, mathColor.value, mathFontSize.value, color)
-  handleElement.value.mathBackgroundColor = color
-  canvas.renderAll()
-  addHistorySnapshot()
-}
-
-const saveExpression = async () => {
-  if (!handleElement.value || !tempExpression.value) return
-  
-  await regenerateMathImage(tempExpression.value, mathColor.value, mathFontSize.value, mathBackgroundColor.value)
-  handleElement.value.mathExpression = tempExpression.value
-  isEditDialogOpen.value = false
-  canvas.renderAll()
-  addHistorySnapshot()
-}
-
-const regenerateMathImage = async (expression: string, color: string, fontSize: number, bgColor: string) => {
-  try {
-    const katex = await import('katex')
-    const html2canvas = (await import('html2canvas')).default
-    
-    // Render to HTML
-    const htmlString = katex.default.renderToString(expression, {
-      throwOnError: false,
-      displayMode: true,
-      output: 'html'
-    })
-    
-    // Create temp div
-    const tempDiv = document.createElement('div')
-    tempDiv.style.position = 'absolute'
-    tempDiv.style.left = '-9999px'
-    tempDiv.style.top = '0'
-    tempDiv.style.fontSize = `${fontSize}px`
-    tempDiv.style.color = color
-    tempDiv.style.backgroundColor = bgColor
-    tempDiv.style.display = 'inline-block'
-    tempDiv.style.padding = '10px'
-    tempDiv.innerHTML = htmlString
-    document.body.appendChild(tempDiv)
-    
-    // Wait for fonts
-    await document.fonts.ready
-    
-    // Use html2canvas to convert
-    const canvas2d = await html2canvas(tempDiv, {
-      backgroundColor: bgColor,
-      scale: 3,
-      logging: false,
-      allowTaint: false,
-      useCORS: true,
-    })
-    
-    const dataURL = canvas2d.toDataURL('image/png')
-    
-    document.body.removeChild(tempDiv)
-    
-    // Update the fabric image source
-    const element = handleElement.value
-    if (element) {
-      await element.setSrc(dataURL, {
-        crossOrigin: 'anonymous'
-      })
-      canvas.renderAll()
-    }
-  } catch (error) {
-    console.error('Failed to regenerate math image:', error)
-    throw error
+/** Show the change on the canvas now; record it in history (batched while dragging / typing). */
+const apply = (patch: { expression?: string; style?: Partial<MathStyle> }, live = false) => {
+  const target = formula.value
+  if (!target) return
+  target.setMath(patch)
+  const [canvas] = useCanvas()
+  canvas?.requestRenderAll()
+  if (live) {
+    commitSoon()
+  } else {
+    commitSoon.cancel()
+    commitMathChange(target)
   }
 }
-</script>
 
-<style lang="scss" scoped>
-:deep(.katex) {
-  font-size: inherit;
+const applyStyle = (next: MathStyle, live: boolean) => apply({ style: next }, live)
+
+// ─── Quick LaTeX editing ───
+// Only LaTeX that parses reaches the formula, so the page never shows (or saves) a broken one.
+
+const quickText = ref('')
+const quickError = ref<string | null>(null)
+const quickFocused = ref(false)
+
+watch(expression, (value) => {
+  if (!quickFocused.value) {
+    quickText.value = value
+    quickError.value = null
+  }
+}, { immediate: true })
+
+const onQuickInput = async (e: Event) => {
+  const text = (e.target as HTMLTextAreaElement).value
+  quickText.value = text
+  if (!text.trim()) {
+    quickError.value = 'A formula needs some LaTeX.'
+    return
+  }
+  await ensureMathEngine()
+  if (quickText.value !== text) return
+  const { error } = layoutMath(text, style.value)
+  quickError.value = error ? `${error}.` : null
+  if (!error && text !== expression.value) apply({ expression: text }, true)
 }
-</style>
+
+const onQuickBlur = () => {
+  quickFocused.value = false
+  commitSoon.flush()
+  quickText.value = expression.value
+  quickError.value = null
+}
+
+// ─── Editor ───
+
+const openEditor = () => {
+  if (formula.value) openEdit(formula.value)
+}
+
+const replaceLegacy = () => {
+  if (legacy.value) openCreate({ replaceId: legacy.value.id })
+}
+
+/** Keys typed in the panel must not reach canvas shortcuts (Delete would remove the formula). */
+const stopUnlessEscape = (e: KeyboardEvent) => {
+  const target = e.target as HTMLElement | null
+  if (e.key !== 'Escape' && target && target.closest('input, textarea, [contenteditable]')) e.stopPropagation()
+}
+</script>

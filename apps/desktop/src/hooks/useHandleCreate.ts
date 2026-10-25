@@ -6,7 +6,7 @@ import { RightStates, ElementNames } from "@/types/elements";
 import { nanoid } from "nanoid";
 import { QRCodeElement, QRCodeOption } from "@/types/canvas";
 import { getImageSize } from "@/utils/image";
-import { Object as FabricObject, classRegistry, XY, util, Image as FabricImage, cache as fabricCache } from "fabric";
+import { Object as FabricObject, classRegistry, XY, util, Image as FabricImage, cache as fabricCache, Point } from "fabric";
 import { Path } from "@/extension/object/Path";
 import { Textbox } from "@/extension/object/Textbox";
 import { LinePoint } from "@/types/elements";
@@ -21,6 +21,13 @@ import { Circle, makeCurveCircle, makeCurvePoint } from '@/extension/object/Circ
 import { VerticalText } from '@/extension/object/VerticalText'
 import { Table } from '@/extension/table'
 import { applyTablePreset, getTablePreset } from '@/configs/table'
+import { Chart } from '@/extension/chart'
+import type { ChartSpec } from '@/utils/chart/types'
+import { MathFormula } from '@/extension/object/Math'
+import type { MathStyle } from '@/utils/math/types'
+import { ensureMathEngine } from '@/utils/math/layout'
+import { mathStyleToProps, normalizeMathStyle } from '@/utils/math/style'
+import { WorkSpaceDrawType } from '@/configs/canvas'
 import JsBarcode from "jsbarcode";
 import useCenter from "@/views/Canvas/useCenter";
 import useCanvas from "@/views/Canvas/useCanvas";
@@ -66,13 +73,13 @@ export default () => {
     }
   }
 
-  const renderCanvas = (element: FabricObject) => {
+  const renderCanvas = (element: FabricObject, centerInView = true) => {
     const [ canvas ] = useCanvas();
     // Default all new elements to show in export
     if ((element as any).showInExport === undefined) {
       (element as any).set('showInExport', true);
     }
-    canvas.viewportCenterObject(element); 
+    if (centerInView) canvas.viewportCenterObject(element); 
     canvas.add(element);
     canvas.setActiveObject(element);
     rightState.value = RightStates.ELEMENT_STYLE;
@@ -381,83 +388,35 @@ export default () => {
     renderCanvas(barcodeObject);
   };
 
-  const createMathElement = async (mathExpression: string, mathColor = '#000000', mathFontSize = 48, mathBackgroundColor = '#ffffff') => {
-    const { centerPoint } = useCenter();
-    
-    try {
-      // Import katex and html2canvas dynamically
-      const katex = await import('katex');
-      const html2canvas = (await import('html2canvas')).default;
-      
-      // Render to HTML string
-      const htmlString = katex.default.renderToString(mathExpression, {
-        throwOnError: false,
-        displayMode: true,
-        output: 'html'
-      });
-      
-      // Create a temporary div to render
-      const tempDiv = document.createElement('div');
-      tempDiv.style.position = 'absolute';
-      tempDiv.style.left = '-9999px';
-      tempDiv.style.top = '0';
-      tempDiv.style.fontSize = `${mathFontSize}px`;
-      tempDiv.style.color = mathColor;
-      tempDiv.style.backgroundColor = mathBackgroundColor;
-      tempDiv.style.display = 'inline-block';
-      tempDiv.style.padding = '10px';
-      tempDiv.innerHTML = htmlString;
-      document.body.appendChild(tempDiv);
-      
-      // Wait for fonts to load
-      await document.fonts.ready;
-      
-      // Use html2canvas to convert the div to canvas
-      const canvas2d = await html2canvas(tempDiv, {
-        backgroundColor: mathBackgroundColor,
-        scale: 3, // Higher scale for better quality
-        logging: false,
-        allowTaint: false,
-        useCORS: true,
-      });
-      
-      // Get the data URL from canvas
-      const dataURL = canvas2d.toDataURL('image/png');
-      
-      // Clean up temp div
-      document.body.removeChild(tempDiv);
-      
-      // Import Math class
-      const { Math: MathClass } = await import('@/extension/object/Math');
-      
-      // Create the Math element
-      const mathObject = await MathClass.fromURL(dataURL, {}, {
-        id: nanoid(10),
-        name: ElementNames.MATH,
-        angle: 0,
-        left: centerPoint.x,
-        top: centerPoint.y,
-        hasControls: true,
-        hasBorders: true,
-        opacity: 1,
-        originX: "left",
-        originY: "top",
-        borderColor: "#ff8d23",
-        mathExpression,
-        mathColor,
-        mathFontSize,
-        mathBackgroundColor,
-        crossOrigin: "anonymous",
-      });
-      
-      mathObject.left -= mathObject.width / 2;
-      mathObject.top -= mathObject.height / 2;
-      
-      renderCanvas(mathObject);
-    } catch (error) {
-      console.error('Failed to create math element:', error);
-      throw error;
-    }
+  /** The page rectangle on the canvas: the reliable page size in canvas units. */
+  const pageSize = () => {
+    const [canvas] = useCanvas();
+    const page = canvas?.getObjects().find((obj) => (obj as any).id === WorkSpaceDrawType);
+    const width = page ? page.width * page.scaleX : templatesStore.currentTemplateWidth || 1080;
+    const height = page ? page.height * page.scaleY : width * 0.75;
+    return { width, height };
+  };
+
+  /** Default formula size: readable on the page, about a 13th of its height. */
+  const defaultMathFontSize = () => Math.max(16, Math.min(160, Math.round(pageSize().height * 0.075)));
+
+  /**
+   * Add a formula. `at` places its centre there (replacing an old formula in place);
+   * otherwise it lands in the middle of the view.
+   */
+  const createMathElement = async (expression: string, style: Partial<MathStyle> = {}, at?: XY) => {
+    await ensureMathEngine();
+    const formula = new MathFormula({
+      id: nanoid(10),
+      name: ElementNames.MATH,
+      mathExpression: expression,
+      ...mathStyleToProps(normalizeMathStyle({ fontSize: defaultMathFontSize(), ...style })),
+      originX: "left",
+      originY: "top",
+    });
+    if (at) formula.setPositionByOrigin(new Point(at.x, at.y), "center", "center");
+    renderCanvas(formula, !at);
+    return formula;
   };
 
   const createVideoElement = (url: string) => {
@@ -517,6 +476,33 @@ export default () => {
     if (data) table.relayout();
     renderCanvas(table);
     return table;
+  };
+
+  /** Default chart size: 4:3, as wide as 60% of the page while fitting 70% of its height. */
+  const defaultChartSize = (aspect = 0.75) => {
+    const { width: pageWidth, height: pageHeight } = pageSize();
+    const width = Math.round(Math.min(pageWidth * 0.6, (pageHeight * 0.7) / aspect));
+    return { width, height: Math.round(width * aspect) };
+  };
+
+  const createChartElement = async (spec: ChartSpec, size?: { width: number; height: number }) => {
+    const { width, height } = size ?? defaultChartSize();
+    // Wait briefly for the chart font so the first render measures with it.
+    await Promise.race([
+      mainStore.ensureFontLoaded(spec.options.fontFamily).catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS)),
+    ]);
+    const chart = new Chart({
+      id: nanoid(10),
+      name: ElementNames.CHART,
+      width,
+      height,
+      chart: spec,
+      originX: "left",
+      originY: "top",
+    });
+    renderCanvas(chart);
+    return chart;
   };
 
   const createTextWithStyle = async (options: {
@@ -598,5 +584,8 @@ export default () => {
     createArcTextElement,
     createVerticalTextElement,
     createTableElement,
+    createChartElement,
+    defaultChartSize,
+    defaultMathFontSize,
   };
 };

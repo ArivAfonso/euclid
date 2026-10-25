@@ -133,6 +133,15 @@ const collectTemplateFonts = (templates: Template[]): FontRequest[] => {
         )
       }
 
+      // Charts keep their font in the chart options.
+      const chartFont = type === 'chart' ? (obj as any).chart?.options?.fontFamily : undefined
+      if (chartFont) {
+        collectFromObjects([
+          { type: 'textbox', fontFamily: chartFont, fontWeight: 'normal' },
+          { type: 'textbox', fontFamily: chartFont, fontWeight: 'bold' },
+        ] as unknown as Template['objects'])
+      }
+
       if (type === 'textbox' || type === 'text' || type === 'i-text') {
         const family = (obj as any).fontFamily as string | undefined
         if (!family) return

@@ -1,5 +1,5 @@
 <template>
-  <div class="relative flex h-full">
+  <div class="sidebar-panel relative flex h-full">
     <Label class="w-[50px] h-full z-10 bg-white dark:bg-[hsl(0,0%,9%)]" />
     <Menu class="h-full" />
   </div>

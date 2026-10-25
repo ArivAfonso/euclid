@@ -300,7 +300,7 @@
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="openMathDialog">
+                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="openMathEditor">
                     <IconMathFormula class="size-3.5" />
                     <span class="text-[10px] font-medium">Math</span>
                   </Button>
@@ -324,221 +324,25 @@
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
+
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="openCharts">
+                    <ChartColumnBig class="size-3.5" />
+                    <span class="text-[10px] font-medium">Chart</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" class="text-xs">
+                  <p>Charts from your data</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
         </div>
       </div>
     </div>
     
-    <!-- Math Formula Dialog -->
-    <Dialog v-model:open="isMathDialogOpen">
-      <DialogContent class="sm:max-w-3xl max-h-[85vh] flex flex-col">
-        <DialogHeader class="border-b pb-2">
-          <DialogTitle class="text-2xl text-foreground font-extralight flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
-            Math Formula
-          </DialogTitle>
-          <DialogDescription class="text-xs">
-            Enter LaTeX expression · Live preview · Customize appearance
-          </DialogDescription>
-        </DialogHeader>
-        
-        <div class="flex-1 overflow-y-auto space-y-3 py-3">
-          <!-- Expression Input & Preview in Grid -->
-          <div class="grid grid-cols-2 gap-3">
-            <!-- Left: Expression Input -->
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground">Expression</Label>
-                <Badge variant="secondary" class="text-[9px] px-1 py-0">LaTeX</Badge>
-              </div>
-              <Textarea
-                v-model="mathExpression"
-                placeholder="E = mc^2"
-                class="font-mono text-[11px] min-h-[120px] resize-none"
-              />
-            </div>
-            
-            <!-- Right: Preview -->
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <Label class="text-[10px] font-bold uppercase tracking-wide text-foreground">Preview</Label>
-                <Badge 
-                  :variant="mathExpression.trim() ? 'default' : 'outline'" 
-                  class="text-[9px] px-1 py-0"
-                >
-                  {{ mathExpression.trim() ? 'Ready' : 'Empty' }}
-                </Badge>
-              </div>
-              <div 
-                class="border border-border/50 rounded-md p-3 min-h-[120px] bg-muted/20 flex items-center justify-center text-sm"
-                v-html="mathPreviewHtml"
-              ></div>
-            </div>
-          </div>
-          
-          <!-- Settings Section -->
-          <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-            <div class="flex items-center gap-1.5 mb-1.5">
-              <div class="w-1 h-1 bg-cyan-500 rounded-sm"></div>
-              <Label class="text-[10px] font-bold uppercase tracking-wide">Settings</Label>
-            </div>
-            
-            <div class="grid grid-cols-2 gap-3">
-              <!-- Font Size -->
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <Label class="text-[10px] text-muted-foreground">Size</Label>
-                  <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">{{ mathFontSize[0] }}px</Badge>
-                </div>
-                <div class="flex items-center gap-2">
-                  <Slider
-                    v-model="mathFontSize"
-                    :min="12"
-                    :max="120"
-                    :step="2"
-                    class="flex-1"
-                  />
-                </div>
-              </div>
-              
-              <!-- Color -->
-              <div class="space-y-1.5">
-                <Label class="text-[10px] text-muted-foreground">Color</Label>
-                <div class="flex items-center gap-2">
-                  <Input
-                    type="color"
-                    v-model="mathColor"
-                    class="h-8 w-12 p-0.5 cursor-pointer"
-                  />
-                  <Badge variant="outline" class="text-[10px] px-2 py-0 font-mono">
-                    {{ mathColor }}
-                  </Badge>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Quick Reference Section -->
-          <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-            <div class="flex items-center gap-1.5 mb-1.5">
-              <div class="w-1 h-1 bg-orange-500 rounded-sm"></div>
-              <Label class="text-[10px] font-bold uppercase tracking-wide">Quick Insert</Label>
-            </div>
-            
-            <div class="grid grid-cols-4 gap-1.5 text-[10px]">
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\frac{a}{b}')"
-              >
-                frac
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\sqrt{x}')"
-              >
-                sqrt
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\sum_{i}^{n}')"
-              >
-                sum
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\int_{a}^{b}')"
-              >
-                int
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('x^{2}')"
-              >
-                power
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('x_{i}')"
-              >
-                sub
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\alpha')"
-              >
-                greek
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\lim')"
-              >
-                lim
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\begin{pmatrix}\\end{pmatrix}')"
-              >
-                matrix
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\frac{\\partial}{\\partial x}')"
-              >
-                deriv
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\pm')"
-              >
-                ±
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 font-mono text-[9px] px-1.5"
-                @click="insertMathSyntax('\\infty')"
-              >
-                ∞
-              </Button>
-            </div>
-          </div>
-        </div>
-        
-        <DialogFooter class="border-t pt-2">
-          <Button variant="outline" size="sm" @click="isMathDialogOpen = false">Cancel</Button>
-          <Button 
-            size="sm" 
-            @click="createMathFormula"
-            :disabled="!mathExpression.trim()"
-          >
-            Insert Formula
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-
     <!-- QR Code Dialog -->
     <Dialog v-model:open="isQRDialogOpen">
       <DialogContent class="sm:max-w-md">
@@ -637,7 +441,7 @@
 
 <script lang="ts" setup>
 import { onUnmounted, ref, watch } from 'vue'
-import { ArrowDownAZ, CircleDot, Heading2, Loader2, PencilLine, Pilcrow, Rainbow, SprayCan, Table as TableIcon, TypeOutline } from 'lucide-vue-next'
+import { ArrowDownAZ, ChartColumnBig, CircleDot, Heading2, Loader2, PencilLine, Pilcrow, Rainbow, SprayCan, Table as TableIcon, TypeOutline } from 'lucide-vue-next'
 import * as fabric from 'fabric'
 import { nanoid } from 'nanoid'
 
@@ -647,10 +451,8 @@ import { Separator } from '@/components/ui/separator'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { Slider } from '@/components/ui/slider'
 import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -664,6 +466,8 @@ import type { LinePoolItem, PathPoolItem } from '@/types/elements'
 import { loadSVGFromString } from 'fabric'
 import useCanvasScale from '@/hooks/useCanvasScale'
 import useHandleCreate from '@/hooks/useHandleCreate'
+import useChartEditor from '@/hooks/useChartEditor'
+import useMathEditor from '@/hooks/useMathEditor'
 import useHandleTemplate from '@/hooks/useHandleTemplate'
 import { getImageDataURL, getImageText } from '@/utils/image'
 
@@ -680,6 +484,12 @@ const mainStore = useMainStore()
 
 // Tables have no rail tab of their own: this swaps the same left panel to the table editor.
 const openTableEditor = () => mainStore.setPoolType('table')
+// Charts have no panel: the button opens the chart editor straight away.
+const { openCreate: openChartEditor } = useChartEditor()
+const openCharts = () => openChartEditor()
+// Formulas too: the button opens the formula editor.
+const { openCreate: openFormulaEditor } = useMathEditor()
+const openMathEditor = () => openFormulaEditor()
 const {
   createQRCodeElement,
   createBarCodeElement,
@@ -690,24 +500,16 @@ const {
   createArcTextElement,
   createVerticalTextElement,
   createVideoElement,
-  createMathElement,
 } = useHandleCreate()
 
 const fileAccept = '.pdf,.psd,.cdr,.ai,.svg,.jpg,.jpeg,.png,.webp,.gif,.json,.mp4'
 const isUploading = ref(false)
 const isQRDialogOpen = ref(false)
-const isMathDialogOpen = ref(false)
 
 const codeContent = ref<string>(window.location.href)
 const codeSpace = ref(true)
 const codeError = ref('0')
 const selectedQRStyle = ref<QRCodeType>('A1')
-
-// Math formula state
-const mathExpression = ref('E = mc^2')
-const mathColor = ref('#000000')
-const mathFontSize = ref([48])
-const mathPreviewHtml = ref('')
 
 // Drawing brush state
 type BrushType = 'pencil' | 'circle' | 'spray'
@@ -942,64 +744,6 @@ const drawLine = (line: LinePoolItem) => {
     Boolean(line.isElbow),
   )
 }
-
-// Math formula functions
-const openMathDialog = () => {
-  mathExpression.value = 'E = mc^2'
-  mathColor.value = '#000000'
-  mathFontSize.value = [48]
-  updateMathPreview()
-  isMathDialogOpen.value = true
-}
-
-const insertMathSyntax = (syntax: string) => {
-  mathExpression.value += syntax
-  updateMathPreview()
-}
-
-const updateMathPreview = async () => {
-  try {
-    const katex = await import('katex')
-    mathPreviewHtml.value = katex.default.renderToString(mathExpression.value || 'x = y', {
-      throwOnError: false,
-      displayMode: true,
-      output: 'html'
-    })
-  } catch (error) {
-    mathPreviewHtml.value = '<span style="color: red;">Invalid expression</span>'
-  }
-}
-
-const createMathFormula = async () => {
-  if (!mathExpression.value.trim()) {
-    toast({
-      variant: 'destructive',
-      title: 'Empty expression',
-      description: 'Please enter a mathematical expression',
-    })
-    return
-  }
-  
-  try {
-    await createMathElement(mathExpression.value, mathColor.value, mathFontSize.value[0])
-    isMathDialogOpen.value = false
-    toast({
-      title: 'Math formula added',
-      description: 'Your mathematical expression has been added to the canvas',
-    })
-  } catch (error) {
-    toast({
-      variant: 'destructive',
-      title: 'Failed to create formula',
-      description: error instanceof Error ? error.message : 'Unknown error',
-    })
-  }
-}
-
-// Watch for math expression changes to update preview
-watch(mathExpression, () => {
-  updateMathPreview()
-})
 
 // Enable drawing mode with different brush types
 const enableDrawing = (brushType: BrushType) => {

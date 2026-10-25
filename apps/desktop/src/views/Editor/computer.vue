@@ -16,10 +16,15 @@
         <CanvasCenter class="center-body" />
         <CanvasAffix  class="center-affix"/>
       </div>
-      <CanvasRight class="layout-content-right h-full w-[260px] bg-white dark:bg-[hsl(0,0%,9%)] flex flex-col" />
+      <CanvasRight class="sidebar-panel layout-content-right h-full w-[260px] bg-white dark:bg-[hsl(0,0%,9%)] flex flex-col" />
       <CanvasDom class="absolute -z-[200] -left-[300px]" />
     </div>
     <BottomBar />
+
+    <!-- Chart editor: opened from the Charts module, the chart panel, or by double-clicking a chart -->
+    <ChartEditorDialog />
+    <!-- Formula editor: opened from the Math button, the formula panel, or by double-clicking a formula -->
+    <MathEditorDialog />
 
     <!-- Onboarding Tour -->
     <OnboardingTour
@@ -47,6 +52,8 @@ import BottomBar from "./BottomBar.vue";
 import ElectronTitlebar from "@/components/ElectronTitlebar.vue";
 import CanvasLoadingSpinner from "@/components/CanvasLoadingSpinner.vue";
 import OnboardingTour from '@/components/OnboardingTour.vue'
+import ChartEditorDialog from '@/components/ChartEditor/ChartEditorDialog.vue'
+import MathEditorDialog from '@/components/MathEditor/MathEditorDialog.vue'
 import { useMainStore, useOnboardingStore } from '@/store'
 import useCanvas from '@/views/Canvas/useCanvas'
 

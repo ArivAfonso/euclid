@@ -145,20 +145,24 @@ export interface QRCodeProps extends ImageProps {
   codeOption: QRCodeOption
 }
 
-export interface MathProps extends ImageProps {
-  type: string
+/** A LaTeX formula (see extension/object/Math.ts); lengths are px on the page. */
+export interface MathProps {
   mathExpression: string
-  mathColor?: string
-  mathFontSize?: number
-  mathBackgroundColor?: string
+  mathFontSize: number
+  mathColor: string
+  /** 0 regular · 1 medium · 2 bold · 3 heavy */
+  mathWeight: number
+  mathDisplay: boolean
+  mathAlign: 'left' | 'center' | 'right'
+  mathLineSpacing: number
+  /** '' for no background */
+  mathBackgroundColor: string
+  mathRadius: number
+  mathPadding: number
 }
 
-export interface MathElement extends Image, CommenElement {
+export interface MathElement extends FabricObject, MathProps, CommenElement {
   type: string
-  mathExpression: string
-  mathColor?: string
-  mathFontSize?: number
-  mathBackgroundColor?: string
 }
 
 export interface ReferenceLineProps extends Line {

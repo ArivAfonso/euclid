@@ -1,0 +1,51 @@
+<template>
+  <div class="space-y-2">
+    <div class="flex flex-wrap gap-1">
+      <button
+        v-for="g in MATH_SYMBOLS"
+        :key="g.id"
+        type="button"
+        class="rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors"
+        :class="g.id === group.id ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'"
+        @click="active = g.id"
+      >{{ g.label }}</button>
+    </div>
+    <div class="grid gap-1" :style="{ gridTemplateColumns: `repeat(${group.columns}, minmax(0, 1fr))` }">
+      <button
+        v-for="(symbol, i) in group.symbols"
+        :key="`${group.id}-${i}`"
+        type="button"
+        class="math-symbol flex items-center justify-center overflow-hidden rounded border border-border bg-background text-foreground transition-colors hover:border-primary/50 hover:bg-primary/5"
+        :class="group.columns > 6 ? 'h-9 text-[13px]' : 'h-11 text-[11px]'"
+        :title="`${symbol.title}  ·  ${symbol.insert ?? symbol.show}`"
+        @mousedown.prevent
+        @click="emit('insert', symbol.insert ?? symbol.show)"
+      >
+        <span v-if="ready" class="pointer-events-none" v-html="renderMathHtml(symbol.show)"></span>
+      </button>
+    </div>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import { computed, onMounted, ref } from 'vue'
+import { MATH_SYMBOLS } from '@/utils/math/library'
+import { ensureMathEngine, mathEngineReady, renderMathHtml } from '@/utils/math/layout'
+
+const emit = defineEmits<{ insert: [snippet: string] }>()
+
+const active = ref(MATH_SYMBOLS[0].id)
+const group = computed(() => MATH_SYMBOLS.find((g) => g.id === active.value) ?? MATH_SYMBOLS[0])
+const ready = ref(mathEngineReady())
+
+onMounted(() => {
+  if (!ready.value) ensureMathEngine().then(() => (ready.value = true), () => undefined)
+})
+</script>
+
+<style scoped>
+/* KaTeX's own spacing would push big symbols out of the small buttons. */
+.math-symbol :deep(.katex) {
+  line-height: 1;
+}
+</style>

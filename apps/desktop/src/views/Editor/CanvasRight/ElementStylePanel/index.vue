@@ -23,6 +23,7 @@ import BarCodeStylePanel from './BarCodeStylePanel.vue'
 import MathStylePanel from './MathStylePanel.vue'
 import GroupStylePanel from './GroupStylePanel.vue'
 import TableStylePanel from './TableStylePanel.vue'
+import ChartStylePanel from './ChartStylePanel.vue'
 
 const panelMap = {
   [ElementNames.TEXTBOX]: TextboxStylePanel,
@@ -48,6 +49,7 @@ const panelMap = {
   [ElementNames.GROUP]: GroupStylePanel,
   [ElementNames.ACTIVE]: GroupStylePanel,
   [ElementNames.TABLE]: TableStylePanel,
+  [ElementNames.CHART]: ChartStylePanel,
 }
 
 const { canvasObject } = storeToRefs(useMainStore())

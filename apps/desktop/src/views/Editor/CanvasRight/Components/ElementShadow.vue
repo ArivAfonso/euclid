@@ -20,10 +20,10 @@
           :model-value="[offsetX ?? 0]"
           @update:model-value="(val) => val && (offsetX = val[0])"
           @value-commit="changeOffsetX"
-          :min="-100"
-          :max="100"
+          :min="-120"
+          :max="120"
           :step="1"
-          :tick-step="25"
+          :tick-step="40"
           :integer-labels="true"
         />
       </div>
@@ -40,10 +40,10 @@
           :model-value="[offsetY ?? 0]"
           @update:model-value="(val) => val && (offsetY = val[0])"
           @value-commit="changeOffsetY"
-          :min="-100"
-          :max="100"
+          :min="-120"
+          :max="120"
           :step="1"
-          :tick-step="25"
+          :tick-step="40"
           :integer-labels="true"
         />
       </div>
@@ -61,9 +61,9 @@
           @update:model-value="(val) => val && (blur = val[0])"
           @value-commit="changeBlur"
           :min="0"
-          :max="100"
+          :max="120"
           :step="1"
-          :tick-step="10"
+          :tick-step="20"
         />
       </div>
 

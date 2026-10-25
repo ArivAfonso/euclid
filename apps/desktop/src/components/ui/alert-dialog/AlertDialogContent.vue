@@ -5,6 +5,7 @@ import { reactiveOmit } from "@vueuse/core"
 import { X } from "lucide-vue-next"
 import {
   DialogContent,
+  DialogOverlay,
   DialogPortal,
   useForwardPropsEmits,
 } from "reka-ui"
@@ -19,7 +20,8 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 
 <template>
   <DialogPortal>
-    <div
+    <!-- DialogOverlay only renders while the dialog is open (a plain div here stayed on screen when closed). -->
+    <DialogOverlay
       class="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
     />
     <DialogContent

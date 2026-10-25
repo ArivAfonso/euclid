@@ -37,6 +37,7 @@ const FALLBACK_TYPES = new Set([
   'circle',
   'triangle',
   'ellipse',
+  'chart',
 ])
 
 /**

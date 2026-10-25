@@ -21,6 +21,8 @@ import useCommon from './useCommon'
 import { SnapshotType, Snapshot } from '@/types/history'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import { initTableInteraction, type Table } from '@/extension/table'
+import { Chart } from '@/extension/chart'
+import { MathFormula } from '@/extension/object/Math'
 
 
 
@@ -248,6 +250,8 @@ const initEvent = () => {
     }
     
     normalizeTextScale(activeObject)
+    // Charts and formulas turn handle scaling into real size before the snapshot is taken.
+    if (activeObject instanceof Chart || activeObject instanceof MathFormula) activeObject.bakeScale()
     const target = activeObject.toObject(propertiesToInclude)
     const index = currentCanvas._objects.findIndex(item => item.id === target.id)
     if (index === -1) return

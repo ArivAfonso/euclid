@@ -55,6 +55,7 @@ export const enum ElementNames {
   REFERENCELINE = 'referenceline',
   DOT = 'dot',
   TABLE = 'table',
+  CHART = 'chart',
 }
 
 export const SupportEffects = [
