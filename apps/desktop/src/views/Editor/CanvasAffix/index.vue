@@ -15,7 +15,7 @@
                 :class="{ 'bg-primary text-primary-foreground border-primary': showClip }"
                 @click="toggleClipLine"
               >
-                <Scissors class="w-3.5 h-3.5" />
+                <Crop class="w-3.5 h-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent class="text-xs px-2 py-1 leading-none whitespace-nowrap">
@@ -34,7 +34,7 @@
                 :class="{ 'bg-primary text-primary-foreground border-primary': isDrag }"
                 @click="toggleDragMode"
               >
-                <MousePointer2 class="w-3.5 h-3.5" />
+                <Hand class="w-3.5 h-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent class="text-xs px-2 py-1 leading-none whitespace-nowrap">
@@ -53,7 +53,7 @@
                 :class="{ 'bg-primary text-primary-foreground border-primary': showSafe }"
                 @click="toggleSafeLine"
               >
-                <Shield class="w-3.5 h-3.5" />
+                <SquareDashed class="w-3.5 h-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent class="text-xs px-2 py-1 leading-none whitespace-nowrap">
@@ -84,10 +84,10 @@ import {
 } from '@/components/ui/tooltip'
 
 // Lucide icons
-import { 
-  Scissors, 
-  MousePointer2, 
-  Shield 
+import {
+  Crop,
+  Hand,
+  SquareDashed
 } from 'lucide-vue-next'
 
 const fabricStore = useFabricStore()

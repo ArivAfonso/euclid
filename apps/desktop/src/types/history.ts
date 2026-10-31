@@ -21,4 +21,6 @@ export enum SnapshotType {
   UNGROUP = 6,
   LOCK = 7,
   UNLOCK = 8,
+  /** The page's whole guide list changed (presets, clear all, panel edits) */
+  GUIDES = 9,
 }

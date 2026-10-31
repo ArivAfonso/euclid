@@ -66,6 +66,8 @@ export const HOTKEY_DOC = [
       { label: 'Zoom In Canvas', value: 'Ctrl + =' },
       { label: 'Zoom Out Canvas', value: 'Ctrl + -' },
       { label: 'Fit to Screen', value: 'Ctrl + 0' },
+      { label: 'Show / Hide Guides', value: 'Ctrl + ;' },
+      { label: 'Snap to Grid', value: 'Ctrl + Shift + ;' },
       { label: 'Previous Page (No Selection)', value: '↑ / ←' },
       { label: 'Next Page (No Selection)', value: '↓ / →' },
       { label: 'Previous Page', value: 'Scroll Up / PgUp' },

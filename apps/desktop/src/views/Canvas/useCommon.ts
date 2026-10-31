@@ -17,7 +17,8 @@ import { Line, Group, Rect, Path } from 'fabric'
 import { LineOption } from '@/types/canvas'
 import { TransparentFill } from '@/configs/background'
 import useCanvas from "./useCanvas"
-import { ReferenceLine } from "@/extension/object/ReferenceLine"
+import { ReferenceLine, GUIDE_LOOK } from "@/extension/object/ReferenceLine"
+import useGuideState from "@/hooks/useGuideState"
 
 export default () => {
   const initCommon = () => {
@@ -135,9 +136,10 @@ export default () => {
     canvas.add(workSpaceMask)
     canvas.renderAll()
 
+    const { guideObjectState } = useGuideState()
     canvas.getObjects('ReferenceLine').forEach(item => {
       const referenceLine = item as ReferenceLine
-      referenceLine.set({selectable: true, hasControls: false, hasBorders: false, padding: 5})
+      referenceLine.set({selectable: true, hasControls: false, hasBorders: false, padding: 5, ...GUIDE_LOOK, ...guideObjectState()})
       canvas.bringObjectToFront(referenceLine)
       canvas.renderAll()
     })

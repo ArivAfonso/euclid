@@ -25,6 +25,8 @@
     <ChartEditorDialog />
     <!-- Formula editor: opened from the Math button, the formula panel, or by double-clicking a formula -->
     <MathEditorDialog />
+    <!-- Guides panel: opened from View → Manage Guides or the ruler corner -->
+    <GuidesPanel />
 
     <!-- Onboarding Tour -->
     <OnboardingTour
@@ -54,6 +56,7 @@ import CanvasLoadingSpinner from "@/components/CanvasLoadingSpinner.vue";
 import OnboardingTour from '@/components/OnboardingTour.vue'
 import ChartEditorDialog from '@/components/ChartEditor/ChartEditorDialog.vue'
 import MathEditorDialog from '@/components/MathEditor/MathEditorDialog.vue'
+import GuidesPanel from '@/components/GuidesPanel.vue'
 import { useMainStore, useOnboardingStore } from '@/store'
 import useCanvas from '@/views/Canvas/useCanvas'
 

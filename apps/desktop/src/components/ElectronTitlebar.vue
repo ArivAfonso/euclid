@@ -169,6 +169,9 @@
                 <span>{{ showGuides ? 'Hide Guides' : 'Show Guides' }}</span>
                 <span class="ml-auto text-[10px] text-muted-foreground">Ctrl+;</span>
               </DropdownMenuItem>
+              <DropdownMenuItem @click="openGuidesPanel" class="text-xs h-6 cursor-pointer my-1 text-muted-foreground">
+                <span>Manage Guides…</span>
+              </DropdownMenuItem>
               <DropdownMenuItem @click="handleToggleSnap" class="text-xs h-6 cursor-pointer my-1 text-muted-foreground">
                 <span>{{ snapToGrid ? 'Disable Snap' : 'Snap to Grid' }}</span>
                 <span class="ml-auto text-[10px] text-muted-foreground">Ctrl+Shift+;</span>
@@ -341,6 +344,7 @@ import useCanvas from '@/views/Canvas/useCanvas'
 import useCanvasScale from '@/hooks/useCanvasScale'
 import useHandleElement from '@/hooks/useHandleElement'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
+import useGuides from '@/hooks/useGuides'
 import { ElementNames } from '@/types/elements'
 import { FabricObject, Rect, Ellipse, Line, Triangle } from 'fabric'
 import { nanoid } from 'nanoid'
@@ -372,8 +376,7 @@ const showSettingsModal = ref(false)
 const autoSaveEnabled = ref(localStorage.getItem('autoSave') === 'true')
 const showGrid = ref(localStorage.getItem('showGrid') !== 'false')
 const showRulers = ref(localStorage.getItem('showRulers') !== 'false')
-const showGuides = ref(localStorage.getItem('showGuides') !== 'false')
-const snapToGrid = ref(localStorage.getItem('snapToGrid') === 'true')
+const { showGuides, snapToGrid, guidesPanelOpen, setShowGuides } = useGuides()
 
 // Lazy-initialized composables — only call when canvas is active
 let _handleElement: ReturnType<typeof useHandleElement> | null = null
@@ -731,14 +734,14 @@ const handleToggleGrid = () => {
   }
 }
 
-const handleToggleGuides = () => {
-  showGuides.value = !showGuides.value
-  localStorage.setItem('showGuides', String(showGuides.value))
-}
+const handleToggleGuides = () => setShowGuides(!showGuides.value)
 
 const handleToggleSnap = () => {
   snapToGrid.value = !snapToGrid.value
-  localStorage.setItem('snapToGrid', String(snapToGrid.value))
+}
+
+const openGuidesPanel = () => {
+  guidesPanelOpen.value = true
 }
 
 const handleRefreshView = () => {
@@ -869,8 +872,6 @@ onMounted(() => {
   autoSaveEnabled.value = localStorage.getItem('autoSave') === 'true'
   showGrid.value = localStorage.getItem('showGrid') !== 'false'
   showRulers.value = localStorage.getItem('showRulers') !== 'false'
-  showGuides.value = localStorage.getItem('showGuides') !== 'false'
-  snapToGrid.value = localStorage.getItem('snapToGrid') === 'true'
 })
 </script>
 

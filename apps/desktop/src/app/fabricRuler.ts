@@ -3,15 +3,16 @@ import { Disposable } from '@/utils/lifecycle'
 import { computed, watchEffect } from 'vue'
 // import { useThemes } from '@/hooks/useThemes'
 import { DesignUnitMode } from '@/configs/background'
-import { PiBy180, isMobile } from '@/utils/common'
+import { isMobile } from '@/utils/common'
 import { TAxis, Point, Rect as fabricRect, Object as FabricObject, TPointerEventInfo, TPointerEvent } from 'fabric'
 import { useMainStore, useTemplatesStore } from '@/store'
 import { storeToRefs } from 'pinia'
 import { px2mm, px2inch, mm2px, inch2px } from '@/utils/image'
 import { ElementNames } from '@/types/elements'
 import type { FabricCanvas } from './fabricCanvas'
-import { ReferenceLine } from '@/extension/object/ReferenceLine'
+import { ReferenceLine, applyGuideState, createReferenceLine } from '@/extension/object/ReferenceLine'
 import { WorkSpaceDrawType } from '@/configs/canvas'
+import useGuideState from '@/hooks/useGuideState'
 
 type Rect = { left: number; top: number; width: number; height: number }
 
@@ -44,9 +45,23 @@ export interface RulerOptions {
   showGrid?: boolean
 
   /**
-   * Background color
+   * Whether the selected objects get the full overlay on the rulers (band,
+   * edge bar and value badges). The shaded span then shows the artboard
+   * instead of the selection.
+   * @default false
+   */
+  highlightSelection?: boolean
+
+  /**
+   * Background color, used outside the shaded spans
    */
   backgroundColor?: string
+
+  /**
+   * Background color of the shaded spans: the selected objects, or the
+   * artboard while `highlightSelection` is on
+   */
+  pageColor?: string
 
   /**
    * Text color
@@ -59,9 +74,24 @@ export interface RulerOptions {
   borderColor?: string
 
   /**
-   * Highlight color
+   * Tick mark color
+   */
+  tickColor?: string
+
+  /**
+   * Highlight color (selection band)
    */
   highlightColor?: string
+
+  /**
+   * Accent color for the selection edges and their value badges
+   */
+  accentColor?: string
+
+  /**
+   * Text color inside the selection value badges
+   */
+  accentTextColor?: string
 
   /**
    * Grid line color
@@ -83,6 +113,25 @@ export interface RulerOptions {
 
 export type HighlightRect = {skip?: TAxis} & Rect
 
+type SelectionLabel = { text: string; center: number; halfWidth: number }
+type SelectionMarker = { start: number; end: number; labels: SelectionLabel[] }
+
+const RULER_FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`
+
+// Tick lengths, measured from the edge facing the canvas
+const TICK_MAJOR = 12
+const TICK_MEDIUM = 8
+const TICK_MINOR = 5
+
+// Space between a label's baseline and the top of its major tick
+const LABEL_OFFSET = 2
+// Selection badge padding and the minimum space kept around labels
+const BADGE_PADDING_X = 4
+const BADGE_PADDING_Y = 2.5
+const LABEL_GAP = 6
+// Thickness of the bar marking the selection along the canvas edge
+const SELECTION_BAR = 3
+
 export class FabricRuler extends Disposable {
   private canvasEvents
   private renderEvents
@@ -103,10 +152,11 @@ export class FabricRuler extends Disposable {
     this.lastCursor = this.canvas.defaultCursor
     // Merge default config
     this.options = Object.assign({
-      ruleSize: 20,
-      fontSize: 8,
+      ruleSize: 25,
+      fontSize: 10,
       enabled: isMobile() ? false : true,
       showGrid: false,
+      highlightSelection: localStorage.getItem('rulerSelectionHighlight') === 'true',
       gridDensity: Number(localStorage.getItem('gridDensity')) || 2,
     })
 
@@ -119,19 +169,27 @@ export class FabricRuler extends Disposable {
         ...this.options,
         ...(isDarkMode.value 
           ? {
-              backgroundColor: 'hsl(0, 0%, 9%)',
+              backgroundColor: 'hsl(0, 0%, 6%)',
+              pageColor: 'hsl(0, 0%, 11%)',
               borderColor: 'hsl(0, 0%, 18%)',
-              highlightColor: 'hsla(0, 0%, 45%, 0.15)',
+              tickColor: 'hsl(0, 0%, 40%)',
+              highlightColor: 'hsla(0, 0%, 80%, 0.10)',
+              accentColor: 'hsl(0, 0%, 44%)',
+              accentTextColor: 'hsl(0, 0%, 100%)',
               gridColor: 'hsla(0, 0%, 55%, 0.35)',
-              textColor: 'hsl(0, 0%, 65%)',
+              textColor: 'hsl(0, 0%, 60%)',
               unitName: unitName,
             }
           : {
               backgroundColor: '#ffffff',
-              borderColor: 'hsl(0, 0%, 85%)',
-              highlightColor: 'hsla(0, 0%, 0%, 0.08)',
+              pageColor: 'hsl(0, 0%, 96%)',
+              borderColor: 'hsl(0, 0%, 88%)',
+              tickColor: 'hsl(0, 0%, 62%)',
+              highlightColor: 'hsla(0, 0%, 20%, 0.07)',
+              accentColor: 'hsl(0, 0%, 42%)',
+              accentTextColor: 'hsl(0, 0%, 100%)',
               gridColor: 'hsla(0, 0%, 45%, 0.3)',
-              textColor: 'hsl(0, 0%, 30%)',
+              textColor: 'hsl(0, 0%, 42%)',
               unitName: unitName,
             }),
       }
@@ -177,6 +235,12 @@ export class FabricRuler extends Disposable {
     return '';
   }
 
+  /** The square where both rulers meet, which opens the guides panel */
+  private isPointOnCorner(point: Point) {
+    const { ruleSize } = this.options
+    return point.x >= 0 && point.x <= ruleSize && point.y >= 0 && point.y <= ruleSize
+  }
+
   private mouseMove(e: TPointerEventInfo<TPointerEvent>) {
     if (!e.viewportPoint) return
     if (this.tempReferenceLine && e.scenePoint) {
@@ -197,33 +261,25 @@ export class FabricRuler extends Disposable {
     this.canvas.defaultCursor = this.lastCursor
     if (!status) return
     this.lastCursor = this.canvas.defaultCursor
+    if (this.isPointOnCorner(e.viewportPoint)) {
+      this.canvas.defaultCursor = 'pointer'
+      return
+    }
     this.canvas.defaultCursor = status === 'horizontal' ? 'ns-resize' : 'ew-resize';
   }
 
   private mouseDown(e: TPointerEventInfo<TPointerEvent>) {
     const pointHover = this.getPointHover(e.viewportPoint)
     if (!pointHover) return
+    if (this.isPointOnCorner(e.viewportPoint)) {
+      useGuideState().guidesPanelOpen.value = true
+      return
+    }
     if (this.activeOn === 'up') {
       this.canvas.selection = false
       this.activeOn = 'down'
       const point = pointHover === 'horizontal' ? e.viewportPoint.y : e.viewportPoint.x
-      this.tempReferenceLine = new ReferenceLine(
-        point,
-        {
-          type: 'ReferenceLine',
-          axis: pointHover,
-          visible: false,
-          name: 'ReferenceLine',
-          hasControls: false,
-          hasBorders: false,
-          stroke: 'pink',
-          fill: 'pink',
-          originX: 'center',
-          originY: 'center',
-          padding: 4,
-          globalCompositeOperation: 'difference',
-        }
-      );
+      this.tempReferenceLine = createReferenceLine(point, pointHover, { visible: false });
       this.canvas.add(this.tempReferenceLine)
       const templatesStore = useTemplatesStore()
       templatesStore.addElement(this.tempReferenceLine)
@@ -255,6 +311,10 @@ export class FabricRuler extends Disposable {
     // @ts-ignore
     this.tempReferenceLine?.fire('up', this.getCommonEventInfo(e));
     this.tempReferenceLine = undefined;
+    // A new guide brings hidden guides back, and follows "Lock Guides"
+    const { showGuides } = useGuideState()
+    showGuides.value = true
+    applyGuideState(this.canvas)
   }
 
   public setWorkSpaceDraw() {
@@ -342,6 +402,15 @@ export class FabricRuler extends Disposable {
     this.canvas.requestRenderAll()
   }
 
+  public get highlightSelection() {
+    return this.options.highlightSelection
+  }
+
+  public set highlightSelection(value) {
+    this.options.highlightSelection = value
+    this.canvas.requestRenderAll()
+  }
+
   /**
    * Mouse interactions (reference lines, cursor) only exist while the ruler
    * strips are visible.
@@ -395,30 +464,51 @@ export class FabricRuler extends Disposable {
     // Calculate element rectangle
     this.calcObjectRect()
 
+    // Spans raised to the page color: the artboard while the selection
+    // overlay is on (the overlay already marks the selection), otherwise the
+    // selected objects themselves
+    const { highlightSelection } = this.options
+    // Artboard bounds without its stroke, so edge guides line up with the shading
+    const page = highlightSelection ? this.canvas.getObjects().find((item) => item.id === WorkSpaceDrawType) : undefined
+    const pageRect = page && { left: page.left, top: page.top, width: page.width * page.scaleX, height: page.height * page.scaleY }
+    const getShadedRects = (axis: 'x' | 'y'): Rect[] => {
+      if (highlightSelection) return pageRect ? [pageRect] : []
+      // Skip specified rectangle
+      return this.objectRect?.[axis].filter((rect) => rect.skip !== axis) ?? []
+    }
+
     // Draw ruler
     this.draw({
       ctx,
       isHorizontal: true,
       rulerLength: this.getSize().width,
       startCalibration: -(vpt[4] / vpt[0]),
+      shadedRects: getShadedRects('x'),
     })
     this.draw({
       ctx,
       isHorizontal: false,
       rulerLength: this.getSize().height,
       startCalibration: -(vpt[5] / vpt[3]),
+      shadedRects: getShadedRects('y'),
     })
 
-    const { borderColor, backgroundColor, ruleSize } = this.options
-
-    this.darwRect(ctx, {
-      left: 0,
-      top: 0,
-      width: ruleSize,
-      height: ruleSize,
-      fill: backgroundColor,
-      stroke: borderColor,
-    })
+    // Corner where both rulers meet, showing the active unit
+    const { borderColor, backgroundColor, textColor, ruleSize, unitName } = this.options
+    const cornerFontSize = 9
+    ctx.save()
+    ctx.fillStyle = backgroundColor
+    ctx.fillRect(0, 0, ruleSize, ruleSize)
+    ctx.fillStyle = borderColor
+    ctx.fillRect(ruleSize - 1, 0, 1, ruleSize)
+    ctx.fillRect(0, ruleSize - 1, ruleSize, 1)
+    ctx.fillStyle = textColor
+    ctx.font = `600 ${cornerFontSize}px ${RULER_FONT}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    // Center the cap height (all-caps text has no descenders)
+    ctx.fillText(unitName === 'inch' ? 'IN' : unitName.toUpperCase(), (ruleSize - 1) / 2, (ruleSize - 1 + cornerFontSize * 0.72) / 2)
+    ctx.restore()
   }
 
   /**
@@ -436,14 +526,29 @@ export class FabricRuler extends Disposable {
     const startOffset = fromDisplay(startDisplay) - startCalibration
 
     const positions: number[] = []
-    // Skip subdivisions that would be packed tighter than ~6px on screen
-    const divisions = Math.max(1, Math.min(subdivisions, Math.floor((gap * zoom) / 6)))
+    const divisions = this.getGridDivisions(gap, zoom, subdivisions)
     for (let pos = 0; pos + startOffset <= unitLength; pos += gap) {
       for (let i = 0; i < divisions; i++) {
         positions.push((startOffset + pos + (gap * i) / divisions) * zoom)
       }
     }
     return positions
+  }
+
+  /** Grid lines per major tick, skipping subdivisions packed tighter than ~6px on screen */
+  private getGridDivisions(gap: number, zoom: number, subdivisions: number) {
+    return Math.max(1, Math.min(subdivisions, Math.floor((gap * zoom) / 6)))
+  }
+
+  /**
+   * Distance between grid lines in scene px at the current zoom. Grid lines
+   * sit on multiples of this step, exactly where `drawGrid` draws them.
+   */
+  public getGridStep() {
+    const zoom = this.canvas.getZoom()
+    if (!zoom) return undefined
+    const { gap } = this.getRulerMetrics(zoom)
+    return gap / this.getGridDivisions(gap, zoom, this.options.gridDensity)
   }
 
   /**
@@ -488,8 +593,8 @@ export class FabricRuler extends Disposable {
     ctx.restore()
   }
 
-  private draw(opt: {ctx: CanvasRenderingContext2D, isHorizontal: boolean, rulerLength: number, startCalibration: number}) {
-    const { ctx, isHorizontal, rulerLength, startCalibration } = opt
+  private draw(opt: {ctx: CanvasRenderingContext2D, isHorizontal: boolean, rulerLength: number, startCalibration: number, shadedRects: Rect[]}) {
+    const { ctx, isHorizontal, rulerLength, startCalibration, shadedRects } = opt
     const zoom = this.canvas.getZoom()
 
     // The major tick must be anchored in the selected unit, not in the
@@ -502,79 +607,206 @@ export class FabricRuler extends Disposable {
     const startOffset = startValue - startCalibration
 
     const canvasSize = this.getSize()
+    const length = isHorizontal ? canvasSize.width : canvasSize.height
 
-    const { textColor, borderColor, ruleSize, highlightColor } = this.options
+    const { backgroundColor, pageColor, borderColor, tickColor, textColor, highlightColor, accentColor, accentTextColor, ruleSize, fontSize } = this.options
 
-    // Text top offset
-    const padding = 2.5
+    // Adds a rectangle to the current path in ruler space: `along` runs with
+    // the axis, `across` is measured from the outer edge of the ruler.
+    const axisRect = (along: number, across: number, alongSize: number, acrossSize: number) => {
+      if (isHorizontal) ctx.rect(along, across, alongSize, acrossSize)
+      else ctx.rect(across, along, acrossSize, alongSize)
+    }
 
-    // Background
-    this.darwRect(ctx, {
-      left: 0,
-      top: 0,
-      width: isHorizontal ? canvasSize.width : ruleSize,
-      height: isHorizontal ? ruleSize : canvasSize.height,
-      fill: this.options.backgroundColor,
-      stroke: this.options.borderColor,
-    })
+    ctx.save()
 
-    // Ruler tick marks display
+    // Recessed background, with the shaded spans raised to the page color
+    // and a single hairline on the side facing the canvas
+    ctx.fillStyle = backgroundColor
+    ctx.beginPath()
+    axisRect(0, 0, length, ruleSize)
+    ctx.fill()
+    if (shadedRects.length) {
+      ctx.fillStyle = pageColor
+      ctx.beginPath()
+      shadedRects.forEach((rect) => {
+        const sceneStart = isHorizontal ? rect.left : rect.top
+        const sceneSize = isHorizontal ? rect.width : rect.height
+        const start = Math.round((sceneStart - startCalibration) * zoom)
+        const end = Math.round((sceneStart + sceneSize - startCalibration) * zoom)
+        axisRect(start, 0, end - start, ruleSize)
+      })
+      ctx.fill()
+    }
+    ctx.fillStyle = borderColor
+    ctx.beginPath()
+    axisRect(0, ruleSize - 1, length, 1)
+    ctx.fill()
+
+    ctx.font = `600 ${fontSize}px ${RULER_FONT}`
+    const markers = this.options.highlightSelection ? this.getSelectionMarkers(ctx, isHorizontal, startCalibration, zoom, toDisplay) : []
+
+    // Selection band
+    if (markers.length) {
+      ctx.fillStyle = highlightColor
+      ctx.beginPath()
+      markers.forEach(({ start, end }) => axisRect(start, 0, end - start, ruleSize - 1))
+      ctx.fill()
+    }
+
+    // Tick marks, rising from the canvas edge. Subdivisions are dropped
+    // when they would be packed too tightly at the current zoom.
+    const gapOnScreen = gap * zoom
+    const divisions = gapOnScreen >= 80 ? 10 : gapOnScreen >= 30 ? 5 : 1
+    ctx.fillStyle = tickColor
+    ctx.beginPath()
     for (let pos = 0; pos + startOffset <= unitLength; pos += gap) {
-      for (let index = 0; index < 10; index++) {
-        const position = Math.round((startOffset + pos + (gap * index) / 10) * zoom)
-        const isMajorLine = index === 0
-        const [left, top] = isHorizontal ? [position, isMajorLine ? 0 : ruleSize - 8] : [isMajorLine ? 0 : ruleSize - 8, position]
-        const [width, height] = isHorizontal ? [0, ruleSize - top] : [ruleSize - left, 0]
-        this.darwLine(ctx, {
-          left,
-          top,
-          width,
-          height,
-          stroke: borderColor,
-        })
+      for (let index = 0; index < divisions; index++) {
+        const position = Math.round((startOffset + pos + (gap * index) / divisions) * zoom)
+        const size = index === 0 ? TICK_MAJOR : index * 2 === divisions ? TICK_MEDIUM : TICK_MINOR
+        axisRect(position, ruleSize - size, 1, size)
       }
     }
+    ctx.fill()
 
-    // Ruler blue overlay
-    if (this.objectRect) {
-      const axis = isHorizontal ? 'x' : 'y'
-      this.objectRect[axis].forEach((rect) => {
-        // Skip specified rectangle
-        if (rect.skip === axis) return
-
-        const [left, top, width, height] = isHorizontal ? [(rect.left - startCalibration) * zoom, 0, rect.width * zoom, ruleSize] : [0, (rect.top - startCalibration) * zoom, ruleSize, rect.height * zoom]
-
-        // Highlight overlay
-        // ctx.save()
-        this.darwRect(ctx, {
-          left,
-          top,
-          width,
-          height,
-          fill: highlightColor,
-        })
-        // ctx.restore()
-      })
-    }
-
-    // Ruler text display
+    // Labels, centered on top of their major tick. Labels hidden behind a
+    // selection badge, or crowding the previous label, are skipped.
+    const blocked = markers.flatMap(({ labels }) => labels.map(({ center, halfWidth }) => [center - halfWidth - 2, center + halfWidth + 2]))
+    let previousEnd = -Infinity
+    ctx.font = `500 ${fontSize}px ${RULER_FONT}`
     for (let pos = 0; pos + startOffset <= unitLength; pos += gap) {
-      const position = (startOffset + pos) * zoom
-      const displayValue = startDisplay + (pos / gap) * displayGap
-      let textValue = displayValue.toString()
-      if (this.options.unitName === 'mm') textValue = this.formatRulerValue(displayValue, 0)
-      if (this.options.unitName === 'inch') textValue = this.formatRulerValue(displayValue, 2)
-      const [left, top, angle] = isHorizontal ? [position + 6, padding, 0] : [padding, position - 6, -90]
+      const center = Math.round((startOffset + pos) * zoom) + 0.5
+      const text = this.formatLabel(startDisplay + (pos / gap) * displayGap)
+      const halfWidth = ctx.measureText(text).width / 2
+      if (center - halfWidth < previousEnd + LABEL_GAP) continue
+      if (blocked.some(([from, to]) => center + halfWidth > from && center - halfWidth < to)) continue
+      this.drawLabel(ctx, text, center, isHorizontal, textColor)
+      previousEnd = center + halfWidth
+    }
 
-      this.darwText(ctx, {
-        text: textValue,
-        left,
-        top,
-        fill: textColor,
-        angle,
+    // Selection: a solid bar along the canvas edge, edge lines rising to
+    // the value badges, and the badges themselves
+    if (markers.length) {
+      ctx.fillStyle = accentColor
+      ctx.beginPath()
+      markers.forEach(({ start, end }) => {
+        axisRect(start, ruleSize - SELECTION_BAR, Math.max(end - start, 1), SELECTION_BAR)
+        axisRect(start, ruleSize - TICK_MAJOR - 1, 1, TICK_MAJOR + 1)
+        if (end > start) axisRect(end - 1, ruleSize - TICK_MAJOR - 1, 1, TICK_MAJOR + 1)
+      })
+      ctx.fill()
+
+      ctx.font = `600 ${fontSize}px ${RULER_FONT}`
+      markers.forEach(({ labels }) => {
+        labels.forEach(({ text, center, halfWidth }) => {
+          this.drawLabel(ctx, text, center, isHorizontal, accentTextColor, { fill: accentColor, halfWidth })
+        })
       })
     }
-    // draw end
+
+    ctx.restore()
+  }
+
+  /**
+   * Screen extents of the selected objects along one axis, plus the badges
+   * showing their start / end values. When a selection is too narrow for both
+   * badges, they are pushed apart so they never overlap.
+   * Expects `ctx.font` to already be the badge font.
+   */
+  private getSelectionMarkers(
+    ctx: CanvasRenderingContext2D,
+    isHorizontal: boolean,
+    startCalibration: number,
+    zoom: number,
+    toDisplay: (value: number) => number,
+  ): SelectionMarker[] {
+    if (!this.objectRect) return []
+    const axis = isHorizontal ? 'x' : 'y'
+    const badgeHalfWidth = (text: string) => ctx.measureText(text).width / 2 + BADGE_PADDING_X
+
+    return this.objectRect[axis]
+      // Skip specified rectangle
+      .filter((rect) => rect.skip !== axis)
+      .map((rect) => {
+        const sceneStart = isHorizontal ? rect.left : rect.top
+        const sceneEnd = sceneStart + (isHorizontal ? rect.width : rect.height)
+        const start = Math.round((sceneStart - startCalibration) * zoom)
+        const end = Math.round((sceneEnd - startCalibration) * zoom)
+        const startText = this.formatLabel(toDisplay(sceneStart), true)
+        const endText = this.formatLabel(toDisplay(sceneEnd), true)
+
+        if (startText === endText) {
+          return { start, end, labels: [{ text: startText, center: (start + end) / 2, halfWidth: badgeHalfWidth(startText) }] }
+        }
+
+        const startHalfWidth = badgeHalfWidth(startText)
+        const endHalfWidth = badgeHalfWidth(endText)
+        let startCenter = start + 0.5
+        let endCenter = end - 0.5
+        const overlap = startHalfWidth + endHalfWidth + 2 - (endCenter - startCenter)
+        if (overlap > 0) {
+          startCenter -= overlap / 2
+          endCenter += overlap / 2
+        }
+        return {
+          start,
+          end,
+          labels: [
+            { text: startText, center: startCenter, halfWidth: startHalfWidth },
+            { text: endText, center: endCenter, halfWidth: endHalfWidth },
+          ],
+        }
+      })
+  }
+
+  /**
+   * Draws `text` centered on `center` along the ruler axis, sitting just above
+   * the major ticks. Vertical ruler labels are rotated to read bottom-to-top.
+   */
+  private drawLabel(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    center: number,
+    isHorizontal: boolean,
+    color: string,
+    badge?: { fill: string; halfWidth: number },
+  ) {
+    const { ruleSize, fontSize } = this.options
+    const baseline = ruleSize - TICK_MAJOR - LABEL_OFFSET
+
+    ctx.save()
+    if (isHorizontal) {
+      ctx.translate(center, baseline)
+    }
+    else {
+      ctx.translate(baseline, center)
+      ctx.rotate(-Math.PI / 2)
+    }
+    if (badge) {
+      // Digits have no descenders, so the badge only has to wrap the cap height
+      const capHeight = fontSize * 0.72
+      const height = capHeight + BADGE_PADDING_Y * 2
+      ctx.fillStyle = badge.fill
+      ctx.beginPath()
+      ctx.roundRect(-badge.halfWidth, -capHeight - BADGE_PADDING_Y, badge.halfWidth * 2, height, height / 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = color
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(text, 0, 0)
+    ctx.restore()
+  }
+
+  /**
+   * Ruler values in the current unit. `precise` is used for selection edges,
+   * which do not land on round numbers.
+   */
+  private formatLabel(value: number, precise = false) {
+    const { unitName } = this.options
+    if (unitName === 'inch') return this.formatRulerValue(value, 2)
+    if (unitName === 'mm' && precise) return String(Number(this.formatRulerValue(value, 1)))
+    return this.formatRulerValue(value, 0)
   }
 
   private getRulerMetrics(zoom: number) {
@@ -615,7 +847,9 @@ export class FabricRuler extends Disposable {
 
   private formatRulerValue(value: number, decimals: number) {
     const normalized = Math.abs(value) < 1e-8 ? 0 : value
-    return normalized.toFixed(decimals)
+    const fixed = normalized.toFixed(decimals)
+    // Small negatives round to "-0" / "-0.00"
+    return Number(fixed) === 0 ? fixed.replace('-', '') : fixed
   }
 
   private getGap(zoom: number) {
@@ -628,103 +862,6 @@ export class FabricRuler extends Disposable {
     }
 
     return gaps[i - 1] || 10000
-  }
-
-  private darwRect(
-    ctx: CanvasRenderingContext2D,
-    {
-      left,
-      top,
-      width,
-      height,
-      fill,
-      stroke,
-      strokeWidth,
-    }: {
-      left: number
-      top: number
-      width: number
-      height: number
-      fill?: string | CanvasGradient | CanvasPattern
-      stroke?: string
-      strokeWidth?: number
-    },
-  ) {
-    ctx.save()
-    ctx.beginPath()
-    fill && (ctx.fillStyle = fill)
-    ctx.rect(left, top, width, height)
-    ctx.fill()
-    if (stroke) {
-      ctx.strokeStyle = stroke
-      ctx.lineWidth = strokeWidth ?? 1
-      ctx.stroke()
-    }
-    ctx.restore()
-  }
-
-  private darwText(
-    ctx: CanvasRenderingContext2D,
-    {
-      left,
-      top,
-      text,
-      fill,
-      align,
-      angle,
-      fontSize,
-      baseline,
-    }: {
-      left: number
-      top: number
-      text: string
-      fill?: string | CanvasGradient | CanvasPattern
-      align?: CanvasTextAlign
-      baseline?: CanvasTextBaseline
-      angle?: number
-      fontSize?: number
-    },
-  ) {
-    ctx.save()
-    fill && (ctx.fillStyle = fill)
-    ctx.textAlign = align ?? 'left'
-    ctx.textBaseline = baseline ?? 'top'
-    ctx.font = `${fontSize ?? 12}px Helvetica`
-    if (angle) {
-      ctx.translate(left, top)
-      ctx.rotate(PiBy180 * angle)
-      ctx.translate(-left, -top)
-    }
-    ctx.fillText(text, left, top)
-    ctx.restore()
-  }
-
-  private darwLine(
-    ctx: CanvasRenderingContext2D,
-    {
-      left,
-      top,
-      width,
-      height,
-      stroke,
-      lineWidth,
-    }: {
-      left: number
-      top: number
-      width: number
-      height: number
-      stroke?: string | CanvasGradient | CanvasPattern
-      lineWidth?: number
-    },
-  ) {
-    ctx.save()
-    ctx.beginPath()
-    stroke && (ctx.strokeStyle = stroke)
-    ctx.lineWidth = lineWidth ?? 1
-    ctx.moveTo(left, top)
-    ctx.lineTo(left + width, top + height)
-    ctx.stroke()
-    ctx.restore()
   }
 
   private calcObjectRect() {

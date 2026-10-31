@@ -114,6 +114,7 @@ declare module 'vue' {
     FileInput: typeof import('./../components/FileInput.vue')['default']
     FileUpload: typeof import('./../components/FileUpload/index.vue')['default']
     FloatingDialog: typeof import('./../components/ui/floating-dialog/FloatingDialog.vue')['default']
+    GuidesPanel: typeof import('./../components/GuidesPanel.vue')['default']
     HomePopover: typeof import('./../components/HomePopover.vue')['default']
     Hue: typeof import('./../components/ColorPicker/Hue.vue')['default']
     Input: typeof import('./../components/ui/input/Input.vue')['default']

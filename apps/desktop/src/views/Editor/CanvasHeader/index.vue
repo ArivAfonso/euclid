@@ -181,6 +181,7 @@ import useProjects from '@/hooks/useProjects'
 import useHandleTool from '@/hooks/useHandleTool'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useCanvasScale from '@/hooks/useCanvasScale'
+import { GUIDES_CHANGED_EVENT } from '@/hooks/useGuides'
 import useHandleElement from '@/hooks/useHandleElement'
 import axios from 'axios'
 
@@ -315,6 +316,7 @@ onMounted(() => {
     canvas.on('object:modified', markUnsaved)
     canvas.on('object:added', markUnsaved)
     canvas.on('object:removed', markUnsaved)
+    canvas.on(GUIDES_CHANGED_EVENT as any, markUnsaved)
   }
 })
 
@@ -336,6 +338,7 @@ onUnmounted(() => {
     canvas.off('object:modified')
     canvas.off('object:added')
     canvas.off('object:removed')
+    canvas.off(GUIDES_CHANGED_EVENT as any)
   }
   // Clean up the global save handle
   delete (window as any).__euclidSave

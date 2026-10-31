@@ -57,12 +57,13 @@ const placement = computed(() => {
 
 <template>
   <DialogPortal>
-    <!-- Fade only: a scale / slide animation would leave text on a transformed layer. -->
+    <!-- Fade only: a scale / slide animation would leave text on a transformed layer.
+         select-none: labels and headings shouldn't highlight like a web page; inputs and textareas stay selectable. -->
     <DialogContent
       v-bind="forwarded"
       :style="placement"
       :class="cn(
-        'fixed z-50 border bg-background shadow-lg outline-none sm:rounded-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+        'fixed z-50 border bg-background shadow-lg outline-none select-none sm:rounded-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         props.class,
       )"
     >

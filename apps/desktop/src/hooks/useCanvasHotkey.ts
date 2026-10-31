@@ -9,6 +9,7 @@ import { getImageDataURL, getImageText } from "@/utils/image";
 import useHandleTemplate from "./useHandleTemplate";
 import useHandleElement from "./useHandleElement";
 import useHistorySnapshot from "./useHistorySnapshot";
+import useGuides from "./useGuides";
 import { CanvasElement, GroupElement } from "@/types/canvas";
 import { ElementNames } from "@/types/elements";
 
@@ -29,6 +30,7 @@ export default () => {
   // const { orderElement } = useOrderElement()
 
   const { redo, undo } = useHistorySnapshot();
+  const { showGuides, snapToGrid, setShowGuides } = useGuides();
   // const { enterScreening, enterScreeningFromStart } = useScreening()
   // const { scaleCanvas, resetCanvas } = useScaleCanvas()
 
@@ -264,9 +266,17 @@ export default () => {
       console.log("key:", key);
       if (disableHotkeys.value) return;
       golbelPreventDefault(e);
-      if (canvas.ruler) {
-        canvas.ruler.enabled = !canvas.ruler.enabled;
+      if (canvas.rulerInstance) {
+        canvas.rulerInstance.enabled = !canvas.rulerInstance.enabled;
       }
+    }
+    // Ctrl+; shows / hides guides, Ctrl+Shift+; toggles snap to grid.
+    // Matched on the physical key since Shift turns ";" into ":".
+    if (ctrlOrMetaKeyActive && e.code === "Semicolon") {
+      if (disableHotkeys.value) return;
+      golbelPreventDefault(e);
+      if (shiftKey) snapToGrid.value = !snapToGrid.value;
+      else setShowGuides(!showGuides.value);
     }
   };
 

@@ -2,6 +2,9 @@ import { StaticCanvas, Canvas, ActiveSelection, Object as FabricObject, Group, P
 import { Disposable } from '@/utils/lifecycle'
 import { check } from '@/utils/check'
 import { alignLineColor, alignLineWidth } from '@/configs/alignLine'
+import useGuideState from '@/hooks/useGuideState'
+import type { ReferenceLine } from '@/extension/object/ReferenceLine'
+import type { FabricCanvas } from './fabricCanvas'
 
 type VerticalLineCoords = {
   x: number
@@ -77,6 +80,10 @@ export class FabricGuide extends Disposable {
     const canvasObjects: FabricObject[] = []
     const add = (group: Group | Canvas | StaticCanvas | ActiveSelection) => {
       const objects = group.getObjects().filter((obj) => {
+        // Ruler guides are handled separately as single-axis targets
+        if (obj.isType('ReferenceLine')) {
+          return false
+        }
         if (this.ignoreObjTypes.length) {
           return !this.ignoreObjTypes.some((item) => obj.get(item.key) === item.value)
         }
@@ -269,11 +276,63 @@ export class FabricGuide extends Disposable {
       })
     }
 
+    this.collectLineSnaps(objCoordsByMovingDistance, snapXPoints, snapYPoints)
+
     this.snap({
       activeObject,
       draggingObjCoords: objCoordsByMovingDistance,
       snapXPoints,
       snapYPoints,
+    })
+  }
+
+  /**
+   * Ruler guides, and grid lines while "Snap to Grid" is on, are snap targets
+   * along a single axis. Guide snaps draw an alignment line across the moving
+   * object; grid snaps don't, since they happen on nearly every move.
+   */
+  private collectLineSnaps(
+    movingCoords: ACoordsAppendCenter,
+    snapXPoints: Set<number>,
+    snapYPoints: Set<number>,
+  ) {
+    const { snapToGuides, snapToGrid } = useGuideState()
+    const guidesX: number[] = []
+    const guidesY: number[] = []
+    if (snapToGuides.value) {
+      this.canvas.getObjects('ReferenceLine').forEach((obj) => {
+        if (!obj.visible || obj === this.activeObj) return
+        const guide = obj as ReferenceLine
+        if (guide.isHorizontal()) guidesY.push(guide.getPosition())
+        else guidesX.push(guide.getPosition())
+      })
+    }
+    const gridStep = snapToGrid.value ? (this.canvas as FabricCanvas).rulerInstance?.getGridStep() : undefined
+    if (!guidesX.length && !guidesY.length && !gridStep) return
+
+    const points = Object.values(movingCoords) as Point[]
+    const xs = points.map((point) => point.x)
+    const ys = points.map((point) => point.y)
+    const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    const { c } = movingCoords
+
+    points.forEach((point) => {
+      guidesX.forEach((x) => {
+        if (!this.isInRange(point.x, x)) return
+        snapXPoints.add(c.x - (point.x - x))
+        this.verticalLines.push({ x, y1: minY, y2: maxY })
+      })
+      guidesY.forEach((y) => {
+        if (!this.isInRange(point.y, y)) return
+        snapYPoints.add(c.y - (point.y - y))
+        this.horizontalLines.push({ y, x1: minX, x2: maxX })
+      })
+      if (gridStep) {
+        const gridX = Math.round(point.x / gridStep) * gridStep
+        const gridY = Math.round(point.y / gridStep) * gridStep
+        if (this.isInRange(point.x, gridX)) snapXPoints.add(c.x - (point.x - gridX))
+        if (this.isInRange(point.y, gridY)) snapYPoints.add(c.y - (point.y - gridY))
+      }
     })
   }
 

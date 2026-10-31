@@ -40,7 +40,7 @@
 <script lang="ts" setup>
 
 import { ref } from 'vue'
-import { ReferenceLine } from '@/extension/object/ReferenceLine'
+import { createReferenceLine } from '@/extension/object/ReferenceLine'
 import { useMainStore, useTemplatesStore } from '@/store'
 import useCanvas from '@/views/Canvas/useCanvas'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -71,26 +71,8 @@ const setReference = (val: boolean) => {
 
 const addReference = () => {
   const [ canvas ] = useCanvas()
-  const ruler = canvas.ruler
-  if (!ruler) return
-  const tempReferenceLine = new ReferenceLine(
-    Number(distance.value),
-    {
-      type: 'ReferenceLine',
-      axis: direction.value,
-      visible: true,
-      name: 'ReferenceLine',
-      selectable: true,
-      hasControls: false,
-      hasBorders: false,
-      stroke: 'pink',
-      fill: 'pink',
-      originX: 'center',
-      originY: 'center',
-      padding: 4,
-      globalCompositeOperation: 'difference',
-    }
-  );
+  if (!canvas) return
+  const tempReferenceLine = createReferenceLine(Number(distance.value), direction.value);
   canvas.add(tempReferenceLine)
   canvas.renderAll()
   const templatesStore = useTemplatesStore()

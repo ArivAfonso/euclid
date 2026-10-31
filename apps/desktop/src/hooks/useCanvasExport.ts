@@ -10,6 +10,7 @@ import { changeDpiDataUrl } from 'changedpi'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useCenter from '@/views/Canvas/useCenter'
 import { ElementNames } from '@/types/elements'
+import { applyGuideState } from '@/extension/object/ReferenceLine'
 
 export default () => {
   
@@ -67,7 +68,8 @@ export default () => {
     canvas.getObjects().filter(obj => obj.id === WorkSpaceClipType).map(item => item.set({visible: showClip.value}))
     canvas.getObjects().filter(obj => obj.id === WorkSpaceSafeType).map(item => item.set({visible: showSafe.value}))
     if (activeObject) canvas.setActiveObject(activeObject)
-    canvas.getObjects().filter(item => item.type === ElementNames.REFERENCELINE && item.visible === false).map(item => item.set({visible: true}))
+    // Put guides back as the "Show Guides" setting has them
+    applyGuideState(canvas)
     canvas.renderAll()
   }
 
@@ -89,7 +91,8 @@ export default () => {
       height: height + 'px'
     }, (element) => element)
     hiddenExportObjects.forEach(({ obj, origVisible }) => obj.set({visible: origVisible}))
-    canvas.getObjects().filter(item => item.type === ElementNames.REFERENCELINE && item.visible === false).map(item => item.set({visible: true}))
+    // Put guides back as the "Show Guides" setting has them
+    applyGuideState(canvas)
     canvas.renderAll()
     return data
   }

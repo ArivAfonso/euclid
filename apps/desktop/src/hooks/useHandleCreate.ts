@@ -202,7 +202,7 @@ export default () => {
       opacity: 1,
       originX: "left",
       originY: "top",
-      fill: "#ff5e17",
+      fill: "#ef4444",
       name: ElementNames.PATH,
     });
     pathElement.left -= pathElement.width / 2;

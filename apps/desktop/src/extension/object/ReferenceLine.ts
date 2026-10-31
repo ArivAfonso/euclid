@@ -1,6 +1,9 @@
 import { Object as FabricObject, Line, classRegistry, Point, TPointerEventInfo, TPointerEvent } from "fabric"
+import type { Canvas } from "fabric"
 import { ReferenceLineProps } from "@/types/canvas"
 import { FabricCanvas } from "@/app/fabricCanvas";
+import type { GuideAxis, GuideSpec } from "@/utils/guidePresets"
+import useGuideState from "@/hooks/useGuideState"
 
 export class ReferenceLine extends Line {
   static type: string = 'ReferenceLine';
@@ -74,7 +77,17 @@ export class ReferenceLine extends Line {
   isHorizontal() {
     return this.height === 0;
   }
-  
+
+  /** Scene y of a horizontal guide, scene x of a vertical one */
+  getPosition() {
+    return this.isHorizontal() ? this.top : this.left;
+  }
+
+  setPosition(position: number) {
+    this.set(this.isHorizontal() ? { top: position } : { left: position });
+    this.setCoords();
+  }
+
   getBoundingRect(absolute?: boolean, calculate?: boolean) {
     this.canvas?.bringObjectToFront(this);
     const isHorizontal = this.isHorizontal();
@@ -87,7 +100,7 @@ export class ReferenceLine extends Line {
   isPointOnRuler(e: any) {
     const isHorizontal = this.isHorizontal();
     const fabricCanvas = this.canvas as FabricCanvas
-    const hoveredRuler = fabricCanvas.ruler?.getPointHover(new Point(e.offsetX, e.offsetY));
+    const hoveredRuler = fabricCanvas.rulerInstance?.getPointHover(new Point(e.offsetX, e.offsetY));
     if ((isHorizontal && hoveredRuler === 'horizontal') || (!isHorizontal && hoveredRuler === 'vertical')) {
       return hoveredRuler;
     }
@@ -107,5 +120,61 @@ export class ReferenceLine extends Line {
 }
 
 classRegistry.setClass(ReferenceLine, 'ReferenceLine')
+
+/**
+ * How every guide is drawn. Drawn normally rather than with the "difference"
+ * blend, which would turn red into cyan on a white page.
+ */
+export const GUIDE_LOOK = {
+  stroke: '#ef4444',
+  fill: '#ef4444',
+  globalCompositeOperation: 'source-over',
+} as const
+
+/**
+ * Creates a guide with the standard look. `position` is the scene y of a
+ * horizontal guide or the scene x of a vertical one.
+ */
+export const createReferenceLine = (position: number, axis: GuideAxis, options: Partial<ReferenceLineProps> = {}) => {
+  return new ReferenceLine(position, {
+    axis,
+    name: 'ReferenceLine',
+    hasControls: false,
+    hasBorders: false,
+    ...GUIDE_LOOK,
+    originX: 'center',
+    originY: 'center',
+    padding: 4,
+    ...options,
+  });
+}
+
+export const getReferenceLines = (canvas: Canvas) => canvas.getObjects('ReferenceLine') as ReferenceLine[]
+
+export const readGuides = (canvas: Canvas): GuideSpec[] => {
+  return getReferenceLines(canvas).map((line) => ({
+    axis: line.isHorizontal() ? 'horizontal' : 'vertical',
+    position: line.getPosition(),
+  }));
+}
+
+/** Applies the "Show Guides" / "Lock Guides" settings to every guide */
+export const applyGuideState = (canvas: Canvas) => {
+  const { guideObjectState } = useGuideState();
+  getReferenceLines(canvas).forEach((line) => line.set({ ...GUIDE_LOOK, ...guideObjectState() }));
+}
+
+export const addGuide = (canvas: Canvas, { axis, position }: GuideSpec) => {
+  const { guideObjectState } = useGuideState();
+  const line = createReferenceLine(position, axis, guideObjectState());
+  canvas.add(line);
+  return line;
+}
+
+/** Swaps every guide on the canvas for `guides` (used by undo / redo) */
+export const replaceGuides = (canvas: Canvas, guides: GuideSpec[]) => {
+  canvas.remove(...getReferenceLines(canvas));
+  guides.forEach((guide) => addGuide(canvas, guide));
+}
 
 

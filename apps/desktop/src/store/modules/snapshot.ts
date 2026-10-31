@@ -6,6 +6,8 @@ import { db } from '@/utils/database'
 import { Snapshot, SnapshotType } from '@/types/history'
 import useCanvas from "@/views/Canvas/useCanvas"
 import { WorkSpaceDrawType, propertiesToInclude } from "@/configs/canvas"
+import { replaceGuides } from '@/extension/object/ReferenceLine'
+import type { GuideSpec } from '@/utils/guidePresets'
 
 /**
  * Page background edits (e.g. the gradient overlay) record the page's
@@ -19,6 +21,18 @@ const workSpaceState = (snapshot: Snapshot, direction: 'undo' | 'redo') => {
     ? (snapshot.transform as any)?.original?.workSpace
     : (snapshot.target as any).workSpace
   return state ?? null
+}
+
+/**
+ * Guide edits record the page's guide list before (`transform.original.guides`)
+ * and after (`target.guides`), so a whole preset undoes in one step.
+ */
+const guidesState = (snapshot: Snapshot, direction: 'undo' | 'redo'): GuideSpec[] | null => {
+  if (snapshot.type !== SnapshotType.GUIDES) return null
+  const guides = direction === 'undo'
+    ? (snapshot.transform as any)?.original?.guides
+    : (snapshot.target as any)?.guides
+  return guides ?? null
 }
 
 const FabricInstance = async (object: SerializedObjectProps) => {
@@ -115,6 +129,13 @@ export const useSnapshotStore = defineStore('snapshot', {
         this.setSnapshotCursor(snapshotCursor - 1)
         return
       }
+      const guides = guidesState(snapshot, 'undo')
+      if (guides) {
+        replaceGuides(canvas, guides)
+        canvas.requestRenderAll()
+        this.setSnapshotCursor(snapshotCursor - 1)
+        return
+      }
       switch (type) {
         case SnapshotType.ADD:
           canvas.remove(canvas._objects[findIndex]);
@@ -165,6 +186,13 @@ export const useSnapshotStore = defineStore('snapshot', {
       const pageState = workSpaceState(snapshot, 'redo')
       if (pageState) {
         this.applyWorkSpace(pageState)
+        this.setSnapshotCursor(snapshotCursor)
+        return
+      }
+      const guides = guidesState(snapshot, 'redo')
+      if (guides) {
+        replaceGuides(canvas, guides)
+        canvas.requestRenderAll()
         this.setSnapshotCursor(snapshotCursor)
         return
       }

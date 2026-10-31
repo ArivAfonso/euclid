@@ -139,8 +139,18 @@
               </div>
               <div class="flex items-center justify-between">
                 <div class="space-y-0.5">
+                  <Label class="text-xs font-medium">Ruler Selection Overlay</Label>
+                  <p class="text-[11px] text-muted-foreground">Show selection values on the rulers and shade the artboard instead</p>
+                </div>
+                <Switch
+                  :checked="showRulerSelection"
+                  @update:checked="handleToggleRulerSelection"
+                />
+              </div>
+              <div class="flex items-center justify-between">
+                <div class="space-y-0.5">
                   <Label class="text-xs font-medium">Show Guides</Label>
-                  <p class="text-[11px] text-muted-foreground">Display alignment guides</p>
+                  <p class="text-[11px] text-muted-foreground">Display ruler guides on the canvas</p>
                 </div>
                 <Switch
                   :checked="showGuides"
@@ -174,6 +184,16 @@
                   :checked="snapToGrid"
                   @update:checked="handleToggleSnap"
                 />
+            </div>
+            <div class="flex items-center justify-between">
+              <div class="space-y-0.5">
+                <Label class="text-xs font-medium">Snap to Guides</Label>
+                <p class="text-[11px] text-muted-foreground">Snap element edges and centers to ruler guides</p>
+              </div>
+              <Switch
+                :checked="snapToGuides"
+                @update:checked="handleToggleSnapToGuides"
+              />
             </div>
           </div>
 
@@ -399,6 +419,7 @@ import type { ExportTypes } from '@/types/common'
 import { DesignUnitMode } from '@/configs/background'
 import { DefaultUnitMode } from '@/utils/image'
 import useCanvas from '@/views/Canvas/useCanvas'
+import useGuides from '@/hooks/useGuides'
 
 const props = defineProps<{
   open?: boolean
@@ -423,9 +444,10 @@ const gridDensityOptions = [
   { value: 10, label: 'Very dense' },
 ]
 const showRulers = ref(localStorage.getItem('showRulers') !== 'false')
-const showGuides = ref(localStorage.getItem('showGuides') !== 'false')
+const showRulerSelection = ref(localStorage.getItem('rulerSelectionHighlight') === 'true')
+// Guide and snap settings are shared with the title bar, guides panel and hotkeys
+const { showGuides, snapToGrid, snapToGuides, setShowGuides, setLockGuides } = useGuides()
 const showDimensionLabel = ref(localStorage.getItem('showDimensionLabel') !== 'false')
-const snapToGrid = ref(localStorage.getItem('snapToGrid') === 'true')
 const language = ref(localStorage.getItem('language') || 'en')
 const defaultSidebarPanel = ref(localStorage.getItem('defaultSidebarPanel') || 'editor')
 const exportQuality = ref(Number(localStorage.getItem('exportQuality') || 90))
@@ -451,9 +473,8 @@ watch(() => props.open, (value) => {
       showGrid.value = localStorage.getItem('showGrid') !== 'false'
       gridDensity.value = Number(localStorage.getItem('gridDensity')) || 2
       showRulers.value = localStorage.getItem('showRulers') !== 'false'
-      showGuides.value = localStorage.getItem('showGuides') !== 'false'
+      showRulerSelection.value = localStorage.getItem('rulerSelectionHighlight') === 'true'
       showDimensionLabel.value = localStorage.getItem('showDimensionLabel') !== 'false'
-      snapToGrid.value = localStorage.getItem('snapToGrid') === 'true'
       language.value = localStorage.getItem('language') || 'en'
       defaultSidebarPanel.value = localStorage.getItem('defaultSidebarPanel') || 'editor'
       exportQuality.value = Number(localStorage.getItem('exportQuality') || 90)
@@ -501,10 +522,17 @@ const handleToggleRulers =(value: boolean) => {
   localStorage.setItem('showRulers', String(value))
 }
 
-const handleToggleGuides = (value: boolean) => {
-  showGuides.value = value
-  localStorage.setItem('showGuides', String(value))
+const handleToggleRulerSelection = (value: boolean) => {
+  showRulerSelection.value = value
+  localStorage.setItem('rulerSelectionHighlight', String(value))
+  const [canvas] = useCanvas()
+  if (canvas?.rulerInstance) {
+    canvas.rulerInstance.highlightSelection = value
+    canvas.requestRenderAll()
+  }
 }
+
+const handleToggleGuides = (value: boolean) => setShowGuides(value)
 
 const handleToggleDimensionLabel = (value: boolean) => {
   showDimensionLabel.value = value
@@ -514,7 +542,10 @@ const handleToggleDimensionLabel = (value: boolean) => {
 
 const handleToggleSnap = (value: boolean) => {
   snapToGrid.value = value
-  localStorage.setItem('snapToGrid', String(value))
+}
+
+const handleToggleSnapToGuides = (value: boolean) => {
+  snapToGuides.value = value
 }
 
 const handleToggleHotkeys = (value: boolean) => {
@@ -530,9 +561,12 @@ const resetToDefaults = () => {
   handleToggleGrid(true)
   handleGridDensityChange(2)
   showRulers.value = true
-  showGuides.value = true
+  handleToggleRulerSelection(false)
+  setShowGuides(true)
+  setLockGuides(false)
   showDimensionLabel.value = true
   snapToGrid.value = false
+  snapToGuides.value = true
   language.value = 'en'
   defaultSidebarPanel.value = 'editor'
   exportQuality.value = 90
@@ -547,9 +581,8 @@ const saveAndClose = () => {
   localStorage.setItem('autoSave', String(autoSaveEnabled.value))
   localStorage.setItem('showGrid', String(showGrid.value))
   localStorage.setItem('showRulers', String(showRulers.value))
-  localStorage.setItem('showGuides', String(showGuides.value))
+  localStorage.setItem('rulerSelectionHighlight', String(showRulerSelection.value))
   localStorage.setItem('showDimensionLabel', String(showDimensionLabel.value))
-  localStorage.setItem('snapToGrid', String(snapToGrid.value))
   localStorage.setItem('language', language.value)
   localStorage.setItem('defaultSidebarPanel', defaultSidebarPanel.value)
   localStorage.setItem('exportQuality', String(exportQuality.value))
