@@ -14,7 +14,7 @@
       <div class="layout-content-center bg-gray-100 dark:bg-[hsl(0,0%,8%)]">
         <CanvasHeader class="center-header relative flex py-[10px] text-[14px] select-none h-[39px]" />
         <CanvasCenter class="center-body" />
-        <CanvasAffix  class="center-affix"/>
+        <CanvasAffix v-if="showCanvasControls" class="center-affix"/>
       </div>
       <CanvasRight class="sidebar-panel layout-content-right h-full w-[260px] bg-white dark:bg-[hsl(0,0%,9%)] flex flex-col" />
       <CanvasDom class="absolute -z-[200] -left-[300px]" />
@@ -59,16 +59,18 @@ import MathEditorDialog from '@/components/MathEditor/MathEditorDialog.vue'
 import GuidesPanel from '@/components/GuidesPanel.vue'
 import { useMainStore, useOnboardingStore } from '@/store'
 import useCanvas from '@/views/Canvas/useCanvas'
+import useCanvasControls from '@/hooks/useCanvasControls'
 
 const mainStore = useMainStore()
 const onboardingStore = useOnboardingStore()
 const router = useRouter()
 const [canvas] = useCanvas()
+const { showCanvasControls } = useCanvasControls()
 const isLoading = ref(true)
 
 // Onboarding tour state
 const showEditorTour = ref(false)
-const editorTourSteps = [
+const allEditorTourSteps = [
   {
     element: '[data-onboarding="left-sidebar"]',
     popover: {
@@ -160,6 +162,13 @@ const editorTourSteps = [
     },
   },
 ]
+
+// The canvas controls step has nothing to point at while the controls are hidden in Settings
+const editorTourSteps = computed(() =>
+  showCanvasControls.value
+    ? allEditorTourSteps
+    : allEditorTourSteps.filter((step) => step.element !== '[data-onboarding="canvas-affix"]'),
+)
 
 function onTourComplete() {
   showEditorTour.value = false

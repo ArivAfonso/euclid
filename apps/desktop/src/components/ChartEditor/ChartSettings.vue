@@ -236,7 +236,7 @@
           <p class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><Pilcrow class="h-2.5 w-2.5" />Body</p>
           <div class="grid grid-cols-2 gap-2">
             <Field label="Font" :icon="Type">
-              <VirtualizedFontSelect :model-value="o.fontFamily" :font-groups="fontGroups" @update:model-value="setFont" />
+              <VirtualizedFontSelect :model-value="o.fontFamily" @update:model-value="setFont" />
             </Field>
             <Field label="Size" :icon="ALargeSmall">
               <NumberComboBox :model-value="round(o.fontSize)" :options="FONT_SIZES" @update:model-value="(v: string) => setNumber('fontSize', v, 4)" />
@@ -357,7 +357,6 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { storeToRefs } from 'pinia'
 import {
   ALargeSmall, AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowLeftRight,
   ArrowUpToLine, Bold, CaseSensitive, ChartColumn, Circle, CircleDot, Columns3,
@@ -411,7 +410,6 @@ const props = withDefaults(defineProps<{
 /** `live`: a drag / typing update; callers may batch history for these. */
 const emit = defineEmits<{ 'update:spec': [spec: ChartSpec, live: boolean] }>()
 
-const { fontGroups } = storeToRefs(useMainStore())
 const mainStore = useMainStore()
 
 const FONT_SIZES = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72]

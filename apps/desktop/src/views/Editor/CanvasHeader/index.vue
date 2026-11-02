@@ -56,6 +56,8 @@
                     variant="ghost"
                     size="sm"
                     class="h-8 w-8 p-0"
+                    :class="{ 'bg-gray-200 dark:bg-gray-700': item.active?.() }"
+                    :aria-pressed="item.active?.()"
                     :disabled="item.disabled?.()"
                     @click="item.run()"
                   >
@@ -183,6 +185,7 @@ import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useCanvasScale from '@/hooks/useCanvasScale'
 import { GUIDES_CHANGED_EVENT } from '@/hooks/useGuides'
 import useHandleElement from '@/hooks/useHandleElement'
+import useCanvasControls from '@/hooks/useCanvasControls'
 import axios from 'axios'
 
 const CF_WORKERS_API = import.meta.env.VITE_CF_WORKERS_API || 'https://stock-image-api.your-domain.workers.dev'
@@ -230,6 +233,9 @@ import {
   Minus,
   Upload,
   Grid3x3,
+  Crop,
+  Hand,
+  SquareDashed,
 } from 'lucide-vue-next';
 
 const router = useRouter()
@@ -241,6 +247,7 @@ const { updateProject, getProject, generateAndSaveThumbnail } = useProjects()
 const { alignElement, layerElement } = useHandleTool();
 const { setCanvasScalePercentage, scaleCanvas, resetCanvas } = useCanvasScale();
 const { combineElements, uncombineElements } = useHandleElement();
+const { showClip, showSafe, isPanning, toggleBleedLine, toggleSafeLine, togglePan } = useCanvasControls();
 const { zoom } = storeToRefs(fabricStore);
 const { canvasObject } = storeToRefs(mainStore);
 const { templateIndex, templates } = storeToRefs(templatesStore);
@@ -506,6 +513,8 @@ interface ToolbarButton {
   category?: string
   run: () => void
   disabled?: () => boolean
+  /** Toggle buttons are highlighted while this returns true */
+  active?: () => boolean
   /** Contextual buttons only render when this returns true (still listed in the customize menu) */
   available?: () => boolean
 }
@@ -522,6 +531,10 @@ const toolbarButtons: ToolbarButton[] = [
   { id: 'alignRight', label: 'Align Right', category: 'Alignment', icon: AlignEndVertical, section: 1, run: alignRight, disabled: () => !hasSelection.value },
   { id: 'bringToFront', label: 'Bring to Front', category: 'Layers', icon: ArrowUp, section: 2, run: bringToFront, disabled: () => !hasSelection.value },
   { id: 'sendToBack', label: 'Send to Back', category: 'Layers', icon: ArrowDown, section: 2, run: sendToBack, disabled: () => !hasSelection.value },
+  // Same actions as the floating canvas controls, which can be hidden in Settings
+  { id: 'bleedLine', label: 'Toggle Bleed Line', icon: Crop, section: 3, run: toggleBleedLine, active: () => showClip.value },
+  { id: 'pan', label: 'Pan Canvas', icon: Hand, section: 3, run: togglePan, active: () => isPanning.value },
+  { id: 'safeLine', label: 'Toggle Safe Line', icon: SquareDashed, section: 3, run: toggleSafeLine, active: () => showSafe.value },
 ]
 
 // Entries for the customize menu: buttons sharing a category get one checkbox that toggles them all
@@ -537,25 +550,37 @@ const customizeMenu = (() => {
 })()
 
 const HIDDEN_BUTTONS_KEY = 'headerHiddenButtons'
+// Present once a saved layout accounts for the canvas control buttons
+const CANVAS_CONTROLS_SEEN_KEY = 'headerCanvasControlsSeen'
+const CANVAS_CONTROL_BUTTONS = ['bleedLine', 'pan', 'safeLine']
 // Buttons hidden out of the box; users can show them from the right-click menu
-const DEFAULT_HIDDEN_BUTTONS = ['grid']
+const DEFAULT_HIDDEN_BUTTONS = ['grid', ...CANVAS_CONTROL_BUTTONS]
+
+const saveHiddenButtons = (value: string[]) => {
+  try {
+    localStorage.setItem(HIDDEN_BUTTONS_KEY, JSON.stringify(value))
+    localStorage.setItem(CANVAS_CONTROLS_SEEN_KEY, 'true')
+  } catch { /* storage unavailable */ }
+}
+
 const loadHiddenButtons = (): string[] => {
   try {
     const stored = localStorage.getItem(HIDDEN_BUTTONS_KEY)
     if (stored === null) return [...DEFAULT_HIDDEN_BUTTONS]
     const parsed = JSON.parse(stored)
-    return Array.isArray(parsed) ? parsed : [...DEFAULT_HIDDEN_BUTTONS]
+    if (!Array.isArray(parsed)) return [...DEFAULT_HIDDEN_BUTTONS]
+    if (localStorage.getItem(CANVAS_CONTROLS_SEEN_KEY) !== null) return parsed
+    // A layout saved before the canvas control buttons existed never chose to show them
+    const migrated = [...new Set([...parsed, ...CANVAS_CONTROL_BUTTONS])]
+    saveHiddenButtons(migrated)
+    return migrated
   } catch {
     return [...DEFAULT_HIDDEN_BUTTONS]
   }
 }
 const hiddenButtons = ref<string[]>(loadHiddenButtons())
 
-watch(hiddenButtons, (value) => {
-  try {
-    localStorage.setItem(HIDDEN_BUTTONS_KEY, JSON.stringify(value))
-  } catch { /* storage unavailable */ }
-}, { deep: true })
+watch(hiddenButtons, saveHiddenButtons, { deep: true })
 
 const isButtonShown = (id: string) => !hiddenButtons.value.includes(id)
 

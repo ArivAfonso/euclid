@@ -167,6 +167,16 @@
                   @update:checked="handleToggleDimensionLabel"
                 />
               </div>
+              <div class="flex items-center justify-between">
+                <div class="space-y-0.5">
+                  <Label class="text-xs font-medium">Show Canvas Controls</Label>
+                  <p class="text-[11px] text-muted-foreground">Floating bleed line, pan and safe line buttons over the canvas. Right-click the toolbar to add them there instead</p>
+                </div>
+                <Switch
+                  :checked="showCanvasControls"
+                  @update:checked="handleToggleCanvasControls"
+                />
+              </div>
             </div>
           </div>
 
@@ -420,6 +430,7 @@ import { DesignUnitMode } from '@/configs/background'
 import { DefaultUnitMode } from '@/utils/image'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useGuides from '@/hooks/useGuides'
+import useCanvasControls from '@/hooks/useCanvasControls'
 
 const props = defineProps<{
   open?: boolean
@@ -448,6 +459,8 @@ const showRulerSelection = ref(localStorage.getItem('rulerSelectionHighlight') =
 // Guide and snap settings are shared with the title bar, guides panel and hotkeys
 const { showGuides, snapToGrid, snapToGuides, setShowGuides, setLockGuides } = useGuides()
 const showDimensionLabel = ref(localStorage.getItem('showDimensionLabel') !== 'false')
+// Persisted by the hook, which the editor reads to mount or unmount the floating controls
+const { showCanvasControls } = useCanvasControls()
 const language = ref(localStorage.getItem('language') || 'en')
 const defaultSidebarPanel = ref(localStorage.getItem('defaultSidebarPanel') || 'editor')
 const exportQuality = ref(Number(localStorage.getItem('exportQuality') || 90))
@@ -540,6 +553,10 @@ const handleToggleDimensionLabel = (value: boolean) => {
   window.dispatchEvent(new Event('dimension-label-setting-changed'))
 }
 
+const handleToggleCanvasControls = (value: boolean) => {
+  showCanvasControls.value = value
+}
+
 const handleToggleSnap = (value: boolean) => {
   snapToGrid.value = value
 }
@@ -565,6 +582,7 @@ const resetToDefaults = () => {
   setShowGuides(true)
   setLockGuides(false)
   showDimensionLabel.value = true
+  showCanvasControls.value = true
   snapToGrid.value = false
   snapToGuides.value = true
   language.value = 'en'

@@ -244,12 +244,6 @@ export interface FontOption {
   value: string
 }
 
-// Font group
-export interface FontGroupOption {
-  label: string
-  options: FontOption[]
-}
-
 // Barcode parameters
 export interface BarCodeOption {
   format: string

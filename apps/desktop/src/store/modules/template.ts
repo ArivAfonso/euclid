@@ -55,7 +55,7 @@ const clampFontWeight = (weight: number): number => {
   return Math.min(900, Math.max(100, rounded))
 }
 
-const collectTemplateFonts = (templates: Template[]) => {
+export const collectTemplateFonts = (templates: Template[]) => {
   const fonts = new Map<string, { family: string; weight: number; style: FontStyle }>()
 
   const collectFromObjects = (objects: Template['objects']) => {

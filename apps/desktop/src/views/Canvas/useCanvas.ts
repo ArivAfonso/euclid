@@ -17,6 +17,7 @@ import { Keybinding } from '@/app/keybinding'
 import { defaultControls, textboxControls } from '@/app/fabricControls'
 import { getObjectsBoundingBox } from '@/extension/util/common'
 import { useMainStore, useTemplatesStore } from '@/store'
+import { watchFontLoads } from '@/utils/fontRefresh'
 import useCommon from './useCommon'
 import { SnapshotType, Snapshot } from '@/types/history'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
@@ -287,6 +288,7 @@ export const initEditor = async (templateId?: number, loadInitialTemplate = true
   initConf()
   await disposeEditor()
   initCanvas()
+  watchFontLoads(() => canvas as FabricCanvas | undefined)
   if (loadInitialTemplate) {
     await initTemplate(templateId)
   } else {

@@ -153,7 +153,6 @@
             <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Type class="h-2.5 w-2.5" />Family</Label>
             <VirtualizedFontSelect
               v-model="handleTextboxElement.fontFamily"
-              :font-groups="fontOptionGroups"
               @update:model-value="changeFontFamily"
             />
           </div>
@@ -323,7 +322,7 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import { FontSizeLibs, LineHeightLibs, CharSpaceLibs } from '@/configs/texts'
-import { ElementNames, FontGroupOption } from '@/types/elements'
+import { ElementNames } from '@/types/elements'
 import { CanvasElement, GroupElement, ImageElement, PathElement, TextboxElement } from '@/types/canvas'
 import type { ActiveSelection } from 'fabric'
 import ElementPosition from '../Components/ElementPosition.vue'
@@ -348,71 +347,11 @@ import { propertiesToInclude } from "@/configs/canvas"
 import { useTemplatesStore } from '@/store'
 
 const mainStore = useMainStore()
-const { canvasObject, fontGroups } = storeToRefs(mainStore)
+const { canvasObject } = storeToRefs(mainStore)
 const [ canvas ] = useCanvas()
 const { addHistorySnapshot } = useHistorySnapshot()
 const templatesStore = useTemplatesStore()
 const { templateId } = storeToRefs(templatesStore)
-
-const recentFontsKey = computed(() => `euclid-recent-fonts-${templateId.value || 'default'}`)
-const recentFontsVersion = ref(0)
-const recentFonts = computed({
-  get: () => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const _trigger = recentFontsVersion.value
-    const stored = localStorage.getItem(recentFontsKey.value)
-    if (stored) {
-      try {
-        return JSON.parse(stored) as string[]
-      } catch {
-        return []
-      }
-    }
-    return []
-  },
-  set: (value: string[]) => {
-    localStorage.setItem(recentFontsKey.value, JSON.stringify(value))
-    recentFontsVersion.value++
-  }
-})
-
-const documentFonts = computed(() => {
-  if (!canvas) return []
-  const fonts = new Set<string>()
-  
-  const traverse = (objects: any[]) => {
-    objects.forEach(obj => {
-      if ((obj.type === ElementNames.TEXTBOX || obj.type === ElementNames.TEXT || obj.type === ElementNames.ITEXT) && obj.fontFamily) {
-        fonts.add(obj.fontFamily)
-      }
-      if (obj._objects) {
-        traverse(obj._objects)
-      }
-    })
-  }
-  
-  traverse(canvas.getObjects())
-  return Array.from(fonts)
-})
-
-const fontOptionGroups = computed<FontGroupOption[]>(() => {
-  const baseGroups = fontGroups.value.map(g => ({ ...g, options: [...g.options] }))
-  
-  const uniqueRecent = new Set([...recentFonts.value, ...documentFonts.value])
-  const recentOptions = Array.from(uniqueRecent).slice(0, 10).map(family => ({
-      label: family,
-      value: family
-  }))
-  
-  if (recentOptions.length > 0) {
-      return [{
-          label: 'Recently Used',
-          options: recentOptions
-      }, ...baseGroups]
-  }
-  
-  return baseGroups
-})
 
 type GroupLikeElement = GroupElement | ActiveSelection
 
@@ -607,15 +546,6 @@ const changeFontFamily = (fontFamily?: string) => {
   // So changeFontFamily should accept the value.
   
   const newFont = fontFamily || handleTextboxElement.value.fontFamily
-  
-  if (newFont) {
-    mainStore.ensureFontLoaded(newFont)
-    
-    // Add to recent fonts
-    const currentRecent = recentFonts.value.filter(f => f !== newFont)
-    currentRecent.unshift(newFont)
-    recentFonts.value = currentRecent.slice(0, 10)
-  }
   
   handleGroupElement.value._objects.forEach(obj => {
     if (obj.type === ElementNames.TEXTBOX) {

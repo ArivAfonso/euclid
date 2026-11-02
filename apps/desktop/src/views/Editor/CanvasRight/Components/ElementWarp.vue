@@ -47,7 +47,7 @@
           :class="[
             'flex flex-col items-center gap-0.5 rounded-md border p-1 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
             warp.kind === item.kind
-              ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30'
+              ? 'border-primary/40 bg-primary/10 text-primary'
               : 'border-border/50 bg-muted/30 text-muted-foreground hover:border-border hover:text-foreground',
           ]"
           @click="pickPreset(item.kind)"

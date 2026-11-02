@@ -13,7 +13,7 @@
                 size="sm"
                 class="h-7 w-7 p-0"
                 :class="{ 'bg-primary text-primary-foreground border-primary': showClip }"
-                @click="toggleClipLine"
+                @click="toggleBleedLine"
               >
                 <Crop class="w-3.5 h-3.5" />
               </Button>
@@ -31,8 +31,8 @@
                 variant="outline"
                 size="sm"
                 class="h-7 w-7 p-0"
-                :class="{ 'bg-primary text-primary-foreground border-primary': isDrag }"
-                @click="toggleDragMode"
+                :class="{ 'bg-primary text-primary-foreground border-primary': isPanning }"
+                @click="togglePan"
               >
                 <Hand class="w-3.5 h-3.5" />
               </Button>
@@ -67,12 +67,10 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { CanvasElement } from '@/types/canvas'
-import { WorkSpaceClipType, WorkSpaceSafeType } from '@/configs/canvas'
-import { useFabricStore, useKeyboardStore, useMainStore } from '@/store'
-import useCanvas from '@/views/Canvas/useCanvas'
+import { useMainStore } from '@/store'
+import useCanvasControls from '@/hooks/useCanvasControls'
 
 // shadcn/ui components
 import { Button } from '@/components/ui/button'
@@ -90,14 +88,9 @@ import {
   SquareDashed
 } from 'lucide-vue-next'
 
-const fabricStore = useFabricStore()
 const mainStore = useMainStore()
-const keyboardStore = useKeyboardStore()
-const { showClip, showSafe } = storeToRefs(fabricStore)
 const { poolShow } = storeToRefs(mainStore)
-
-const showWorkLines = ref<string[]>([])
-const isDrag = ref(false)
+const { showClip, showSafe, isPanning, toggleBleedLine, toggleSafeLine, togglePan } = useCanvasControls()
 
 // Calculate dynamic position based on sidebar states
 const affixPosition = computed(() => {
@@ -111,49 +104,6 @@ const affixPosition = computed(() => {
   }
 })
 
-// Update the ref values based on the store
-// This ensures our local refs match the store state
-if (showClip.value) showWorkLines.value.push('clip')
-if (showSafe.value) showWorkLines.value.push('safe')
-
-// Toggle functions
-const toggleClipLine = () => {
-  showClip.value = !showClip.value
-  updateWorkLinesArray()
-  updateCanvasLines()
-}
-
-const toggleSafeLine = () => {
-  showSafe.value = !showSafe.value
-  updateWorkLinesArray()
-  updateCanvasLines()
-}
-
-const toggleDragMode = () => {
-  isDrag.value = !isDrag.value
-  keyboardStore.setSpaceKeyState(isDrag.value)
-}
-
-// Update the showWorkLines array based on the current state
-const updateWorkLinesArray = () => {
-  showWorkLines.value = []
-  if (showClip.value) showWorkLines.value.push('clip')
-  if (showSafe.value) showWorkLines.value.push('safe')
-  if (isDrag.value) showWorkLines.value.push('drag')
-}
-
-// Update canvas lines visibility
-const updateCanvasLines = () => {
-  const [ canvas ] = useCanvas()
-  const WorkSpaceClip = canvas.getObjects().filter(ele => (ele as CanvasElement).id === WorkSpaceClipType)
-  const WorkSpaceSafe = canvas.getObjects().filter(ele => (ele as CanvasElement).id === WorkSpaceSafeType)
-  
-  if (!WorkSpaceClip && !WorkSpaceSafe) return
-  
-  WorkSpaceClip.forEach(item => item.set({visible: showClip.value}))
-  WorkSpaceSafe.forEach(item => item.set({visible: showSafe.value}))
-  canvas.renderAll()
-}
 </script>
 
 <style scoped>

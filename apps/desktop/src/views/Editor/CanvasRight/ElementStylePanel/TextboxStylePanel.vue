@@ -22,7 +22,7 @@
           </Label>
           <VirtualizedFontSelect
             v-model="elementFontFamily"
-            :font-groups="fontOptionGroups"
+            :variant="currentFontVariant"
             @update:model-value="(val) => val && handleElementFontFamily(val)"
           />
         </div>
@@ -337,7 +337,8 @@ import { IText, Textbox } from 'fabric'
 import { FontSizeLibs, LineHeightLibs, CharSpaceLibs } from '@/configs/texts'
 import { propertiesToInclude } from '@/configs/canvas'
 import { TextboxElement } from '@/types/canvas'
-import { ElementNames, FontGroupOption } from '@/types/elements'
+import { ElementNames } from '@/types/elements'
+import { toFontVariant } from '@/utils/googleFonts'
 import { loadFont } from '@/utils/fonts'
 import { fetchGoogleFontBinary } from '@/utils/googleFonts'
 import { getAvailableFontWeights, getWeightName } from '@/configs/fonts'
@@ -423,8 +424,7 @@ import {
 
 const mainStore = useMainStore()
 const templatesStore = useTemplatesStore()
-const { canvasObject, fontGroups } = storeToRefs(mainStore)
-const { templateId } = storeToRefs(templatesStore)
+const { canvasObject } = storeToRefs(mainStore)
 const { createPathElement } = useHandleCreate()
 const [ canvas ] = useCanvas()
 
@@ -435,47 +435,6 @@ const onEmojiSelect = (emoji: string) => {
   insertEmoji(emoji)
   isEmojiPickerOpen.value = false
 }
-
-const recentFontsKey = computed(() => `euclid-recent-fonts-${templateId.value || 'default'}`)
-const recentFontsVersion = ref(0)
-const recentFonts = computed({
-  get: () => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const _trigger = recentFontsVersion.value
-    const stored = localStorage.getItem(recentFontsKey.value)
-    if (stored) {
-      try {
-        return JSON.parse(stored) as string[]
-      } catch {
-        return []
-      }
-    }
-    return []
-  },
-  set: (value: string[]) => {
-    localStorage.setItem(recentFontsKey.value, JSON.stringify(value))
-    recentFontsVersion.value++
-  }
-})
-
-const documentFonts = computed(() => {
-  if (!canvas) return []
-  const fonts = new Set<string>()
-  
-  const traverse = (objects: any[]) => {
-    objects.forEach(obj => {
-      if ((obj.type === ElementNames.TEXTBOX || obj.type === ElementNames.TEXT || obj.type === ElementNames.ITEXT) && obj.fontFamily) {
-        fonts.add(obj.fontFamily)
-      }
-      if (obj._objects) {
-        traverse(obj._objects)
-      }
-    })
-  }
-  
-  traverse(canvas.getObjects())
-  return Array.from(fonts)
-})
 
 const handleElement = computed(() => canvasObject.value as Textbox | ArcText)
 const elementBackgrounColor = computed(() => {
@@ -502,24 +461,7 @@ const isAlign = (value: string) => {
 const hasStroke = computed(() => handleElement.value.stroke ? true : false)
 const hasShadow = computed(() => handleElement.value.shadow ? true : false)
 const elementFontFamily = ref<string>(hasFontFamily.value)
-const fontOptionGroups = computed<FontGroupOption[]>(() => {
-  const baseGroups = fontGroups.value.map(g => ({ ...g, options: [...g.options] }))
-  
-  const uniqueRecent = new Set([...recentFonts.value, ...documentFonts.value])
-  const recentOptions = Array.from(uniqueRecent).slice(0, 10).map(family => ({
-      label: family,
-      value: family
-  }))
-  
-  if (recentOptions.length > 0) {
-      return [{
-          label: 'Recently Used',
-          options: recentOptions
-      }, ...baseGroups]
-  }
-  
-  return baseGroups
-})
+const currentFontVariant = computed(() => toFontVariant(handleElement.value.fontWeight, handleElement.value.fontStyle))
 const currentCustomFont = computed(() => mainStore.customFontByFamily(handleElement.value.fontFamily))
 const customFontWeightOptions = computed(() => {
   const font = currentCustomFont.value
@@ -556,21 +498,12 @@ const availableFontWeights = computed(() => {
 
 watch(hasFontFamily, (font) => {
   if (!font) return
-  mainStore.ensureFontLoaded(font)
+  mainStore.ensureFontLoaded(font, currentFontVariant.value)
   elementFontFamily.value = font
 }, { immediate: true })
 
-// Modify font family
+// Modify font family. The select has already loaded the font at this point.
 const handleElementFontFamily = (fontFamily: string) => {
-  // Preload font before applying
-  mainStore.ensureFontLoaded(fontFamily)
-  
-  // Add to recent fonts
-  const currentRecent = recentFonts.value.filter(f => f !== fontFamily)
-  currentRecent.unshift(fontFamily)
-  recentFonts.value = currentRecent.slice(0, 10)
-  
-  // Apply changes without blocking
   if (handleElement.value.isEditing) {
     handleElement.value.setSelectionStyles({fontFamily})
   }
@@ -578,7 +511,6 @@ const handleElementFontFamily = (fontFamily: string) => {
     templatesStore.modifedElement(handleElement.value, {fontFamily})
   }
   
-  // Use throttled render to prevent stuttering
   throttledRender(canvas)
 }
 

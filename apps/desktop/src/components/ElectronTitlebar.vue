@@ -10,9 +10,6 @@
     <!-- System Info Modal -->
     <SystemInfoModal v-model:open="showSystemInfoModal" />
 
-    <!-- Font Manager Modal -->
-    <CustomFontManager v-model:open="showFontManager" />
-
     <!-- Settings Modal -->
     <SettingsModal v-model:open="showSettingsModal" />
 
@@ -199,9 +196,6 @@
               <span>Text Tool</span>
               <span class="ml-auto text-[10px] text-muted-foreground">T</span>
             </DropdownMenuItem>
-            <DropdownMenuItem @click="openFontManager" class="text-xs h-6 cursor-pointer my-1 text-muted-foreground">
-              <span>Manage Fonts</span>
-            </DropdownMenuItem>
             <DropdownMenuSeparator class="my-0.5" />
             <DropdownMenuItem @click="handleCreateShape('rect')" class="text-xs h-6 cursor-pointer my-1 text-muted-foreground">
               <span>Rectangle Tool</span>
@@ -323,7 +317,6 @@ import { storeToRefs } from 'pinia'
 import ThemeToggle from './ThemeToggle.vue'
 import DocumentationModal from './DocumentationModal.vue'
 import SystemInfoModal from './SystemInfoModal.vue'
-import CustomFontManager from './CustomFontManager.vue'
 import SettingsModal from './SettingsModal.vue'
 import { importFromPPTX } from '@/utils/pptImport'
 import { toast } from '@/components/ui/toast'
@@ -369,7 +362,6 @@ const { canUndo, canRedo } = storeToRefs(snapshotStore)
 const isMaximized = ref(false)
 const showDocModal = ref(false)
 const showSystemInfoModal = ref(false)
-const showFontManager = ref(false)
 const showSettingsModal = ref(false)
 
 // View toggle states (mirrors SettingsModal's localStorage keys)
@@ -818,7 +810,6 @@ const handleOpenAlignPanel = () => {
 
 const showDocumentation = () => { showDocModal.value = true }
 const showSystemInfo = () => { showSystemInfoModal.value = true }
-const openFontManager = () => { showFontManager.value = true }
 const openSettings = () => { showSettingsModal.value = true }
 
 const handleKeyboardShortcuts = () => {

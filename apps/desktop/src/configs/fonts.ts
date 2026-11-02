@@ -65,21 +65,50 @@ export const GOOGLE_FONT_OPTIONS: SystemFont[] = GOOGLE_FONTS
   }))
   .sort((a, b) => a.label.localeCompare(b.label))
 
-export const GOOGLE_FONT_CATEGORY_MAP = GOOGLE_FONTS.reduce<Record<string, SystemFont[]>>(
-  (acc, font) => {
-    const label = font.category.trim().length ? font.category : 'unknown'
-    if (!acc[label]) {
-      acc[label] = []
-    }
-    acc[label].push({ label: font.family, value: font.family })
-    return acc
-  },
-  {},
-)
+const POPULAR_FONT_NAMES = [
+  'Roboto',
+  'Open Sans',
+  'Lato',
+  'Montserrat',
+  'Oswald',
+  'Raleway',
+  'PT Sans',
+  'Ubuntu',
+  'Playfair Display',
+  'Merriweather',
+  'Poppins',
+  'Source Sans Pro',
+  'Nunito',
+  'Roboto Condensed',
+  'Roboto Slab',
+  'Noto Sans',
+  'Noto Serif',
+  'Inter',
+  'Fira Sans',
+  'Fira Sans Condensed',
+  'Mukta',
+  'Rubik',
+  'Work Sans',
+  'Karla',
+  'Josefin Sans',
+  'Quicksand',
+  'Bebas Neue',
+  'Libre Baskerville',
+  'Lora',
+  'Barlow',
+  'Barlow Condensed',
+  'Heebo',
+  'Cabin',
+  'Titillium Web',
+  'Cormorant Garamond',
+  'Inconsolata',
+  'PT Serif',
+  'Manrope',
+  'IBM Plex Sans',
+  'IBM Plex Serif',
+]
 
-Object.values(GOOGLE_FONT_CATEGORY_MAP).forEach((options) => {
-  options.sort((a, b) => a.label.localeCompare(b.label))
-})
+export const POPULAR_FONTS = POPULAR_FONT_NAMES.filter((family) => fontMap.has(family))
 
 export const getGoogleFont = (family: string) => fontMap.get(family)
 

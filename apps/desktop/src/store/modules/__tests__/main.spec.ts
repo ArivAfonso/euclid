@@ -193,7 +193,7 @@ describe('store/main', () => {
       updatedAt: 2,
     }
 
-    it('registers custom font families in font options and groups', () => {
+    it('registers custom font families in font options', () => {
       const store = useMainStore()
 
       store.updateCustomFonts([fontRecord])
@@ -202,7 +202,6 @@ describe('store/main', () => {
       expect(store.customFonts[0].family).toBe('Test Family')
       expect(store.customFontByFamily('Test Family')).toBeTruthy()
       expect(store.fontOptions[0]).toEqual({ label: 'Test Family', value: 'Test Family' })
-      expect(store.fontGroups[0].label).toBe('Custom Fonts')
     })
 
     it('exposes a reactive lookup for missing families', () => {

@@ -89,7 +89,6 @@
           <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Type class="h-2.5 w-2.5" />Family</Label>
           <VirtualizedFontSelect
             :model-value="style.fontFamily"
-            :font-groups="fontGroups"
             @update:model-value="(val: string) => val && setFontFamily(val)"
           />
         </div>
@@ -341,7 +340,7 @@ const V_ALIGN: { value: TableVerticalAlign; label: string; icon: any }[] = [
 ]
 
 const mainStore = useMainStore()
-const { canvasObject, fontGroups } = storeToRefs(mainStore)
+const { canvasObject } = storeToRefs(mainStore)
 const [canvas] = useCanvas()
 
 // The table is mutated outside Vue; `version` invalidates the computed views.

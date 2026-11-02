@@ -1,10 +1,10 @@
 import { Object as FabricObject } from 'fabric'
 import { customAlphabet } from 'nanoid'
 import { defineStore } from 'pinia'
-import { GOOGLE_FONT_OPTIONS, GOOGLE_FONT_CATEGORY_MAP, GOOGLE_FONTS, GoogleFontDefinition } from '@/configs/fonts'
+import { GOOGLE_FONT_OPTIONS } from '@/configs/fonts'
 import { ImageCategoryInfo } from '@/configs/images'
 import { CanvasElement } from '@/types/canvas'
-import { RightStates, PointElement, ImageCategoryData, FontGroupOption } from '@/types/elements'
+import { RightStates, PointElement, ImageCategoryData } from '@/types/elements'
 import { ExportTypes, PoolType, SystemFont } from '@/types/common'
 import { ensureGoogleFontFaceSync, waitForGoogleFont } from '@/utils/googleFonts'
 import useCanvas from '@/views/Canvas/useCanvas'
@@ -34,9 +34,7 @@ export interface MainState {
   thumbnailsFocus: boolean
   drawAreaFocus: boolean
   fontOptions: SystemFont[]
-  fontGroups: FontGroupOption[]
   customFonts: CustomFontFamily[]
-  googleFonts: GoogleFontDefinition[]
   disableHotkeys: boolean
   exportType: ExportTypes
   lastEdit: PoolType
@@ -62,80 +60,6 @@ const readStoredUnitMode = (): number => {
 
 const nanoid = customAlphabet('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')
 export const databaseId = nanoid(10)
-
-const formatCategoryLabel = (label: string) =>
-  label
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ')
-
-// Popular fonts that should load first
-const POPULAR_FONTS = [
-  'Roboto',
-  'Open Sans',
-  'Lato',
-  'Montserrat',
-  'Oswald',
-  'Raleway',
-  'PT Sans',
-  'Ubuntu',
-  'Playfair Display',
-  'Merriweather',
-  'Poppins',
-  'Source Sans Pro',
-  'Nunito',
-  'Roboto Condensed',
-  'Roboto Slab',
-  'Noto Sans',
-  'Noto Serif',
-  'Inter',
-  'Fira Sans',
-  'Fira Sans Condensed',
-  'Mukta',
-  'Rubik',
-  'Work Sans',
-  'Karla',
-  'Josefin Sans',
-  'Quicksand',
-  'Bebas Neue',
-  'Libre Baskerville',
-  'Lora',
-  'Barlow',
-  'Barlow Condensed',
-  'Heebo',
-  'Cabin',
-  'Titillium Web',
-  'Cormorant Garamond',
-  'Inconsolata',
-  'PT Serif',
-  'Manrope',
-  'IBM Plex Sans',
-  'IBM Plex Serif',
-]
-
-const popularFontOptions = POPULAR_FONTS
-  .map((family) => GOOGLE_FONT_OPTIONS.find((option) => option.value === family))
-  .filter((option): option is SystemFont => Boolean(option))
-
-const DEFAULT_FONT_GROUPS: FontGroupOption[] = [
-  {
-    label: 'Popular',
-    options: popularFontOptions,
-  },
-  ...Object.entries(GOOGLE_FONT_CATEGORY_MAP)
-    .map(([label, options]) => ({
-      label: formatCategoryLabel(label),
-      options: options.map((option) => ({ ...option })),
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label))
-]
-
-const cloneDefaultFontGroups = (): FontGroupOption[] =>
-  DEFAULT_FONT_GROUPS.map((group) => ({
-    label: group.label,
-    options: group.options.map((option) => ({ ...option })),
-  }))
 
 const loadedCustomFontFaces = new Set<string>()
 const loadingCustomFontFaces = new Map<string, Promise<void>>()
@@ -199,9 +123,7 @@ export const useMainStore = defineStore('main', {
     thumbnailsFocus: false, // left navigation thumbnail area focused
     drawAreaFocus: false, // editing area focused
     fontOptions: [...GOOGLE_FONT_OPTIONS],
-    fontGroups: cloneDefaultFontGroups(),
     customFonts: [],
-    googleFonts: GOOGLE_FONTS,
     disableHotkeys: false, // disable shortcuts
     exportType: 'image', // export panel
     lastEdit: 'editor', // left sidebar
@@ -242,14 +164,7 @@ export const useMainStore = defineStore('main', {
 
       customOptions.sort((a, b) => a.label.localeCompare(b.label))
 
-      const customGroups: FontGroupOption[] = customOptions.length
-        ? [{ label: 'Custom Fonts', options: customOptions }]
-        : []
-
-      const baseGroups = cloneDefaultFontGroups()
-
       this.fontOptions = [...customOptions, ...GOOGLE_FONT_OPTIONS]
-      this.fontGroups = [...customGroups, ...baseGroups]
     },
 
     updateCustomFonts(records: StoredCustomFont[]) {

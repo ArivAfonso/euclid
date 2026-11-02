@@ -70,7 +70,6 @@ declare module 'vue' {
     ContextMenuSubTrigger: typeof import('./../components/ui/context-menu/ContextMenuSubTrigger.vue')['default']
     ContextMenuTrigger: typeof import('./../components/ui/context-menu/ContextMenuTrigger.vue')['default']
     CrispDialogContent: typeof import('./../components/ChartEditor/CrispDialogContent.vue')['default']
-    CustomFontManager: typeof import('./../components/CustomFontManager.vue')['default']
     Dialog: typeof import('./../components/ui/dialog/Dialog.vue')['default']
     DialogClose: typeof import('./../components/ui/dialog/DialogClose.vue')['default']
     DialogContent: typeof import('./../components/ui/dialog/DialogContent.vue')['default']
@@ -190,7 +189,6 @@ declare module 'vue' {
     TooltipProvider: typeof import('./../components/ui/tooltip/TooltipProvider.vue')['default']
     TooltipTrigger: typeof import('./../components/ui/tooltip/TooltipTrigger.vue')['default']
     UpdateNotification: typeof import('./../components/UpdateNotification.vue')['default']
-    VirtualizedFontOptionItem: typeof import('./../components/VirtualizedFontOptionItem.vue')['default']
     VirtualizedFontSelect: typeof import('./../components/VirtualizedFontSelect.vue')['default']
   }
 }
