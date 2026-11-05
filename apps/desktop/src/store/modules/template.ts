@@ -6,7 +6,6 @@ import { WorkSpaceDrawType, WorkSpaceThumbType, propertiesToInclude } from '@/co
 import { nanoid } from 'nanoid'
 import { useMainStore } from './main'
 import { ElementNames } from '@/types/elements'
-import { Snapshot, SnapshotType } from '@/types/history'
 import useCanvasScale from '@/hooks/useCanvasScale'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
@@ -151,6 +150,8 @@ export interface TemplatesState {
   templateIndex: number
   templateCanvas: Map<string, StaticCanvas>
   globalObjects: SerializedObjectProps[]
+  /** Page the canvas currently shows; '' while a page is being loaded onto it */
+  renderedTemplateId: string
 }
 
 // Fabric's loadFromJSON is asynchronous. Serialize template renders so a
@@ -166,6 +167,7 @@ export const useTemplatesStore = defineStore('Templates', {
     templateIndex: 0, // Current page index
     templateCanvas: new Map(),
     globalObjects: [],
+    renderedTemplateId: '',
     // fixedRatio: false, // Fixed ratio
     // slideUnit: 'mm', // Dimension unit
     // slideName: '', // Template name
@@ -187,6 +189,12 @@ export const useTemplatesStore = defineStore('Templates', {
       return currentTemplate.height / currentTemplate.zoom
     },
 
+    /** The canvas shows the current page, so it can be read as that page's content */
+    isCanvasCurrent(state) {
+      const currentTemplate = state.templates[state.templateIndex]
+      return !!currentTemplate && state.renderedTemplateId === currentTemplate.id
+    },
+
     // currentTemplateElement(state) {
     //   const currentTemplate = state.templates[state.templateIndex]
     //   const [ canvas ] = useCanvas()
@@ -203,26 +211,21 @@ export const useTemplatesStore = defineStore('Templates', {
     syncCanvasToTemplate() {
       const [canvas] = useCanvas()
       if (!canvas) return
+      // While another page is loading (or the page list changed under the
+      // canvas) its objects belong to a different page; writing them here
+      // would overwrite this page's content.
+      if (!this.isCanvasCurrent) return
 
-      const liveObjects = canvas.getObjects()
-        .filter(obj => !WorkSpaceThumbType.includes(obj.id))
-        .map(obj => obj.toObject(propertiesToInclude as any[]))
-
-      // Keep the WorkSpaceDraw object from the existing template (it is a
-      // non-persisted UI object) and prepend it so the draw order is preserved.
-      const workSpaceObj = this.currentTemplate.objects.find(
-        (obj: any) => obj.id === WorkSpaceDrawType
-      )
-      if (workSpaceObj) {
-        this.currentTemplate.objects = [workSpaceObj, ...liveObjects]
-      } else {
-        this.currentTemplate.objects = liveObjects
-      }
+      // The same objects a save writes for this page: the page rect
+      // (WorkSpaceDraw) is among them, overlays and helpers are not.
+      this.currentTemplate.objects = canvas.toObject(propertiesToInclude as any[]).objects
     },
 
     async renderTemplate() {
       const [requestedCanvas] = useCanvas()
       const requestId = ++latestTemplateRenderRequest
+      // The canvas no longer matches the page data until this render lands
+      this.renderedTemplateId = ''
 
       const render = async () => {
         const [activeCanvas] = useCanvas()
@@ -233,7 +236,8 @@ export const useTemplatesStore = defineStore('Templates', {
         const { initCommon } = useCommon()
         const { setCanvasSize, setCanvasTransform } = useCanvasScale()
 
-        await requestedCanvas.loadFromJSON(this.currentTemplate)
+        const template = this.currentTemplate
+        await requestedCanvas.loadFromJSON(template)
 
         // The route or project may have changed while Fabric was loading.
         // Do not apply stale post-load state to the active canvas.
@@ -242,6 +246,7 @@ export const useTemplatesStore = defineStore('Templates', {
           return
         }
 
+        this.renderedTemplateId = template.id
         this.setObjectFilter(this.currentTemplate.objects as CanvasElement[])
         setCanvasSize()
         setCanvasTransform()
@@ -258,6 +263,11 @@ export const useTemplatesStore = defineStore('Templates', {
       latestTemplateRenderRequest++
     },
 
+    /** Resolves once the page renders requested so far have finished */
+    whenRendered(): Promise<void> {
+      return templateRenderQueue
+    },
+
     async renderElement() {
       const [canvas] = useCanvas()
       const {initCommon} = useCommon()
@@ -269,34 +279,37 @@ export const useTemplatesStore = defineStore('Templates', {
       // Ensure the template store reflects the live canvas state before reloading
       this.syncCanvasToTemplate()
 
-      await canvas.loadFromJSON(this.currentTemplate)
+      const template = this.currentTemplate
+      this.renderedTemplateId = ''
+      await canvas.loadFromJSON(template)
+      this.renderedTemplateId = template.id
       setCanvasSize()
       initCommon()
+    },
+
+    /** Mark the page the canvas was just loaded with outside renderTemplate() */
+    setRenderedTemplate(templateId: string) {
+      this.renderedTemplateId = templateId
+    },
+
+    /**
+     * Put back a recorded set of pages (undo / redo). Unlike setTemplateIndex
+     * nothing is synced from the canvas: the recorded data replaces it all.
+     */
+    restoreTemplates(templates: Template[], index: number) {
+      this.templates = templates
+      this.templateIndex = index
     },
 
     modifedElement(target: FabricObject, options: Record<string, any>,) {
       const [ canvas ] = useCanvas()
       const { addHistorySnapshot } = useHistorySnapshot()
-      const index = canvas._objects.findIndex(item => item.id === target.id)
-      
-      const original: Record<string, any> = {}
-      Object.keys(options).forEach(key => {
-        original[key] = target[key as keyof FabricObject]
-      })
 
       target.set({...options});
       target.setCoords()
 
-      const data: Snapshot = {
-        type: SnapshotType.MODIFY,
-        index,
-        target: target.toObject(propertiesToInclude),
-        transform: { original } as any,
-        tid: this.templateId
-      }
       const proxyEl: any = this.currentTemplate.objects.find(i => i.id === target.id)
-      addHistorySnapshot(data)
-      
+
       // Update target and template object simultaneously
       if (proxyEl) {
         Object.keys(options).forEach((key) => {
@@ -308,55 +321,26 @@ export const useTemplatesStore = defineStore('Templates', {
       }
       canvas.setActiveObject(target)
       canvas.renderAll()
+      addHistorySnapshot()
     },
 
     addElement(target: FabricObject) {
-      const [ canvas ] = useCanvas()
       const { addHistorySnapshot } = useHistorySnapshot()
       const serialized = target.toObject(propertiesToInclude)
-      const data: Snapshot = {
-        type: SnapshotType.ADD,
-        index: canvas._objects.indexOf(target),
-        target: serialized,
-        tid: this.templateId
-      }
       // Sync to template objects so the element survives canvas reloads
       this.currentTemplate.objects.push(serialized)
-      addHistorySnapshot(data)
-    },
-
-    groupElement(target: FabricObject, objects: FabricObject[]) {
-      const [ canvas ] = useCanvas()
-      const { addHistorySnapshot } = useHistorySnapshot()
-      const data: Snapshot = {
-        type: SnapshotType.GROUP,
-        index: canvas._objects.indexOf(target),
-        target: target.toObject(propertiesToInclude),
-        objects: objects.map(item => item.toObject(propertiesToInclude)),
-        tid: this.templateId
-      }
-      addHistorySnapshot(data)
-    },
-
-    ungroupElement() {
-
+      addHistorySnapshot()
     },
 
     deleteElement(target: FabricObject) {
       const [ canvas ] = useCanvas()
       const { addHistorySnapshot } = useHistorySnapshot()
-      const data: Snapshot = {
-        type: SnapshotType.DELETE,
-        index: canvas._objects.indexOf(target),
-        target: target.toObject(propertiesToInclude),
-        tid: this.templateId
-      }
       canvas.remove(target)
       canvas.renderAll()
       // Sync removal to template objects
       const templateIdx = this.currentTemplate.objects.findIndex((i: any) => i.id === target.id)
       if (templateIdx !== -1) this.currentTemplate.objects.splice(templateIdx, 1)
-      addHistorySnapshot(data)
+      addHistorySnapshot()
     },
 
     setClip(clip: number) {
@@ -364,7 +348,7 @@ export const useTemplatesStore = defineStore('Templates', {
       this.templates.forEach(template => {
         template.clip = clip
       })
-      // addHistorySnapshot()
+      addHistorySnapshot()
     },
 
     setSize(width: number, height: number, zoom: number) {
@@ -380,7 +364,7 @@ export const useTemplatesStore = defineStore('Templates', {
         })
       })
       initCommon()
-      // addHistorySnapshot()
+      addHistorySnapshot()
     },
 
     setObjectFilter(objects: CanvasElement[]) {
@@ -439,6 +423,7 @@ export const useTemplatesStore = defineStore('Templates', {
     // previous live canvas into the incoming project.
     replaceProjectTemplates(templates: Template[]) {
       this.invalidateTemplateRender()
+      this.renderedTemplateId = ''
       this.templates = templates
       this.templateIndex = 0
       this.templateId = ''
@@ -498,6 +483,8 @@ export const useTemplatesStore = defineStore('Templates', {
         })
       }
 
+      // The page being left keeps its canvas edits
+      this.syncCanvasToTemplate()
       this.templates.splice(addIndex, 0, ...templates)
       this.templateIndex = addIndex
       await ensureTemplateFonts(templates)
@@ -526,26 +513,30 @@ export const useTemplatesStore = defineStore('Templates', {
       const { addHistorySnapshot } = useHistorySnapshot()
       const templateIndex = this.templateIndex
       this.templates[templateIndex] = { ...this.templates[templateIndex], ...props }
-      // addHistorySnapshot()
+      addHistorySnapshot()
     },
 
     deleteTemplate(templateId: string | string[]) {
       const { addHistorySnapshot } = useHistorySnapshot()
       const templateIds = Array.isArray(templateId) ? templateId : [templateId]
-  
+      // Keep the canvas edits of a page that stays
+      this.syncCanvasToTemplate()
+
       const deleteTemplatesIndex = []
       for (let i = 0; i < templateIds.length; i++) {
         const index = this.templates.findIndex(item => item.id === templateIds[i])
         deleteTemplatesIndex.push(index)
       }
       let newIndex = Math.min(...deleteTemplatesIndex)
-  
+
       const maxIndex = this.templates.length - templateIds.length - 1
       if (newIndex > maxIndex) newIndex = maxIndex
-  
+
       this.templateIndex = newIndex
       this.templates = this.templates.filter(item => !templateIds.includes(item.id))
-      // addHistorySnapshot()
+      // The page on the canvas was deleted: show the one that took its place
+      if (!this.isCanvasCurrent) this.renderTemplate()
+      addHistorySnapshot()
     },
 
     clearTemplate() {
@@ -560,14 +551,12 @@ export const useTemplatesStore = defineStore('Templates', {
     },
 
     updateElement(data: UpdateElementData) {
-      const { addHistorySnapshot } = useHistorySnapshot()
       const { id, props } = data
       const elementIds = typeof id === 'string' ? [id] : id
       if (!elementIds) return
       const template = this.templates[this.templateIndex]
       const elements = template.objects.map(el => elementIds.includes(el.id) ? { ...el, ...props }: el)
       this.templates[this.templateIndex].objects = elements as FabricObject[]
-      // addHistorySnapshot()
     },
 
     // addElement(element: FabricObject | FabricObject[]) {

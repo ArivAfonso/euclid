@@ -60,7 +60,7 @@ test.describe('templates', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('Switch Template')).toBeVisible()
-    await expect(dialog).toContainText('cannot be undone')
+    await expect(dialog).toContainText('replace the current design')
 
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(dialog).toBeHidden({ timeout: 45_000 })

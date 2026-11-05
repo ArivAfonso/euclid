@@ -314,18 +314,18 @@ onMounted(() => {
   // no auto-save. Saving only happens on manual trigger or navigate-away.
   const [canvas] = useCanvas()
   if (canvas) {
-    const markUnsaved = () => {
-      if (currentProjectId.value) {
-        saveStatus.value = 'unsaved'
-      }
-    }
-    
     canvas.on('object:modified', markUnsaved)
     canvas.on('object:added', markUnsaved)
     canvas.on('object:removed', markUnsaved)
     canvas.on(GUIDES_CHANGED_EVENT as any, markUnsaved)
   }
 })
+
+const markUnsaved = () => {
+  if (currentProjectId.value) {
+    saveStatus.value = 'unsaved'
+  }
+}
 
 // Watch for project ID changes from CanvasCenter (which saves the new
 // project after canvas init and updates the URL with the project ID)
@@ -339,13 +339,13 @@ watch(() => router.currentRoute.value.query.project, (newProjectId) => {
 })
 
 onUnmounted(() => {
-  // Cleanup canvas event listeners
+  // Cleanup canvas event listeners (only ours: history and others listen too)
   const [canvas] = useCanvas()
   if (canvas) {
-    canvas.off('object:modified')
-    canvas.off('object:added')
-    canvas.off('object:removed')
-    canvas.off(GUIDES_CHANGED_EVENT as any)
+    canvas.off('object:modified', markUnsaved)
+    canvas.off('object:added', markUnsaved)
+    canvas.off('object:removed', markUnsaved)
+    canvas.off(GUIDES_CHANGED_EVENT as any, markUnsaved)
   }
   // Clean up the global save handle
   delete (window as any).__euclidSave
@@ -498,7 +498,10 @@ const enterPresentationMode = () => {
 
 // Handle slide change in presentation
 const handlePresentationSlideChange = (index: number) => {
+  if (index === templatesStore.templateIndex) return
   templatesStore.setTemplateIndex(index)
+  // Keep the canvas on the page the index now points at
+  templatesStore.renderTemplate()
 };
 
 // ---- Customizable toolbar (right-click the middle section) ----

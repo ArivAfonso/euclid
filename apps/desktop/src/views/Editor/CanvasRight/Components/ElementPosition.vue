@@ -260,9 +260,7 @@ import IconButton from "./IconButton.vue";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { RotateCw, FlipVertical } from 'lucide-vue-next';
-import { SnapshotType } from '@/types/history'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
-import { propertiesToInclude } from "@/configs/canvas"
 
 const templatesStore = useTemplatesStore();
 const { alignElement, layerElement } = useHandleTool();
@@ -322,18 +320,14 @@ const changeRotate45 = (command: "+" | "-") => {
   // would pivot them around that corner. Compute the matching left/top so the
   // element rotates around its center instead.
   const center = target.getRelativeCenterPoint();
-  const currentTransform = { angle: target.angle, left: target.left, top: target.top };
   target.set({ angle: _rotate });
   target.setPositionByOrigin(center, "center", "center");
   const centeredPosition = { left: target.left, top: target.top };
-  // Restore the original transform; the store records it for undo before applying.
-  target.set(currentTransform);
 
   templatesStore.modifedElement(target, { angle: _rotate, ...centeredPosition });
 };
 
 const { addHistorySnapshot } = useHistorySnapshot()
-const { templateId } = storeToRefs(templatesStore)
 
 const handleFlip = ref<string[]>([]);
 
@@ -354,11 +348,6 @@ const toggleFlip = (flipType: string) => {
   if (!canvasObject.value) return;
   const handleType = canvasObject.value.type;
 
-  const original = {
-    flipX: canvasObject.value.flipX,
-    flipY: canvasObject.value.flipY
-  }
-
   if (handleType === ElementNames.IMAGE || handleType === ElementNames.PATH) {
     if (handleFlip.value.includes(flipType)) {
       handleFlip.value = handleFlip.value.filter(f => f !== flipType);
@@ -369,17 +358,6 @@ const toggleFlip = (flipType: string) => {
     canvasObject.value.flipY = handleFlip.value.includes("flipY");
   }
   canvas.renderAll();
-
-  const target = canvasObject.value.toObject(propertiesToInclude)
-  const index = canvas._objects.findIndex((item: any) => item.id === target.id)
-  if (index === -1) return
-
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target,
-    transform: { original } as any,
-    tid: templateId.value
-  })
+  addHistorySnapshot()
 };
 </script>

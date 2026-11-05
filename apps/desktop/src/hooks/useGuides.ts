@@ -1,7 +1,6 @@
 import useCanvas from '@/views/Canvas/useCanvas'
 import { useTemplatesStore } from '@/store'
 import { WorkSpaceDrawType } from '@/configs/canvas'
-import { SnapshotType } from '@/types/history'
 import type { FabricCanvas } from '@/app/fabricCanvas'
 import {
   ReferenceLine,
@@ -25,8 +24,6 @@ export interface GuideRow {
 /** Fired on the canvas after guides change from the panel, so the project is marked unsaved */
 export const GUIDES_CHANGED_EVENT = 'guides:changed'
 
-const GUIDES_SNAPSHOT_ID = 'guides'
-
 /** Guide actions shared by the guides panel, title bar, settings and hotkeys */
 export default function useGuides() {
   const state = useGuideState()
@@ -39,8 +36,7 @@ export default function useGuides() {
   }
 
   /**
-   * Runs a guide change as one undo step: the page's guide list is recorded
-   * before and after, and the page data is synced for saving.
+   * Runs a guide change as one undo step, and syncs the page data for saving.
    */
   const changeGuides = (mutate: (canvas: FabricCanvas) => void) => {
     const canvas = getCanvas()
@@ -52,13 +48,7 @@ export default function useGuides() {
 
     canvas.requestRenderAll()
     templatesStore.syncCanvasToTemplate()
-    addHistorySnapshot({
-      type: SnapshotType.GUIDES,
-      index: -1,
-      target: { id: GUIDES_SNAPSHOT_ID, guides: after } as any,
-      transform: { original: { guides: before } } as any,
-      tid: templatesStore.templateId,
-    })
+    addHistorySnapshot()
     canvas.fire(GUIDES_CHANGED_EVENT as any)
   }
 

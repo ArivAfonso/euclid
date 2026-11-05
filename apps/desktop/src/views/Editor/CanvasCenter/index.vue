@@ -23,7 +23,7 @@
 <script lang="ts" setup>
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useFabricStore, useMainStore, useTemplatesStore } from '@/store'
+import { useFabricStore, useMainStore, useSnapshotStore, useTemplatesStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { unzip } from "@/utils/crypto"
 import { loadTemplateData } from '@/utils/templateLoader'
@@ -38,7 +38,8 @@ const fabricStore = useFabricStore()
 const mainStore = useMainStore()
 const router = useRouter()
 const templatesStore = useTemplatesStore()
-const { loadProject, saveProject } = useProjects()
+const snapshotStore = useSnapshotStore()
+const { loadProject, saveProject, getProject } = useProjects()
 const { wrapperRef, canvasRef } = storeToRefs(fabricStore)
 const { drawAreaFocus, imageLoadingTasks } = storeToRefs(mainStore)
 const { keydownListener, keyupListener, pasteListener } = useCanvasHotkey()
@@ -76,6 +77,9 @@ const getTemplateDetail = async (pk: number) => {
     }
   }
 }
+
+const openHistory = (projectId?: string) =>
+  snapshotStore.openProject(projectId ?? null, projectId ? getProject(projectId)?.canvasData : undefined)
 
 const initRouter = async (templateId?: number, projectId?: string) => {
   if (projectId) {
@@ -129,11 +133,14 @@ onMounted(async () => {
       router.replace({ query: { ...query, project: project.id } })
     }
   }
-  
+
   document.addEventListener('keydown', keydownListener)
   document.addEventListener('keyup', keyupListener)
   window.addEventListener('blur', keyupListener)
   window.addEventListener('paste', pasteListener as any)
+
+  // Start undo history, resuming the project's saved history if it has one
+  await openHistory(loadedProjectId.value)
 })
 
 // Vue reuses the editor route when only ?project changes. Reload the new
@@ -146,12 +153,16 @@ watch(
       projectId === previousProjectId ||
       projectId === loadedProjectId.value
     ) return
+    await snapshotStore.closeProject()
     const success = await loadProject(projectId)
     if (success) loadedProjectId.value = projectId
+    await openHistory(loadedProjectId.value)
   },
 )
 
 onBeforeUnmount(() => {
+  // Reads the canvas synchronously before it is disposed, then stores the history
+  void snapshotStore.closeProject()
   void disposeEditor()
 })
 

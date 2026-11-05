@@ -41,8 +41,6 @@ test.describe('editor', () => {
     await page.locator('button[title="Add New Page"]').click()
     await expect(page.getByText('2/2', { exact: true })).toBeVisible()
 
-    // NOTE: page add/delete are intentionally not part of the undo history in
-    // this build (the snapshot calls are commented out), so delete directly.
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(page.getByText('1/1', { exact: true })).toBeVisible()
   })
@@ -63,9 +61,8 @@ test.describe('editor', () => {
     await expect(bottomBar).toContainText('1 object')
     await expect(undoButton).toBeEnabled()
 
-    // NOTE: the status-bar count reads from the template model, while undo
-    // only mutates the live canvas — so assert undo/redo through the toolbar
-    // button states, which are driven by the history store.
+    // Undo / redo are asserted through the toolbar button states, which are
+    // driven by the history store.
     await page.keyboard.press('Escape')
     await clearCanvasSelection(page)
 

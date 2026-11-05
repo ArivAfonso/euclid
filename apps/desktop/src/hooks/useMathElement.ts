@@ -1,7 +1,4 @@
 import { MathFormula } from '@/extension/object/Math'
-import { propertiesToInclude } from '@/configs/canvas'
-import { useTemplatesStore } from '@/store'
-import { SnapshotType } from '@/types/history'
 import type { MathStyle } from '@/utils/math/types'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useHistorySnapshot from './useHistorySnapshot'
@@ -31,7 +28,7 @@ export const findMath = (id: string | null | undefined): MathFormula | null => {
 
 /**
  * Record a formula edit in the history. The active formula goes through the
- * regular object:modified flow; otherwise its page-level object is snapshotted.
+ * regular object:modified flow; otherwise the change is recorded directly.
  */
 export const commitMathChange = (formula: MathFormula) => {
   const [canvas] = useCanvas()
@@ -42,17 +39,8 @@ export const commitMathChange = (formula: MathFormula) => {
     canvas.fire('object:modified', { target: formula } as any)
     return
   }
-  let top: any = formula
-  while (top.group && top.group !== canvas) top = top.group
-  const index = canvas._objects.indexOf(top)
-  if (index === -1) return
   const { addHistorySnapshot } = useHistorySnapshot()
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target: top.toObject(propertiesToInclude),
-    tid: useTemplatesStore().templateId,
-  })
+  addHistorySnapshot()
 }
 
 /** Apply new LaTeX and / or style to a formula and record it. */

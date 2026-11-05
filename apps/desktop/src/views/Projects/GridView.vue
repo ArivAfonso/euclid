@@ -85,7 +85,7 @@
     <ContextMenu v-for="project in projects" :key="project.id">
       <ContextMenuTrigger>
         <div 
-          class="group relative aspect-[4/3] rounded border border-border/50 hover:border-primary/50 bg-background/60 hover:bg-background transition-all cursor-pointer overflow-hidden flex flex-col"
+          class="group relative aspect-[4/3] rounded border border-border/50 bg-background/60 hover:-translate-y-0.5 hover:shadow-md hover:bg-background transition-all cursor-pointer overflow-hidden flex flex-col"
           draggable="true"
           @dragstart="$emit('drag-start', { projectId: project.id, event: $event })"
           @click="$emit('open-project', project.id)"

@@ -793,7 +793,6 @@ import { SharpenMatrix, EmbossMatrix, GrayscaleType } from '@/configs/images'
 import { propertiesToInclude } from '@/configs/canvas'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
-import { SnapshotType } from '@/types/history'
 
 import { 
   IMAGE_EFFECTS, 
@@ -857,7 +856,6 @@ watch(() => props.section, (value) => {
 const [canvas] = useCanvas()
 const { canvasObject } = storeToRefs(useMainStore())
 const templatesStore = useTemplatesStore()
-const { templateId } = storeToRefs(templatesStore)
 const { addHistorySnapshot } = useHistorySnapshot()
 
 interface ImageWithEffectsState extends Image {
@@ -1199,26 +1197,6 @@ const persistEffectsState = (element: ImageWithEffectsState) => {
   })
 }
 
-const addEffectHistorySnapshot = (element: ImageWithEffectsState, previousState: any) => {
-  const index = canvas._objects.findIndex(item => item.id === element.id)
-  if (index === -1) return
-
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target: element.toObject(propertiesToInclude as any[]),
-    transform: {
-      original: {
-        src: previousState?.src,
-        originSrc: previousState?.originSrc,
-        imageEffects: previousState?.imageEffects,
-        imageEffectsOriginalSrc: previousState?.imageEffectsOriginalSrc,
-      },
-    } as any,
-    tid: templateId.value,
-  } as any)
-}
-
 const isEffectActive = (type: ImageEffectType) => {
   return activeEffects.value.some(e => e.type === type)
 }
@@ -1266,8 +1244,6 @@ const clearAllEffects = async () => {
 
   activeEffects.value = []
 
-  const previousState = element.toObject(propertiesToInclude as any[])
-
   if (originalImageSrc.value) {
     await element.setSrc(originalImageSrc.value)
   }
@@ -1275,14 +1251,13 @@ const clearAllEffects = async () => {
   originalImageSrc.value = null
   persistEffectsState(element)
   canvas.renderAll()
-  addEffectHistorySnapshot(element, previousState)
+  addHistorySnapshot()
 }
 
 const applyAllEffects = async () => {
   const element = handleElement.value
   if (!element) return
 
-  const previousState = element.toObject(propertiesToInclude as any[])
   
   // If no active effects, restore original image
   if (activeEffects.value.length === 0) {
@@ -1292,7 +1267,7 @@ const applyAllEffects = async () => {
     originalImageSrc.value = null
     persistEffectsState(element)
     canvas.renderAll()
-    addEffectHistorySnapshot(element, previousState)
+    addHistorySnapshot()
     return
   }
   
@@ -1318,7 +1293,7 @@ const applyAllEffects = async () => {
     await element.setSrc(dataUrl)
     persistEffectsState(element)
     canvas.renderAll()
-    addEffectHistorySnapshot(element, previousState)
+    addHistorySnapshot()
     
   } catch (error) {
     console.error('Error applying effects:', error)

@@ -341,7 +341,10 @@ const startPresentation = () => {
 
 // Handle slide change in presentation
 const handleSlideChange = (index: number) => {
+  if (index === templateIndex.value) return
   // Update the current template index in the store
   templatesStore.setTemplateIndex(index)
+  // Keep the canvas on the page the index now points at
+  templatesStore.renderTemplate()
 }
 </script>

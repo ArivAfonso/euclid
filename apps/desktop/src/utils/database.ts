@@ -1,7 +1,6 @@
 import Dexie from "dexie"
 import { LocalStorageDiscardedKey } from "@/configs/canvas"
 import { databaseId } from '@/store'
-import { Snapshot } from "@/types/history"
 
 
 export interface WritingBoardImg {
@@ -41,17 +40,16 @@ export const deleteDiscardedDB = async () => {
   localStorage.removeItem(LocalStorageDiscardedKey)
 }
 
+// Per-session data only; undo history is kept per project in the
+// EuclidHistory database (utils/history/historyPersistence.ts).
 class DrawDB extends Dexie {
-  public snapshots: Dexie.Table<Snapshot, number>
   public writingBoardImgs: Dexie.Table<WritingBoardImg, number>
 
   public constructor() {
     super(`${DatabaseNamePrefix}_${databaseId}_${new Date().getTime()}`)
     this.version(1).stores({
-      snapshots: '++id',
       writingBoardImgs: '++id',
     })
-    this.snapshots = this.table('snapshots')
     this.writingBoardImgs = this.table('writingBoardImgs')
   }
 }

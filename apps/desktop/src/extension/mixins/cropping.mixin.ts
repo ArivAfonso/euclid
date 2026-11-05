@@ -67,15 +67,23 @@ function canvasMouseDown(e: TPointerEventInfo<TPointerEvent>) {
       activeObject.canvas.evented = false;
       return
     }
-    if (activeObject.cropPath) {
-      const clipPath = new Path(activeObject.cropPath)
-      // clipPath.set({left: -clipPath.width/2, top: -clipPath.height/2})
-      activeObject.set({clipPath, width: clipPath.width, height: clipPath.height})
-    }
-    activeObject.onDeselectEvent()
-    activeObject.isCropping = false
-    activeObject.canvas.defaultCursor = 'default'
-    activeObject.canvas.renderAll()
+    exitCropMode(activeObject)
+  }
+}
+
+/** Leave crop mode and apply the crop shape, as clicking outside the image does */
+export function exitCropMode(image: any) {
+  const { canvas } = image
+  if (image.cropPath) {
+    const clipPath = new Path(image.cropPath)
+    // clipPath.set({left: -clipPath.width/2, top: -clipPath.height/2})
+    image.set({clipPath, width: clipPath.width, height: clipPath.height})
+  }
+  image.onDeselectEvent()
+  image.isCropping = false
+  if (canvas) {
+    canvas.defaultCursor = 'default'
+    canvas.renderAll()
   }
 }
 

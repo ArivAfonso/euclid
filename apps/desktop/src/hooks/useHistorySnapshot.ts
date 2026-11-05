@@ -1,15 +1,14 @@
-import { debounce, throttle } from 'lodash-es'
+import { throttle } from 'lodash-es'
 import { useSnapshotStore } from '@/store'
-import { Snapshot } from '@/types/history'
 
 export default () => {
   const snapshotStore = useSnapshotStore()
 
-  // Add history snapshot
-  const addHistorySnapshot = debounce(function(data?: Snapshot) {
-    if (!data) return
-    snapshotStore.addSnapshot(data)
-  }, 10, { trailing: true })
+  // Report an edit. History reads the document itself after any input, so
+  // this is only needed for changes made without one (async results, etc.).
+  const addHistorySnapshot = () => {
+    snapshotStore.addSnapshot()
+  }
 
   // Redo
   const redo = throttle(function() {

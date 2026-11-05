@@ -341,17 +341,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Type, Highlighter, Plus, Minus, AlignLeft, AlignCenter, AlignRight, Bold, Italic, Underline, Strikethrough, Palette, ArrowUpDown, IndentIncrease } from 'lucide-vue-next'
-import { SnapshotType } from '@/types/history'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
-import { propertiesToInclude } from "@/configs/canvas"
-import { useTemplatesStore } from '@/store'
 
 const mainStore = useMainStore()
 const { canvasObject } = storeToRefs(mainStore)
 const [ canvas ] = useCanvas()
 const { addHistorySnapshot } = useHistorySnapshot()
-const templatesStore = useTemplatesStore()
-const { templateId } = storeToRefs(templatesStore)
 
 type GroupLikeElement = GroupElement | ActiveSelection
 
@@ -441,8 +436,6 @@ const updateFillColor = (color: string) => {
   fillColor.value = color
   if (!handleGroupElement.value) return
 
-  const originalObjects = handleGroupElement.value.toObject(propertiesToInclude).objects
-
   const setFill = (groupElement: GroupLikeElement) => {
     groupElement._objects.forEach(obj => {
       const normalizedType = obj.type ? obj.type.toLowerCase() : ''
@@ -457,24 +450,13 @@ const updateFillColor = (color: string) => {
   setFill(handleGroupElement.value)
   canvas.renderAll()
 
-  const target = handleGroupElement.value.toObject(propertiesToInclude)
-  const index = canvas._objects.findIndex(item => item.id === target.id)
-  
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target,
-    transform: { original: { objects: originalObjects } } as any,
-    tid: templateId.value
-  })
+  addHistorySnapshot()
 }
 
 // Update font color
 const updateFontColor = (color: string) => {
   fontColor.value = color
   if (!handleGroupElement.value) return
-
-  const originalObjects = handleGroupElement.value.toObject(propertiesToInclude).objects
 
   handleGroupElement.value._objects.forEach(obj => {
     if (obj.type === ElementNames.TEXTBOX) {
@@ -484,24 +466,13 @@ const updateFontColor = (color: string) => {
   })
   canvas.renderAll()
 
-  const target = handleGroupElement.value.toObject(propertiesToInclude)
-  const index = canvas._objects.findIndex(item => item.id === target.id)
-  
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target,
-    transform: { original: { objects: originalObjects } } as any,
-    tid: templateId.value
-  })
+  addHistorySnapshot()
 }
 
 // Update background color
 const updateBackgroundColor = (color: string) => {
   backgroundColor.value = color
   if (!handleGroupElement.value) return
-
-  const originalObjects = handleGroupElement.value.toObject(propertiesToInclude).objects
 
   handleGroupElement.value._objects.forEach(obj => {
     if (obj.type === ElementNames.TEXTBOX) {
@@ -511,16 +482,7 @@ const updateBackgroundColor = (color: string) => {
   })
   canvas.renderAll()
 
-  const target = handleGroupElement.value.toObject(propertiesToInclude)
-  const index = canvas._objects.findIndex(item => item.id === target.id)
-  
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target,
-    transform: { original: { objects: originalObjects } } as any,
-    tid: templateId.value
-  })
+  addHistorySnapshot()
 }
 
 // Update font size
@@ -561,8 +523,6 @@ const updateOutlineColor = (color: string) => {
   outlineColor.value = color
   if (!handleGroupElement.value) return
 
-  const originalObjects = handleGroupElement.value.toObject(propertiesToInclude).objects
-
   handleGroupElement.value._objects.forEach(obj => {
     if (obj.type === ElementNames.IMAGE || obj.type === ElementNames.PATH) {
       const element = obj as ImageElement | PathElement
@@ -571,16 +531,7 @@ const updateOutlineColor = (color: string) => {
   })
   canvas.renderAll()
 
-  const target = handleGroupElement.value.toObject(propertiesToInclude)
-  const index = canvas._objects.findIndex(item => item.id === target.id)
-  
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target,
-    transform: { original: { objects: originalObjects } } as any,
-    tid: templateId.value
-  })
+  addHistorySnapshot()
 }
 
 // Update outline width

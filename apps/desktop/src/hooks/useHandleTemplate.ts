@@ -161,7 +161,9 @@ export default () => {
   // Sync data after drag reordering pages
   const sortTemplates = (newIndex: number, oldIndex: number) => {
     if (oldIndex === newIndex) return
-  
+    // Store the canvas edits first: after the reorder the current index may point at another page
+    templatesStore.syncCanvasToTemplate()
+
     const _templates = JSON.parse(JSON.stringify(templates.value))
     const _template = _templates[oldIndex]
     _templates.splice(oldIndex, 1)

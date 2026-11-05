@@ -418,7 +418,6 @@ import GridFill from "./GridFill.vue";
 import tinycolor from "tinycolor2";
 import useHandleBackground from "@/hooks/useHandleBackground";
 import useHistorySnapshot from "@/hooks/useHistorySnapshot";
-import { SnapshotType } from "@/types/history";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
@@ -740,19 +739,12 @@ const gradientHistoryState = () => {
   }));
 };
 
-/** Record one undo step from `before` to the current state (restored by the snapshot store's applyWorkSpace). */
+/** Record one undo step if the gradient differs from `before`. */
 const recordGradientHistory = (before: Record<string, any>) => {
   const workSpaceDraw = getWorkSpaceDraw();
   const after = gradientHistoryState();
   if (!workSpaceDraw || JSON.stringify(before) === JSON.stringify(after)) return;
-  const [canvas] = useCanvas();
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index: canvas.getObjects().indexOf(workSpaceDraw),
-    target: { id: workSpaceDraw.id, workSpace: after } as any,
-    transform: { original: { workSpace: before } } as any,
-    tid: templatesStore.templateId,
-  });
+  addHistorySnapshot();
 };
 
 // Continuous edits (slider / colour picker drags) become one step once they pause

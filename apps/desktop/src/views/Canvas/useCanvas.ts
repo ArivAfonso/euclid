@@ -1,7 +1,7 @@
 import { watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Canvas, FabricObject, Textbox, Group, Point, IText, Line, ModifiedEvent } from 'fabric'
-import { WorkSpaceThumbType, WorkSpaceDrawType, propertiesToInclude } from "@/configs/canvas"
+import { Canvas, FabricObject, Textbox, Group, Point, IText, Line } from 'fabric'
+import { WorkSpaceThumbType, WorkSpaceDrawType } from "@/configs/canvas"
 import { useFabricStore } from '@/store/modules/fabric'
 import { useElementBounding } from '@vueuse/core'
 import { FabricTool } from '@/app/fabricTool'
@@ -19,7 +19,6 @@ import { getObjectsBoundingBox } from '@/extension/util/common'
 import { useMainStore, useTemplatesStore } from '@/store'
 import { watchFontLoads } from '@/utils/fontRefresh'
 import useCommon from './useCommon'
-import { SnapshotType, Snapshot } from '@/types/history'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import { initTableInteraction, type Table } from '@/extension/table'
 import { Chart } from '@/extension/chart'
@@ -82,22 +81,15 @@ const initConf = () => {
  * Record a table edit (cell text, structure, styling) in the history.
  * Normally the table is the active object, so the regular object:modified
  * flow applies; when editing ended because another object was clicked, the
- * snapshot is recorded directly for the table.
+ * change is recorded directly.
  */
 const commitTableChange = (currentCanvas: FabricCanvas, table: Table) => {
   if (currentCanvas.getActiveObject() === table) {
     currentCanvas.fire('object:modified', { target: table } as any)
     return
   }
-  const index = currentCanvas._objects.indexOf(table)
-  if (index === -1) return
   const { addHistorySnapshot } = useHistorySnapshot()
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target: table.toObject(propertiesToInclude),
-    tid: useTemplatesStore().templateId,
-  })
+  addHistorySnapshot()
 }
 
 // Update viewport dimensions
@@ -212,16 +204,13 @@ const initEvent = () => {
   if (!canvas || eventCanvas === canvas) return
   const currentCanvas = canvas
   const fabricStore = useFabricStore()
-  const templatesStore = useTemplatesStore()
-  const { templateId } = storeToRefs(templatesStore)
   currentCanvas.on('mouse:move', (e: any) => {
     const pointer = currentCanvas.getPointer(e.e, true)
     fabricStore.mouseX = Math.round(pointer.x)
     fabricStore.mouseY = Math.round(pointer.y)
   })
 
-  currentCanvas.on('object:modified', (e: ModifiedEvent) => {
-    const { transform, action } = e; 
+  currentCanvas.on('object:modified', () => {
     const activeObject = currentCanvas._activeObject
     if (!activeObject) return
 
@@ -230,41 +219,15 @@ const initEvent = () => {
     if (activeObject.type === 'activeSelection') {
       const activeSelection = activeObject as any
       if (!activeSelection._objects) return
-
-      activeSelection._objects.forEach((obj: any) => {
-        normalizeTextScale(obj)
-        const target = obj.toObject(propertiesToInclude)
-        const index = currentCanvas._objects.findIndex(item => item.id === target.id)
-        if (index === -1) return
-
-        const data: Snapshot = {
-          type: SnapshotType.MODIFY,
-          index,
-          target,
-          transform,
-          action,
-          tid: templateId.value
-        };
-        addHistorySnapshot(data)
-      })
+      activeSelection._objects.forEach((obj: any) => normalizeTextScale(obj))
+      addHistorySnapshot()
       return
     }
-    
+
     normalizeTextScale(activeObject)
-    // Charts and formulas turn handle scaling into real size before the snapshot is taken.
+    // Charts and formulas turn handle scaling into real size before the change is recorded.
     if (activeObject instanceof Chart || activeObject instanceof MathFormula) activeObject.bakeScale()
-    const target = activeObject.toObject(propertiesToInclude)
-    const index = currentCanvas._objects.findIndex(item => item.id === target.id)
-    if (index === -1) return
-    const data: Snapshot = {
-      type: SnapshotType.MODIFY,
-      index,
-      target,
-      transform,
-      action,
-      tid: templateId.value
-    };
-    addHistorySnapshot(data)
+    addHistorySnapshot()
   })
   eventCanvas = currentCanvas
 }
@@ -277,6 +240,7 @@ const initTemplate = async (templateId?: number) => {
   const { currentTemplate } = storeToRefs(templatesStore)
   if (templateId && Number(templateId) > 0) return
   await canvas.loadFromJSON(currentTemplate.value)
+  templatesStore.setRenderedTemplate(currentTemplate.value.id)
   setCanvasTransform()
   initCommon()
   initEvent()

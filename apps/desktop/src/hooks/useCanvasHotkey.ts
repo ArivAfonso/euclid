@@ -124,6 +124,18 @@ export default () => {
     }
   }
 
+  // Text fields in panels and dialogs keep their own undo. Fabric's hidden
+  // textarea for on-canvas text editing is not one of them.
+  const isTextField = (element: EventTarget | null) => {
+    if (!(element instanceof HTMLElement)) return false;
+    const [canvas] = useCanvas();
+    const objects = canvas ? [canvas.getActiveObject(), ...canvas.getObjects()] : [];
+    if (objects.some((object) => (object as Textbox | undefined)?.hiddenTextarea === element)) return false;
+    if (element.isContentEditable || element instanceof HTMLTextAreaElement) return true;
+    return element instanceof HTMLInputElement &&
+      !["button", "checkbox", "color", "file", "radio", "range", "reset", "submit"].includes(element.type);
+  }
+
   const keydownListener = (e: KeyboardEvent) => {
     const [canvas] = useCanvas();
     const { ctrlKey, shiftKey, altKey, metaKey } = e;
@@ -166,15 +178,12 @@ export default () => {
       golbelPreventDefault(e);
       // quickCopy()
     }
-    if (ctrlOrMetaKeyActive && key === KEYS.Z) {
-      if (disableHotkeys.value) return;
-      golbelPreventDefault(e);
-      undo();
-    }
-    if (ctrlOrMetaKeyActive && key === KEYS.Y) {
-      if (disableHotkeys.value) return;
-      golbelPreventDefault(e);
-      redo();
+    // Ctrl+Z undoes, Ctrl+Shift+Z / Ctrl+Y redo (also while editing text on the canvas)
+    if (ctrlOrMetaKeyActive && !altKey && (key === KEYS.Z || key === KEYS.Y)) {
+      if (disableHotkeys.value || isTextField(e.target)) return;
+      e.preventDefault();
+      if (key === KEYS.Z && !shiftKey) undo();
+      else redo();
     }
     if (ctrlOrMetaKeyActive && key === KEYS.A) {
       if (disableHotkeys.value) return;

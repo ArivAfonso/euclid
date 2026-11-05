@@ -25,6 +25,8 @@ describe('utils/database', () => {
   const expiredName = `EUCLID_OLD0000000_${now - 13 * HOUR}`
   const malformedName = 'EUCLID_MALFORMED'
   const foreignName = 'next_custom_fonts'
+  // Undo history must outlive sessions
+  const historyName = 'EuclidHistory'
 
   beforeEach(async () => {
     await createDatabase(keepName)
@@ -32,6 +34,7 @@ describe('utils/database', () => {
     await createDatabase(expiredName)
     await createDatabase(malformedName)
     await createDatabase(foreignName)
+    await createDatabase(historyName)
   })
 
   it('deletes discarded, expired and malformed Euclid databases only', async () => {
@@ -50,6 +53,7 @@ describe('utils/database', () => {
 
         expect(names).toContain(keepName)
         expect(names).toContain(foreignName)
+        expect(names).toContain(historyName)
       },
       { timeout: 5000, interval: 50 },
     )

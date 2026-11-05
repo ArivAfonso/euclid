@@ -1,11 +1,12 @@
 import { ref, computed } from 'vue'
 import { nanoid } from 'nanoid'
-import { useTemplatesStore, useMainStore } from '@/store'
+import { useTemplatesStore, useMainStore, useSnapshotStore } from '@/store'
 import { storeToRefs } from 'pinia'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useCenter from '@/views/Canvas/useCenter'
-import { propertiesToInclude } from '@/configs/canvas'
 import { Template } from '@/types/canvas'
+import { serializeProjectTemplates } from '@/utils/serializeProject'
+import { deleteHistory } from '@/utils/history/historyPersistence'
 import { yieldToMain, yieldToPaint } from '@/utils/async'
 import {
   getTemplateArtboardSize,
@@ -335,34 +336,7 @@ export default () => {
       }
 
       // Create a complete snapshot of all templates with their data
-      const canvasData: Template[] = templates.value.map((template, index) => {
-        // Get the canvas JSON for this template
-        let templateData: any
-        
-        if (index === templatesStore.templateIndex) {
-          // For current template, get live data from canvas
-          templateData = canvas.toObject(propertiesToInclude)
-        } else {
-          // For other templates, use stored data
-          templateData = {
-            version: template.version || '6.7.1',
-            objects: template.objects || [],
-            background: template.background || 'rgba(255,255,255,0)'
-          }
-        }
-
-        return {
-          ...template,
-          version: templateData.version || template.version || '6.7.1',
-          objects: templateData.objects || template.objects || [],
-          background: templateData.background || template.background || 'rgba(255,255,255,0)',
-          workSpace: template.workSpace,
-          zoom: template.zoom,
-          width: template.width,
-          height: template.height,
-          clip: template.clip
-        }
-      })
+      const canvasData = serializeProjectTemplates(canvas, templates.value, templatesStore.templateIndex)
 
       // Yield to paint so the "Saving..." indicator actually renders before
       // the synchronous canvas.toDataURL() freezes the main thread
@@ -410,32 +384,7 @@ export default () => {
         const [canvas] = useCanvas()
         
         if (canvas) {
-          const canvasData: Template[] = templates.value.map((template, idx) => {
-            let templateData: any
-            
-            if (idx === templatesStore.templateIndex) {
-              templateData = canvas.toObject(propertiesToInclude)
-            } else {
-              templateData = {
-                version: template.version || '6.7.1',
-                objects: template.objects || [],
-                background: template.background || 'rgba(255,255,255,0)'
-              }
-            }
-
-            return {
-              ...template,
-              version: templateData.version || template.version || '6.7.1',
-              objects: templateData.objects || template.objects || [],
-              background: templateData.background || template.background || 'rgba(255,255,255,0)',
-              workSpace: template.workSpace,
-              zoom: template.zoom,
-              width: template.width,
-              height: template.height,
-              clip: template.clip
-            }
-          })
-          
+          const canvasData = serializeProjectTemplates(canvas, templates.value, templatesStore.templateIndex)
           updates.canvasData = canvasData
 
           // The artboard can be resized in the editor — keep the dimensions
@@ -460,6 +409,11 @@ export default () => {
       // Write synchronously — this is called on explicit user save or navigate-away,
       // so the data must survive navigation immediately
       saveProjectsToStorage(projects, true)
+      // Remember which undo step this save matches, so the history can be
+      // resumed when the project is opened again
+      if (updates.canvasData) {
+        await useSnapshotStore().markSaved(projectId, projects[index].canvasData)
+      }
       return true
     } catch (error) {
       console.error('Error updating project:', error)
@@ -537,6 +491,7 @@ export default () => {
       const projects = getSavedProjects()
       const filtered = projects.filter(p => p.id !== projectId)
       saveProjectsToStorage(filtered)
+      void deleteHistory(projectId)
       return true
     } catch (error) {
       console.error('Error deleting project:', error)
@@ -684,6 +639,9 @@ export default () => {
         // Delete all projects in these folders
         const filteredProjects = projects.filter(p => !folderIdsToDelete.includes(p.folderId || ''))
         saveProjectsToStorage(filteredProjects)
+        projects
+          .filter(p => folderIdsToDelete.includes(p.folderId || ''))
+          .forEach(p => void deleteHistory(p.id))
       } else {
         // Move projects to root
         const updatedProjects = projects.map(p => {

@@ -67,9 +67,14 @@ vi.mock('@/store', async () => {
     ensureFontLoaded: vi.fn(),
   })
 
+  const snapshotStore = {
+    markSaved: vi.fn(async () => {}),
+  }
+
   return {
     useTemplatesStore: () => templatesStore,
     useMainStore: () => mainStore,
+    useSnapshotStore: () => snapshotStore,
   }
 })
 

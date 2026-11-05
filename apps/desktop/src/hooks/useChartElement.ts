@@ -1,7 +1,4 @@
 import { Chart } from '@/extension/chart'
-import { propertiesToInclude } from '@/configs/canvas'
-import { useTemplatesStore } from '@/store'
-import { SnapshotType } from '@/types/history'
 import type { ChartSpec } from '@/utils/chart/types'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useHistorySnapshot from './useHistorySnapshot'
@@ -26,7 +23,7 @@ export const findChart = (id: string | null | undefined): Chart | null => {
 
 /**
  * Record a chart edit in the history. The active chart goes through the
- * regular object:modified flow; otherwise its page-level object is snapshotted.
+ * regular object:modified flow; otherwise the change is recorded directly.
  */
 export const commitChartChange = (chart: Chart) => {
   const [canvas] = useCanvas()
@@ -37,17 +34,8 @@ export const commitChartChange = (chart: Chart) => {
     canvas.fire('object:modified', { target: chart } as any)
     return
   }
-  let top: any = chart
-  while (top.group && top.group !== canvas) top = top.group
-  const index = canvas._objects.indexOf(top)
-  if (index === -1) return
   const { addHistorySnapshot } = useHistorySnapshot()
-  addHistorySnapshot({
-    type: SnapshotType.MODIFY,
-    index,
-    target: top.toObject(propertiesToInclude),
-    tid: useTemplatesStore().templateId,
-  })
+  addHistorySnapshot()
 }
 
 /** Apply a new spec to a chart and record it. */

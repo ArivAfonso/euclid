@@ -1,65 +1,336 @@
-import { defineStore, storeToRefs } from "pinia"
-import { IndexableTypeArray } from 'dexie'
+import { defineStore } from "pinia"
+import { toRaw } from "vue"
+import { ActiveSelection, util, type FabricObject } from "fabric"
 import { useTemplatesStore } from "@/store"
-import { classRegistry, FabricObject, SerializedObjectProps } from "fabric"
-import { db } from '@/utils/database'
-import { Snapshot, SnapshotType } from '@/types/history'
 import useCanvas from "@/views/Canvas/useCanvas"
-import { WorkSpaceDrawType, propertiesToInclude } from "@/configs/canvas"
-import { replaceGuides } from '@/extension/object/ReferenceLine'
-import type { GuideSpec } from '@/utils/guidePresets'
+import useCommon from "@/views/Canvas/useCommon"
+import { WorkSpaceThumbType } from "@/configs/canvas"
+import type { Template } from "@/types/canvas"
+import type { FabricCanvas } from "@/app/fabricCanvas"
+import { serializeProjectTemplates } from "@/utils/serializeProject"
+import { exitCropMode } from "@/extension/mixins/cropping.mixin"
+import {
+  buildDocumentState,
+  documentEquals,
+  documentToTemplates,
+  type DocumentState,
+  type PageState,
+} from "@/utils/history/documentState"
+import { HistoryStack, type HistoryStep } from "@/utils/history/historyStack"
+import { fingerprint, forgetHistory, loadHistory, saveHistory } from "@/utils/history/historyPersistence"
 
 /**
- * Page background edits (e.g. the gradient overlay) record the page's
- * background settings before (`transform.original.workSpace`) and after
- * (`target.workSpace`); undo / redo restore them in place instead of
- * rebuilding the page object.
+ * Undo / redo for the open project.
+ *
+ * Nothing has to report what it changed: after any user input or canvas
+ * change the whole document is read (as a save would write it) and compared
+ * with the last recorded state, so every edit — from any panel, tool, menu or
+ * shortcut — becomes an undo step. Continuous edits (drags, sliders, typing
+ * in a text box) are recorded once they finish.
+ *
+ * The history is stored per project in IndexedDB and picked up again when the
+ * project is reopened, also after the app was closed.
  */
-const workSpaceState = (snapshot: Snapshot, direction: 'undo' | 'redo') => {
-  if (snapshot.target?.id !== WorkSpaceDrawType) return null
-  const state = direction === 'undo'
-    ? (snapshot.transform as any)?.original?.workSpace
-    : (snapshot.target as any).workSpace
-  return state ?? null
+
+/** Quiet time after the last input before the document is read */
+const CAPTURE_DELAY = 300
+/** Re-check interval while a drag, text edit or crop is still in progress */
+const BUSY_RETRY = 1000
+/** Retry while the canvas is still loading a page */
+const LOADING_RETRY = 150
+const PERSIST_DELAY = 1000
+
+// History data is large and changes often; it lives outside the reactive state.
+let stack = new HistoryStack()
+let active = false
+let projectId: string | null = null
+let savedFingerprint = ""
+let captureTimer: ReturnType<typeof setTimeout> | undefined
+let persistTimer: ReturnType<typeof setTimeout> | undefined
+let detachListeners: (() => void) | null = null
+let openRequest = 0
+let pointerDown = false
+let restoring = false
+// After loading or restoring, follow-up changes (text measured once fonts
+// are ready, ...) belong to the state just shown, until the user acts.
+let settling = false
+let operations: Promise<void> = Promise.resolve()
+
+const isMidEdit = (canvas: FabricCanvas) => {
+  const busy = (object: any) => !!(object?.isEditing || object?.isCropping)
+  return busy(canvas.getActiveObject()) || canvas.getObjects().some(busy)
+}
+
+const syncCounters = () => {
+  const snapshotStore = useSnapshotStore()
+  snapshotStore.setSnapshotCursor(stack.cursor)
+  snapshotStore.setSnapshotLength(stack.entries.length)
+}
+
+const persistNow = (): Promise<void> => {
+  clearTimeout(persistTimer)
+  if (!active || !projectId) return Promise.resolve()
+  return saveHistory(projectId, {
+    entries: stack.entries,
+    cursor: stack.cursor,
+    savedCursor: stack.savedCursor,
+    savedFingerprint,
+  })
+}
+
+const schedulePersist = () => {
+  clearTimeout(persistTimer)
+  if (projectId) persistTimer = setTimeout(persistNow, PERSIST_DELAY)
+}
+
+const scheduleCapture = (delay = CAPTURE_DELAY) => {
+  if (!active) return
+  clearTimeout(captureTimer)
+  captureTimer = setTimeout(() => capture(), delay)
+}
+
+const cancelCapture = () => {
+  clearTimeout(captureTimer)
+  captureTimer = undefined
+}
+
+const readDocument = (canvas: FabricCanvas, previous?: DocumentState) => {
+  const templatesStore = useTemplatesStore()
+  const { templateIndex } = templatesStore
+  const templates = serializeProjectTemplates(canvas, toRaw(templatesStore.templates), templateIndex)
+  return buildDocumentState(templates, templateIndex, previous)
 }
 
 /**
- * Guide edits record the page's guide list before (`transform.original.guides`)
- * and after (`target.guides`), so a whole preset undoes in one step.
+ * Record the document if it changed since the last step. `force` reads it
+ * even mid-drag or mid-edit. Returns false when the canvas could not be read
+ * because a page is still loading onto it.
  */
-const guidesState = (snapshot: Snapshot, direction: 'undo' | 'redo'): GuideSpec[] | null => {
-  if (snapshot.type !== SnapshotType.GUIDES) return null
-  const guides = direction === 'undo'
-    ? (snapshot.transform as any)?.original?.guides
-    : (snapshot.target as any)?.guides
-  return guides ?? null
+const capture = (force = false): boolean => {
+  cancelCapture()
+  if (!active || restoring) return true
+  const [canvas] = useCanvas()
+  if (!canvas || !useTemplatesStore().isCanvasCurrent) {
+    scheduleCapture(LOADING_RETRY)
+    return false
+  }
+  if (!force && (pointerDown || isMidEdit(canvas))) {
+    // Recorded when it ends; the retry covers endings that fire no event
+    scheduleCapture(BUSY_RETRY)
+    return true
+  }
+  const state = readDocument(canvas, stack.current)
+  if (stack.current && documentEquals(stack.current, state)) return true
+  if (settling) stack.replaceCurrent(state)
+  else stack.push(state)
+  syncCounters()
+  schedulePersist()
+  return true
 }
 
-const FabricInstance = async (object: SerializedObjectProps) => {
-  return await (classRegistry.getClass(object.type) as typeof FabricObject).fromObject(object) as FabricObject
+// Templates store actions that never change the document
+const readOnlyTemplateActions = new Set(['whenRendered', 'isGlobalObject', 'syncCanvasToTemplate', 'setRenderedTemplate'])
+
+const endSettling = () => {
+  if (!settling) return
+  // Fold pending follow-up changes into the shown state before the user's own edit begins
+  capture(true)
+  settling = false
 }
+
+const attach = (canvas: FabricCanvas) => {
+  detachListeners?.()
+  const schedule = () => scheduleCapture()
+  const canvasEvents: Record<string, () => void> = {
+    'object:added': schedule,
+    'object:removed': schedule,
+    'object:modified': schedule,
+    'text:changed': schedule,
+    'text:editing:exited': schedule,
+    'path:created': schedule,
+  }
+  canvas.on(canvasEvents as any)
+
+  const onPointerDown = () => {
+    endSettling()
+    // A new interaction starts, so the previous one is complete. Recording it
+    // now also enables the Undo button before it is clicked.
+    if (captureTimer !== undefined) capture()
+    pointerDown = true
+  }
+  const onPointerUp = () => {
+    pointerDown = false
+    schedule()
+  }
+  const onPointerMove = (e: PointerEvent) => {
+    // A release outside the window is never reported
+    if (pointerDown && e.buttons === 0) onPointerUp()
+  }
+  const onBlur = () => {
+    pointerDown = false
+  }
+  const windowEvents: [string, EventListener][] = [
+    ['pointerdown', onPointerDown],
+    ['pointerup', onPointerUp],
+    ['pointercancel', onPointerUp],
+    ['pointermove', onPointerMove as EventListener],
+    ['keydown', endSettling],
+    ['keyup', schedule],
+    ['input', schedule],
+    ['change', schedule],
+    ['drop', schedule],
+    ['paste', schedule],
+    ['cut', schedule],
+  ]
+  // Capture phase: dialogs and inputs that stop propagation still count
+  windowEvents.forEach(([type, listener]) => window.addEventListener(type, listener, true))
+  window.addEventListener('blur', onBlur)
+  // Page-level edits (add / delete / reorder pages, size, background...) go through the templates store
+  const stopActions = useTemplatesStore().$onAction(({ name, after }) => {
+    if (!readOnlyTemplateActions.has(name)) after(schedule)
+  })
+
+  detachListeners = () => {
+    canvas.off(canvasEvents as any)
+    windowEvents.forEach(([type, listener]) => window.removeEventListener(type, listener, true))
+    window.removeEventListener('blur', onBlur)
+    stopActions()
+  }
+}
+
+/** Commit an open text edit or crop, so it is recorded before undo / redo */
+const finishEditing = (canvas: FabricCanvas) => {
+  const object = canvas.getActiveObject() as any
+  if (object?.isEditing) object.exitEditing()
+  if (object?.isCropping) exitCropMode(object)
+}
+
+const pageGeometry = (page: PageState) => {
+  const { width, height, zoom, clip } = JSON.parse(page.meta)
+  return JSON.stringify([width, height, zoom, clip])
+}
+
+/**
+ * Bring the canvas from `shown` to `target` (the same page) by replacing only
+ * the objects that differ. Unchanged objects keep their instances, so there
+ * is no reload and nothing re-fits the view. Returns false if the canvas does
+ * not line up with `shown`; the caller then reloads the page instead.
+ */
+const reconcileCanvas = async (canvas: FabricCanvas, shown: PageState, target: PageState): Promise<boolean> => {
+  const live = canvas.getObjects().filter((object) => !object.excludeFromExport)
+  if (live.length !== shown.objects.length) return false
+
+  const unused = new Map<string, FabricObject[]>()
+  live.forEach((object, index) => {
+    const json = shown.objects[index]
+    const list = unused.get(json)
+    if (list) list.push(object)
+    else unused.set(json, [object])
+  })
+  const reused = target.objects.map((json) => unused.get(json)?.shift())
+  const missing = target.objects.filter((_, index) => !reused[index]).map((json) => JSON.parse(json))
+  const created = await util.enlivenObjects<FabricObject>(missing)
+  let next = 0
+  const objects = reused.map((object) => object ?? created[next++])
+
+  const keep = new Set(objects)
+  const { renderOnAddRemove } = canvas
+  canvas.renderOnAddRemove = false
+  try {
+    // Workspace overlays are re-added on top by initCommon()
+    canvas.remove(...canvas.getObjects().filter((object) =>
+      WorkSpaceThumbType.includes(object.id) || (!object.excludeFromExport && !keep.has(object))))
+    objects.forEach((object, index) => {
+      if (object.canvas === canvas) canvas.moveObjectTo(object, index)
+      else canvas.insertAt(index, object)
+    })
+  } finally {
+    canvas.renderOnAddRemove = renderOnAddRemove
+  }
+  useCommon().initCommon()
+  return true
+}
+
+const reselect = (canvas: FabricCanvas, ids: string[]) => {
+  if (!ids.length) return
+  const objects = canvas.getObjects().filter((object) => ids.includes(object.id) && object.selectable && object.visible)
+  if (objects.length === 1) canvas.setActiveObject(objects[0])
+  else if (objects.length > 1) canvas.setActiveObject(new ActiveSelection(objects, { canvas }))
+}
+
+const restore = async (canvas: FabricCanvas, leaving: DocumentState, step: HistoryStep) => {
+  const templatesStore = useTemplatesStore()
+  const { state } = step
+  const pageIndexOf = (id?: string) => state.pages.findIndex((page) => page.id === id)
+  let pageIndex = pageIndexOf(step.pageId)
+  if (pageIndex < 0) pageIndex = pageIndexOf(templatesStore.currentTemplate?.id)
+  if (pageIndex < 0) pageIndex = Math.min(templatesStore.templateIndex, state.pages.length - 1)
+
+  const selected = canvas.getActiveObjects().map((object) => object.id)
+  const shown = leaving.pages.find((page) => page.id === templatesStore.renderedTemplateId)
+  const target = state.pages[pageIndex]
+
+  restoring = true
+  try {
+    canvas.discardActiveObject()
+    templatesStore.restoreTemplates(documentToTemplates(state), pageIndex)
+    let reconciled = false
+    if (shown && shown.id === target.id && pageGeometry(shown) === pageGeometry(target)) {
+      reconciled = await reconcileCanvas(canvas, shown, target).catch((error) => {
+        console.warn('Undo could not update the page in place, reloading it:', error)
+        return false
+      })
+    }
+    if (!reconciled) await templatesStore.renderTemplate()
+    reselect(canvas, selected)
+    canvas.requestRenderAll()
+  } finally {
+    restoring = false
+  }
+  settling = true
+  capture(true)
+}
+
+const enqueue = (operation: () => Promise<void>) => {
+  const next = operations.then(operation, operation)
+  operations = next.catch((error) => console.error('Undo / redo failed:', error))
+  return operations
+}
+
+const step = (direction: 'undo' | 'redo') => enqueue(async () => {
+  const [canvas] = useCanvas()
+  if (!active || !canvas) return
+  finishEditing(canvas)
+  await useTemplatesStore().whenRendered()
+  // Record what is pending first, so undo reverts the latest change
+  if (!capture(true)) return
+  const leaving = stack.current
+  const target = direction === 'undo' ? stack.undo() : stack.redo()
+  if (!leaving || !target) return
+  syncCounters()
+  await restore(canvas, leaving, target)
+  schedulePersist()
+})
 
 export interface ScreenState {
   snapshotCursor: number
   snapshotLength: number
   processing: boolean
-  layering: boolean 
 }
 
 export const useSnapshotStore = defineStore('snapshot', {
   state: (): ScreenState => ({
-    snapshotCursor: -1, // History snapshot cursor
-    snapshotLength: 0, // History snapshot length
+    snapshotCursor: -1, // Position of the current document state in the history
+    snapshotLength: 0, // Number of recorded states
     processing: false,
-    layering: false
   }),
 
   getters: {
     canUndo(state) {
-      return state.snapshotCursor >= 0
+      return state.snapshotCursor > 0
     },
     canRedo(state) {
-      return state.snapshotCursor < state.snapshotLength - 1
+      return state.snapshotCursor >= 0 && state.snapshotCursor < state.snapshotLength - 1
     },
   },
 
@@ -73,181 +344,103 @@ export const useSnapshotStore = defineStore('snapshot', {
     setProcessing(status: boolean) {
       this.processing = status
     },
-    async addSnapshot(data: Snapshot) {
-      // const templatesStore = useTemplatesStore()
-      // const { templateIndex, templates } = storeToRefs(templatesStore)
-      // // Get all snapshot IDs from indexeddb
-      if (!data) return
-      const allKeys = await db.snapshots.orderBy('id').keys()
-  
-      const needDeleteKeys: IndexableTypeArray = []
-  
-      // Record snapshot IDs to delete
-      // If the current snapshot cursor is not at the last position, when adding a new snapshot,
-      // all snapshots after the current cursor position should be deleted. The actual scenario is:
-      // After the user undoes multiple times and then performs an operation (adds a snapshot),
-      // the previously undone snapshots should all be deleted
-      if (this.snapshotCursor >= 0 && this.snapshotCursor < allKeys.length - 1) {
-        needDeleteKeys.push(...allKeys.slice(this.snapshotCursor + 1))
-      }
-      
-      await db.snapshots.add(JSON.parse(JSON.stringify(data)))
-      // // Calculate current snapshot length for setting cursor position (should be at last position: length - 1)
-      let snapshotLength = allKeys.length - needDeleteKeys.length + 1
-  
-      // // When snapshot count exceeds limit, delete excess snapshots from the head
-      const snapshotLengthLimit = 20
-      if (snapshotLength > snapshotLengthLimit) {
-        needDeleteKeys.push(allKeys[0])
-        snapshotLength--
-      }
-      // When snapshots > 1, ensure undo maintains page focus: set the second-to-last snapshot's index as current page index
-      
-      if (snapshotLength >= 2) {
-        // db.snapshots.update(allKeys[snapshotLength - 2] as number, { index: templatesStore.templateIndex })
-      }
-      await db.snapshots.bulkDelete(needDeleteKeys as number[]) 
-      this.setSnapshotCursor(snapshotLength - 1)
-      this.setSnapshotLength(snapshotLength)
-    },
-    async unDo() {
-      const [ canvas ] = useCanvas()
+
+    /**
+     * Start recording the project now shown on the canvas, resuming its
+     * persisted history. `savedData` is the project data as stored, used to
+     * tell whether that history still matches it. Without a project id the
+     * history is kept in memory only.
+     */
+    async openProject(id: string | null, savedData?: Template[]) {
+      await this.closeProject()
+      const request = ++openRequest
       const templatesStore = useTemplatesStore()
-      const { templateId } = storeToRefs(templatesStore)
-      const snapshotCursor = this.snapshotCursor
-      const snapshots: Snapshot[] = await db.snapshots.orderBy('id').toArray()
-      const snapshot = snapshots[snapshotCursor]
-      if (!snapshot) return
-      const { type, index, transform, action, target, objects, tid } = snapshot
-      console.log('templateId.value:', templateId.value, 'tid:', tid)
-      
-      const findIndex = canvas._objects.findIndex(item => item.id === target.id)
-      console.log('type:', type, findIndex)
-      const pageState = workSpaceState(snapshot, 'undo')
-      if (pageState) {
-        this.applyWorkSpace(pageState)
-        this.setSnapshotCursor(snapshotCursor - 1)
-        return
-      }
-      const guides = guidesState(snapshot, 'undo')
-      if (guides) {
-        replaceGuides(canvas, guides)
-        canvas.requestRenderAll()
-        this.setSnapshotCursor(snapshotCursor - 1)
-        return
-      }
-      switch (type) {
-        case SnapshotType.ADD:
-          canvas.remove(canvas._objects[findIndex]);
-          break
-        case SnapshotType.DELETE:
-          this.addTarget(target, findIndex)
-          break
-        case SnapshotType.GROUP:
-          const group = canvas._objects[index]
-          if (!objects) return
-          objects.forEach(async (item) => {
-            item.left += group.left + group.width / 2
-            item.top += group.top + group.height / 2
-            const element = await FabricInstance(item)
-            canvas.add(element)
-          })
-          canvas.remove(group)
-          break
-        case SnapshotType.MODIFY:
-          this.layering = true
-          const obj = {
-            ...target,
-            ...transform,
-            ...transform?.original,
-            originX: target.originX,
-            originY: target.originY
-          };
-            
-          const _obj = await FabricInstance(obj);
-          canvas.remove(canvas._objects[findIndex]);
-          canvas.insertAt(findIndex, _obj);
-          this.layering = false
-          break
+      await templatesStore.whenRendered()
+      const persisted = id ? await loadHistory(id) : null
+      const [canvas] = useCanvas()
+      if (request !== openRequest || !canvas || !templatesStore.isCanvasCurrent) return
+
+      const fingerprintOfSaved = savedData ? fingerprint(savedData) : ''
+      stack = new HistoryStack()
+      if (persisted?.entries.length && persisted.savedFingerprint === fingerprintOfSaved && persisted.entries[persisted.savedCursor]) {
+        // The project is as its history last saved it. Steps after that
+        // (undone ones, or edits that were never saved) stay redoable.
+        const entries = persisted.entries.slice()
+        entries[persisted.savedCursor] = readDocument(canvas, entries[persisted.savedCursor])
+        stack.load(entries, persisted.savedCursor, persisted.savedCursor)
+      } else if (persisted?.entries.length) {
+        // Saved without this history seeing it: keep the earlier steps and add the project as it is now
+        const entries = persisted.entries.slice(0, Math.max(0, persisted.cursor) + 1)
+        const latest = entries[entries.length - 1]
+        const opened = readDocument(canvas, latest)
+        if (documentEquals(latest, opened)) entries[entries.length - 1] = opened
+        else entries.push(opened)
+        stack.load(entries, entries.length - 1, entries.length - 1)
+      } else {
+        stack.reset(readDocument(canvas))
       }
 
-      canvas.requestRenderAll();
-      this.setSnapshotCursor(snapshotCursor - 1)
-    },
-  
-    async reDo() {
-      const [ canvas ] = useCanvas()
-      if (this.snapshotCursor >= this.snapshotLength - 1) return
-      const snapshotCursor = this.snapshotCursor + 1
-      const snapshots: Snapshot[] = await db.snapshots.orderBy('id').toArray()
-      const snapshot = snapshots[snapshotCursor]
-      const { type, index, transform, action, target, objects, tid } = snapshot
-      const findIndex = canvas._objects.findIndex(item => item.id === target.id)
-      const pageState = workSpaceState(snapshot, 'redo')
-      if (pageState) {
-        this.applyWorkSpace(pageState)
-        this.setSnapshotCursor(snapshotCursor)
-        return
-      }
-      const guides = guidesState(snapshot, 'redo')
-      if (guides) {
-        replaceGuides(canvas, guides)
-        canvas.requestRenderAll()
-        this.setSnapshotCursor(snapshotCursor)
-        return
-      }
-      switch (type) {
-        case SnapshotType.ADD:
-          this.addTarget(target, findIndex)
-          break
-        case SnapshotType.DELETE:
-          canvas.remove(canvas._objects[findIndex]);
-          break
-        case SnapshotType.MODIFY:
-          this.layering = true
-          const obj = {
-            ...target,
-            ...transform,
-            originX: target.originX,
-            originY: target.originY
-          };
-            
-          const _obj = await FabricInstance(obj);
-          canvas.remove(canvas._objects[findIndex]);
-          canvas.insertAt(findIndex, _obj);
-          this.layering = false
-      }
-      this.setSnapshotCursor(snapshotCursor)
+      projectId = id
+      savedFingerprint = fingerprintOfSaved
+      active = true
+      settling = true
+      pointerDown = false
+      attach(canvas)
+      syncCounters()
+      schedulePersist()
     },
 
-    async clear () {
-      const allKeys = await db.snapshots.orderBy('id').keys()
-      await db.snapshots.bulkDelete(allKeys as number[])
-      this.setSnapshotCursor(-1)
-      this.setSnapshotLength(0)
+    /** Stop recording, after storing the last changes. Reads the canvas right away, so it can be disposed after. */
+    closeProject(): Promise<void> {
+      openRequest++
+      if (!active) return Promise.resolve()
+      capture(true)
+      cancelCapture()
+      const closedId = projectId
+      const done = persistNow()
+      detachListeners?.()
+      detachListeners = null
+      active = false
+      projectId = null
+      settling = false
+      stack = new HistoryStack()
+      syncCounters()
+      return done.finally(() => {
+        if (closedId && closedId !== projectId) forgetHistory(closedId)
+      })
     },
 
-    /** Put the page background back to a recorded state: canvas fill and the template's background settings. */
-    applyWorkSpace(state: Record<string, any>) {
-      const [ canvas ] = useCanvas()
-      const templatesStore = useTemplatesStore()
-      const page = canvas.getObjects().find(item => item.id === WorkSpaceDrawType)
-      if (!page) return
-      const GradientClass = classRegistry.getClass('gradient') as any
-      const fill = state.fill && typeof state.fill === 'object' && state.fill.colorStops
-        ? new GradientClass(state.fill)
-        : state.fill
-      const props = { ...state, fill }
-      page.set(props)
-      templatesStore.updateWorkSpace({ workSpace: { ...templatesStore.currentTemplate.workSpace, ...props } })
-      templatesStore.updateElement({ id: page.id, props: { ...page.toObject(propertiesToInclude as any[]), ...props } })
-      canvas.requestRenderAll()
+    /** The project was just saved with `canvasData`; remember which step that is */
+    async markSaved(id: string, canvasData: Template[]) {
+      if (!active || id !== projectId) return
+      capture(true)
+      stack.markSaved()
+      savedFingerprint = fingerprint(canvasData)
+      await persistNow()
     },
 
-    async addTarget(target: SerializedObjectProps, findIndex: number) {
-      const [ canvas ] = useCanvas()
-      const element = await FabricInstance(target);
-      canvas.insertAt(findIndex, element);
-    }
+    /** Something changed the document; record it once things settle */
+    addSnapshot() {
+      scheduleCapture()
+    },
+
+    unDo() {
+      return step('undo')
+    },
+
+    reDo() {
+      return step('redo')
+    },
+
+    /** Forget the steps so far; the document as it is becomes the oldest state */
+    clear() {
+      return enqueue(async () => {
+        const [canvas] = useCanvas()
+        if (!active || !canvas || !useTemplatesStore().isCanvasCurrent) return
+        stack.reset(readDocument(canvas, stack.current))
+        syncCounters()
+        schedulePersist()
+      })
+    },
   }
 })

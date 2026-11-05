@@ -149,7 +149,7 @@
             Switch Template
           </DialogTitle>
           <DialogDescription class="text-xs text-muted-foreground">
-            Applying a new template will replace the current design. This action cannot be undone.
+            Applying a new template will replace the current design. You can undo this with Ctrl+Z.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter class="flex gap-2 justify-end">
