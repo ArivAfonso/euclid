@@ -28,12 +28,12 @@
                 </div>
               </Button>
             </PopoverTrigger>
-            <PopoverContent class="w-[256px]" align="end">
+            <ColorPickerPopoverContent>
               <ColorPicker
                 :modelValue="maskColor"
                 @update:modelValue="(color: string) => updateMaskColor(color)"
               />
-            </PopoverContent>
+            </ColorPickerPopoverContent>
           </Popover>
         </div>
 
@@ -68,7 +68,8 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue';
 import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverTrigger } from '@/components/ui/popover';
+import ColorPickerPopoverContent from '@/components/ColorPicker/ColorPickerPopoverContent.vue';
 import { toHex } from '@/utils/color';
 
 const BlendColorFilter = 'BlendColor'

@@ -60,7 +60,7 @@ export const getThumbnailGeometry = (bounds: Pick<ThumbnailBounds, 'width' | 'he
  * CORS rejection, timeout) resolve to `null` so the rest of the design still
  * renders instead of the whole thumbnail failing.
  */
-const enlivenObject = async (serialized: unknown, timeoutMs: number): Promise<FabricObject | null> => {
+export const enlivenObject = async (serialized: unknown, timeoutMs: number): Promise<FabricObject | null> => {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {

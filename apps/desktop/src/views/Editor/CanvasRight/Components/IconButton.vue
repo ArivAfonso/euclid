@@ -1,5 +1,10 @@
 <template>
-  <TooltipProvider>
+  <!-- In the compact right sidebar: a borderless icon button -->
+  <PropIconButton v-if="inPanel" class="w-full" :label="label" :active="active" :disabled="disabled" @click="emit('click')">
+    <slot />
+  </PropIconButton>
+
+  <TooltipProvider v-else>
     <Tooltip>
       <TooltipTrigger as-child>
         <Button
@@ -23,7 +28,13 @@
 <script lang="ts" setup>
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { PropIconButton, useCompactPanel } from '@/components/PropertyPanel'
 
-defineProps<{ label: string; active?: boolean; compact?: boolean; disabled?: boolean }>()
+withDefaults(defineProps<{ label: string; active?: boolean; compact?: boolean; disabled?: boolean }>(), {
+  active: undefined,
+})
 const emit = defineEmits<{ click: [] }>()
+
+// Inside the right sidebar every icon button takes the sidebar's look
+const inPanel = useCompactPanel()
 </script>

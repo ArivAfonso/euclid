@@ -44,7 +44,7 @@
           @click="setPoolType(tab.key)"
           :class="{
             'relative w-full h-10 mb-1.5 flex flex-col justify-center items-center cursor-pointer rounded-lg transition-all duration-200 group select-none': true,
-            'bg-gradient-to-br from-gray-100 to-gray-200/50 dark:from-gray-800/50 dark:to-gray-700/30 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-gray-300/50 dark:ring-gray-600/50': tab.key === activeTab,
+            'bg-gradient-to-br from-red-500/10 to-red-500/[0.04] dark:from-red-500/15 dark:to-red-500/5 text-red-600 dark:text-red-400 shadow-sm ring-1 ring-red-500/30 dark:ring-red-500/35': tab.key === activeTab,
             'text-gray-500 dark:text-gray-400 hover:bg-gray-100/80 dark:hover:bg-gray-800/80 hover:text-gray-800 dark:hover:text-gray-200': tab.key !== activeTab
           }"
         >

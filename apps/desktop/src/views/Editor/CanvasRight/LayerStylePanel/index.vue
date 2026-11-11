@@ -77,6 +77,6 @@ const layerObjects = computed(() => {
 .layout-search {
   margin: 0 auto;
   width: 68%;
-  padding: 20px 10px 10px;
+  padding: 12px 12px 8px;
 }
 </style>

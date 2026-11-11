@@ -1,10 +1,9 @@
 <template>
   <div class="space-y-4">
     <!-- Format Selection Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-3 bg-muted/20">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
       <div class="flex items-center justify-between mb-2">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
+        <h3 class="text-[11px] font-semibold text-prop-title select-none">
           Image Format
         </h3>
         <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">Required</Badge>
@@ -12,26 +11,25 @@
       <RadioGroup v-model="format" class="grid grid-cols-2 gap-2">
         <div class="flex items-center space-x-2">
           <RadioGroupItem value="jpeg" id="jpeg-format" />
-          <Label for="jpeg-format" class="flex-1 cursor-pointer text-sm font-medium">
+          <Label for="jpeg-format" class="flex-1 cursor-pointer text-[11px] font-medium">
             JPEG
-            <span class="block text-[10px] text-muted-foreground font-normal">Compressed, smaller files</span>
+            <span class="block text-[10px] text-prop-label font-normal">Compressed, smaller files</span>
           </Label>
         </div>
         <div class="flex items-center space-x-2">
           <RadioGroupItem value="png" id="png-format" />
-          <Label for="png-format" class="flex-1 cursor-pointer text-sm font-medium">
+          <Label for="png-format" class="flex-1 cursor-pointer text-[11px] font-medium">
             PNG
-            <span class="block text-[10px] text-muted-foreground font-normal">Lossless, transparency</span>
+            <span class="block text-[10px] text-prop-label font-normal">Lossless, transparency</span>
           </Label>
         </div>
       </RadioGroup>
     </div>
 
     <!-- Export Range Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-3 bg-muted/20">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
       <div class="flex items-center justify-between mb-2">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
+        <h3 class="text-[11px] font-semibold text-prop-title select-none">
           Export Range
         </h3>
         <Badge variant="secondary" class="text-[10px] px-1.5 py-0 select-none">{{ rangeType === 'custom' ? `Pages ${range[0]}-${range[1]}` : 'Current' }}</Badge>
@@ -39,23 +37,23 @@
       <RadioGroup v-model="rangeType" class="space-y-2">
         <div class="flex items-center space-x-2">
           <RadioGroupItem value="current" id="range-current" />
-          <Label for="range-current" class="flex-1 cursor-pointer text-sm font-medium">
+          <Label for="range-current" class="flex-1 cursor-pointer text-[11px] font-medium">
             Current Page
-            <span class="block text-[10px] text-muted-foreground font-normal">Export only the active page</span>
+            <span class="block text-[10px] text-prop-label font-normal">Export only the active page</span>
           </Label>
         </div>
         <div class="flex items-center space-x-2">
           <RadioGroupItem value="all" id="range-all" />
-          <Label for="range-all" class="flex-1 cursor-pointer text-sm font-medium">
+          <Label for="range-all" class="flex-1 cursor-pointer text-[11px] font-medium">
             All Pages
-            <span class="block text-[10px] text-muted-foreground font-normal">Export every page as separate files</span>
+            <span class="block text-[10px] text-prop-label font-normal">Export every page as separate files</span>
           </Label>
         </div>
         <div class="flex items-center space-x-2">
           <RadioGroupItem value="custom" id="range-custom" />
-          <Label for="range-custom" class="flex-1 cursor-pointer text-sm font-medium">
+          <Label for="range-custom" class="flex-1 cursor-pointer text-[11px] font-medium">
             Custom Range
-            <span class="block text-[10px] text-muted-foreground font-normal">Select specific page range</span>
+            <span class="block text-[10px] text-prop-label font-normal">Select specific page range</span>
           </Label>
         </div>
       </RadioGroup>
@@ -64,13 +62,13 @@
       <Transition name="fade">
         <div v-if="rangeType === 'custom'" class="space-y-2 pt-2 border-t border-border/30">
           <div class="flex justify-between items-center">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Page Range</Label>
-            <span class="text-xs font-mono bg-primary/10 px-2 py-1 rounded">
+            <Label class="text-[11px] font-medium">Page Range</Label>
+            <span class="text-[11px] font-mono bg-prop-box px-2 py-1 rounded">
               {{ range[0] }} - {{ range[1] }}
             </span>
           </div>
           <Slider v-model="range" :min="1" :max="templates.length" :step="1" class="w-full" />
-          <div class="flex justify-between text-[10px] text-muted-foreground">
+          <div class="flex justify-between text-[10px] text-prop-label">
             <span>Page 1</span>
             <span>Page {{ templates.length }}</span>
           </div>
@@ -79,10 +77,9 @@
     </div>
 
     <!-- Quality & Resolution Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-3 bg-muted/20">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
       <div class="flex items-center justify-between mb-2">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
+        <h3 class="text-[11px] font-semibold text-prop-title select-none">
           Quality & Resolution
         </h3>
       </div>
@@ -91,11 +88,11 @@
         <!-- Quality Slider -->
         <div class="space-y-1">
           <div class="flex justify-between items-center">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Quality</Label>
+            <Label class="text-[11px] font-medium">Quality</Label>
             <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{{ (qualityArray[0] / 10).toFixed(1) }}</Badge>
           </div>
           <Slider v-model="qualityArray" :min="0" :max="10" :step="1" class="w-full" />
-          <div class="flex justify-between text-[10px] text-muted-foreground">
+          <div class="flex justify-between text-[10px] text-prop-label">
             <span>Low</span>
             <span>High</span>
           </div>
@@ -103,27 +100,27 @@
 
         <!-- DPI Selection -->
         <div class="space-y-2">
-          <Label class="text-[10px] font-bold uppercase tracking-wide">Resolution (DPI)</Label>
+          <Label class="text-[11px] font-medium">Resolution (DPI)</Label>
           <RadioGroup v-model.number="dpiType" class="grid grid-cols-3 gap-2">
             <div class="flex items-center space-x-2">
               <RadioGroupItem :value="72" id="dpi72" />
-              <Label for="dpi72" class="flex-1 cursor-pointer text-xs text-center font-medium">
+              <Label for="dpi72" class="flex-1 cursor-pointer text-[11px] text-center font-medium">
                 72 DPI
-                <span class="block text-[9px] text-muted-foreground font-normal">Screen</span>
+                <span class="block text-[9px] text-prop-label font-normal">Screen</span>
               </Label>
             </div>
             <div class="flex items-center space-x-2">
               <RadioGroupItem :value="150" id="dpi150" />
-              <Label for="dpi150" class="flex-1 cursor-pointer text-xs text-center font-medium">
+              <Label for="dpi150" class="flex-1 cursor-pointer text-[11px] text-center font-medium">
                 150 DPI
-                <span class="block text-[9px] text-muted-foreground font-normal">Web</span>
+                <span class="block text-[9px] text-prop-label font-normal">Web</span>
               </Label>
             </div>
             <div class="flex items-center space-x-2">
               <RadioGroupItem :value="300" id="dpi300" />
-              <Label for="dpi300" class="flex-1 cursor-pointer text-xs text-center font-medium">
+              <Label for="dpi300" class="flex-1 cursor-pointer text-[11px] text-center font-medium">
                 300 DPI
-                <span class="block text-[9px] text-muted-foreground font-normal">Print</span>
+                <span class="block text-[9px] text-prop-label font-normal">Print</span>
               </Label>
             </div>
           </RadioGroup>
@@ -132,10 +129,9 @@
     </div>
 
     <!-- Advanced Options Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-3 bg-muted/20">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
       <div class="flex items-center justify-between mb-2">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
+        <h3 class="text-[11px] font-semibold text-prop-title select-none">
           Advanced Options
         </h3>
       </div>
@@ -143,8 +139,8 @@
       <div class="space-y-2">
         <div class="flex items-center justify-between p-2 rounded border border-border/30 bg-background/50 hover:bg-background/80 transition-colors">
           <div class="flex flex-col gap-0.5">
-            <Label class="text-xs font-semibold cursor-pointer">Ignore Bleeds</Label>
-            <span class="text-[10px] text-muted-foreground">Remove edge marks and bleed areas</span>
+            <Label class="text-[11px] font-semibold cursor-pointer">Ignore Bleeds</Label>
+            <span class="text-[10px] text-prop-label">Remove edge marks and bleed areas</span>
           </div>
           <Switch v-model:checked="ignoreClip" />
         </div>
@@ -152,10 +148,10 @@
     </div>
 
     <!-- Export Info & Action -->
-    <div class="space-y-2 border border-border/50 rounded-md p-3 bg-muted/20">
-      <div class="text-[10px] space-y-1 text-muted-foreground">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
+      <div class="text-[10px] space-y-1 text-prop-label">
         <div class="flex items-center gap-1.5">
-          <span class="w-4 h-4 flex items-center justify-center bg-primary/10 rounded text-[8px] font-bold">ℹ</span>
+          <span class="w-4 h-4 flex items-center justify-center bg-prop-box rounded text-[8px] font-bold">ℹ</span>
           <span>Files will be saved with timestamp and format extension</span>
         </div>
       </div>

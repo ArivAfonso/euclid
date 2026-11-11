@@ -1,15 +1,15 @@
 <template>
-  <section class="space-y-2">
-    <div v-for="(group, groupIndex) in groups" :key="group.type" class="space-y-1.5">
-      <h3 class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground select-none">
+  <section class="space-y-1">
+    <div v-for="(group, groupIndex) in groups" :key="group.type" class="space-y-0.5">
+      <h4 class="flex h-6 items-center text-[11px] text-prop-label select-none">
         {{ group.type }}
-      </h3>
-      <div class="grid grid-cols-6 gap-1">
+      </h4>
+      <div class="grid grid-cols-6 gap-0.5">
         <button
           v-for="(line, lineIndex) in group.children"
           :key="lineIndex"
           type="button"
-          class="group flex aspect-square items-center justify-center rounded-md border border-border/50 bg-muted/30 text-foreground transition-all hover:border-primary hover:bg-primary/10 hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          :class="ICON_CELL_CLASS"
           @click="selectLine(line)"
         >
           <svg
@@ -18,7 +18,7 @@
             width="20"
             height="20"
             :viewBox="line.icon.viewBox"
-            class="text-muted-foreground transition-colors group-hover:text-primary"
+            class="shrink-0"
           >
             <path
               :d="line.icon.d"
@@ -35,7 +35,7 @@
             overflow="visible"
             width="20"
             height="20"
-            class="text-muted-foreground transition-colors group-hover:text-primary"
+            class="shrink-0"
           >
             <defs>
               <LinePointMarker
@@ -74,6 +74,7 @@
 </template>
 
 <script lang="ts" setup>
+import { ICON_CELL_CLASS } from '@/components/PropertyPanel'
 import type { PropType } from 'vue'
 import type { LinePoolItem } from '@/types/elements'
 import { PathLineLibs, type PresetLine } from '@/configs/lines'

@@ -14,7 +14,7 @@ test.describe('settings & theme', () => {
     await openSeededProject(page, buildProject())
     const dialog = await openSettings(page)
 
-    await dialog.getByRole('switch').first().click()
+    await dialog.getByRole('radio', { name: 'Dark' }).click()
 
     await expect
       .poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))
@@ -26,7 +26,7 @@ test.describe('settings & theme', () => {
     await openSeededProject(page, buildProject())
     const dialog = await openSettings(page)
 
-    await dialog.getByRole('switch').first().click()
+    await dialog.getByRole('radio', { name: 'Dark' }).click()
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toBeHidden()
 
@@ -44,17 +44,31 @@ test.describe('settings & theme', () => {
 
     await dialog.getByRole('tab', { name: 'Canvas' }).click()
 
-    await expect(dialog.getByText('Measurement Unit')).toBeVisible()
-    await expect(dialog.getByText('Show Grid')).toBeVisible()
-    await expect(dialog.getByText('Snap to Grid')).toBeVisible()
+    await expect(dialog.getByText('Measurement unit')).toBeVisible()
+    await expect(dialog.getByText('Show grid', { exact: true })).toBeVisible()
+
+    await dialog.getByRole('tab', { name: 'Guides & Snapping' }).click()
+    await expect(dialog.getByText('Snap to grid', { exact: true })).toBeVisible()
   })
 
   test('exposes the auto-save preference', async ({ page }) => {
     await openSeededProject(page, buildProject())
     const dialog = await openSettings(page)
 
-    await expect(dialog.getByText('Auto Save')).toBeVisible()
-    // Dark Mode + Auto Save at minimum
-    await expect(dialog.getByRole('switch')).toHaveCount(2)
+    await expect(dialog.getByText('Auto save', { exact: true })).toBeVisible()
+    // The theme is picked with cards, so Auto Save is the General section's only switch
+    await expect(dialog.getByRole('switch')).toHaveCount(1)
+  })
+
+  test('exposes the bubble menu preference', async ({ page }) => {
+    await openSeededProject(page, buildProject())
+    const dialog = await openSettings(page)
+
+    await dialog.getByRole('tab', { name: 'Overlays' }).click()
+    const toggle = dialog.getByRole('switch', { name: 'Bubble menu' })
+    await expect(toggle).toBeChecked()
+
+    await toggle.click()
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('showBubbleMenu'))).toBe('false')
   })
 })

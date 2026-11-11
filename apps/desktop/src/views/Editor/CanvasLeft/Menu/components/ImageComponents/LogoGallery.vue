@@ -1,69 +1,52 @@
 <template>
-  <div class="h-full flex flex-col">
-    <!-- Search Section -->
-    <div class="border-b border-border/50 px-3 py-2.5 space-y-2">
-      <!-- Color Theme Toggle -->
-      <div class="flex gap-2 items-center">
-        <span class="text-xs text-muted-foreground font-medium">Color:</span>
-        <div class="flex gap-1">
-          <button
-            v-for="theme in ['brand', 'black', 'white']"
-            :key="theme"
-            :class="[
-              'px-2 py-1 text-xs rounded border transition-colors',
-              colorTheme === theme
-                ? 'border-primary bg-primary/10 text-foreground'
-                : 'border-border text-muted-foreground hover:text-foreground'
-            ]"
-            @click="colorTheme = theme as any"
-          >
-            {{ theme.charAt(0).toUpperCase() + theme.slice(1) }}
-          </button>
-        </div>
-      </div>
+  <div class="flex h-full flex-col">
+    <div :class="PANEL_BAR_CLASS">
+      <PropSearch v-model="searchQuery" placeholder="Search company logos" />
+    </div>
 
-      <!-- Search input -->
-      <div class="relative">
-        <Search class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          v-model="searchQuery"
-          placeholder="Search company logos..."
-          class="h-8 pl-9 text-xs"
-        />
+    <!-- The color logos are added in -->
+    <div class="flex shrink-0 items-center gap-2 border-b border-prop-divider px-4 py-2">
+      <span class="text-[11px] text-prop-label select-none">Color</span>
+      <div :class="SEGMENTED_CLASS" class="flex-1" role="radiogroup" aria-label="Logo color">
+        <button
+          v-for="theme in THEMES"
+          :key="theme.value"
+          type="button"
+          role="radio"
+          :aria-checked="colorTheme === theme.value"
+          :data-active="colorTheme === theme.value || undefined"
+          :class="SEGMENT_CLASS"
+          @click="colorTheme = theme.value"
+        >{{ theme.label }}</button>
       </div>
     </div>
 
     <!-- Logo grid -->
-    <div class="flex-1 overflow-y-auto px-3 py-3" ref="scrollContainer">
-      <div class="logo-grid">
-        <div v-if="loading" class="flex items-center justify-center py-12">
-          <svg class="animate-spin h-5 w-5 text-muted-foreground" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
-        </div>
-        <div 
-          class="logo-item" 
-          v-for="logo in filteredLogos" 
+    <div ref="scrollContainer" class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <div v-if="loading" class="flex justify-center pb-3">
+        <Loader2 class="h-4 w-4 animate-spin text-prop-icon" />
+      </div>
+      <div class="grid grid-cols-4 gap-1">
+        <button
+          v-for="logo in filteredLogos"
           :key="logo.slug"
-          @click="createLogo(logo)"
+          type="button"
+          class="logo-item flex min-w-0 flex-col items-center gap-1 rounded-[5px] p-1 text-prop-label transition-colors hover:bg-prop-hover hover:text-prop-value focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-prop-border-strong"
           :title="logo.title"
+          @click="createLogo(logo)"
         >
-          <div class="logo-wrapper">
-            <div 
-              class="logo-svg" 
-              :style="getSvgStyle(logo)"
-              v-html="logo.svg"
-            ></div>
-          </div>
-          <div class="logo-title">
-            {{ logo.title }}
-          </div>
-        </div>
+          <!-- On a backdrop the chosen color shows up on -->
+          <span class="flex aspect-square w-full items-center justify-center rounded-[5px] p-2.5" :class="TILE_BACKDROPS[colorTheme]">
+            <span class="logo-svg flex h-full w-full items-center justify-center text-black" :style="getSvgStyle(logo)" v-html="logo.svg"></span>
+          </span>
+          <span class="w-full truncate text-center text-[10px] leading-3">{{ logo.title }}</span>
+        </button>
       </div>
 
-      <!-- Empty state -->
-      <div v-if="filteredLogos.length === 0 && !loading" class="text-center py-8 text-muted-foreground text-sm">
-        <p v-if="searchQuery">No logos found matching "{{ searchQuery }}"</p>
-        <p v-else>Start typing to search for company logos</p>
-      </div>
+      <p v-if="filteredLogos.length === 0 && !loading" class="py-6 text-center" :class="HINT_CLASS">
+        <template v-if="searchQuery">No logos match "{{ searchQuery }}".</template>
+        <template v-else>Start typing to search for company logos.</template>
+      </p>
     </div>
   </div>
 </template>
@@ -71,15 +54,29 @@
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
 import * as simpleIcons from 'simple-icons'
-import { Input } from '@/components/ui/input'
-import { Search } from 'lucide-vue-next'
+import { Loader2 } from 'lucide-vue-next'
+import { HINT_CLASS, PANEL_BAR_CLASS, PropSearch, SEGMENTED_CLASS, SEGMENT_CLASS } from '@/components/PropertyPanel'
 import useCanvas from '@/views/Canvas/useCanvas'
 import { loadSVGFromString, Group } from 'fabric'
 
 const scrollContainer = ref<HTMLDivElement>()
 const loading = ref(false)
 const searchQuery = ref('')
-const colorTheme = ref<'brand' | 'black' | 'white'>('brand')
+type LogoTheme = 'brand' | 'black' | 'white'
+const colorTheme = ref<LogoTheme>('brand')
+
+const THEMES: { value: LogoTheme; label: string }[] = [
+  { value: 'brand', label: 'Brand' },
+  { value: 'black', label: 'Black' },
+  { value: 'white', label: 'White' },
+]
+
+/** Behind each preview, so black and white logos stay visible in both themes */
+const TILE_BACKDROPS: Record<LogoTheme, string> = {
+  brand: 'bg-prop-box',
+  black: 'bg-neutral-100',
+  white: 'bg-neutral-800',
+}
 
 interface SimpleIcon {
   title: string
@@ -227,73 +224,14 @@ const createLogo = async (logo: LogoItem) => {
 </script>
 
 <style scoped>
-.logo-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-  gap: 12px;
-}
-
-.logo-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: transform 0.2s;
-}
-
-.logo-item:hover {
-  transform: scale(1.05);
-}
-
-.logo-wrapper {
-  width: 100%;
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: hsl(var(--muted));
-  border-radius: 8px;
-  padding: 12px;
-  transition: all 0.2s;
-}
-
-.logo-item:hover .logo-wrapper {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
-.logo-svg {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .logo-svg :deep(svg) {
   width: 100%;
   height: 100%;
-  object-fit: contain;
 }
 
 .logo-svg :deep(svg *) {
   stroke: currentColor !important;
   fill: currentColor !important;
   stroke-width: 0.5px !important;
-}
-
-.logo-title {
-  font-size: 10px;
-  text-align: center;
-  color: hsl(var(--muted-foreground));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  width: 100%;
-  max-width: 100%;
-}
-
-.logo-item:hover .logo-title {
-  color: hsl(var(--foreground));
 }
 </style>

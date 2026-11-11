@@ -1,7 +1,81 @@
 <template>
-  <div class="text-xs" :class="wide ? 'grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] items-start gap-3' : 'space-y-3'">
-    <template v-if="meta.shape === 'table'">
+  <div class="text-xs" :class="layoutClass">
+    <!-- The sidebar's Layout card: two compact rows instead of chip lists -->
+    <div v-if="meta.shape === 'table' && bare && inPanel" class="space-y-2">
+      <div class="grid grid-cols-2 gap-2">
+        <PropField label="Labels" :icon="Tag">
+          <PropSelect
+            class="w-full"
+            aria-label="Labels come from"
+            :model-value="String(spec.selection.labelColumn)"
+            :options="labelOptions"
+            @update:model-value="(v) => setLabel(Number(v))"
+          />
+        </PropField>
+        <PropField v-if="spec.kind !== 'parallel'" label="Series from" :icon="Layers">
+          <div :class="SEGMENTED_CLASS" class="w-full" role="radiogroup" aria-label="Series are">
+            <button
+              v-for="option in SERIES_FROM"
+              :key="option.label"
+              type="button"
+              role="radio"
+              :aria-checked="spec.selection.seriesInRows === option.rows"
+              :data-active="spec.selection.seriesInRows === option.rows || undefined"
+              :class="SEGMENT_CLASS"
+              @click="setSeriesInRows(option.rows)"
+            >{{ option.label }}</button>
+          </div>
+        </PropField>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <PropField label="Series" :icon="ChartColumn">
+          <PickDropdown
+            aria-label="Series shown"
+            :items="seriesItems"
+            @toggle="(i, on) => toggle(seriesInRows ? 'rows' : 'columns', i, on)"
+            @all="(on) => setAll(seriesInRows ? 'rows' : 'columns', on)"
+          />
+        </PropField>
+        <PropField label="Categories" :icon="ListChecks">
+          <PickDropdown
+            aria-label="Categories shown"
+            :items="categoryItems"
+            @toggle="(i, on) => toggle(categoryAxis, i, on)"
+            @all="(on) => setAll(categoryAxis, on)"
+          />
+        </PropField>
+      </div>
+    </div>
+
+    <template v-else-if="meta.shape === 'table'">
       <Block :bare="bare" :title="bare ? '' : 'Layout'">
+        <!-- The sidebar's fields: a filled dropdown and a segmented toggle -->
+        <template v-if="inPanel">
+          <PropField label="Labels" :icon="Tag">
+            <PropSelect
+              class="w-full"
+              aria-label="Labels come from"
+              :model-value="String(spec.selection.labelColumn)"
+              :options="labelOptions"
+              @update:model-value="(v) => setLabel(Number(v))"
+            />
+          </PropField>
+          <PropField v-if="spec.kind !== 'parallel'" label="Series from" :icon="Layers">
+            <div :class="SEGMENTED_CLASS" class="w-full" role="radiogroup" aria-label="Series are">
+              <button
+                v-for="option in SERIES_FROM"
+                :key="option.label"
+                type="button"
+                role="radio"
+                :aria-checked="spec.selection.seriesInRows === option.rows"
+                :data-active="spec.selection.seriesInRows === option.rows || undefined"
+                :class="SEGMENT_CLASS"
+                @click="setSeriesInRows(option.rows)"
+              >{{ option.label }}</button>
+            </div>
+          </PropField>
+        </template>
+        <template v-else>
         <div class="space-y-1">
           <Label class="flex items-center gap-1 text-[10px] text-muted-foreground"><Tag class="h-2.5 w-2.5" />Labels come from</Label>
           <Select :model-value="String(spec.selection.labelColumn)" @update:model-value="(v) => setLabel(Number(v))">
@@ -25,21 +99,22 @@
             <ToggleGroupItem value="rows" class="h-7 text-[11px]"><Rows3 class="mr-1 h-3 w-3" />Rows</ToggleGroupItem>
           </ToggleGroup>
         </div>
+        </template>
       </Block>
 
       <Block :bare="bare" :icon="ChartColumn" :title="seriesInRows ? 'Series (rows)' : 'Series (columns)'">
         <template #action>
-          <span class="text-[10px] font-mono text-muted-foreground">{{ seriesItems.filter((s) => s.included).length }}/{{ seriesItems.length }}</span>
+          <span class="font-mono text-[10px] tabular-nums text-prop-label">{{ seriesItems.filter((s) => s.included).length }}/{{ seriesItems.length }}</span>
         </template>
-        <p v-if="!seriesItems.length" class="text-[10px] text-muted-foreground">No numeric {{ seriesInRows ? 'rows' : 'columns' }} yet. Type numbers into the grid.</p>
+        <p v-if="!seriesItems.length" :class="HINT_CLASS">No numeric {{ seriesInRows ? 'rows' : 'columns' }} yet. Type numbers into the grid.</p>
         <ChipList v-else :items="seriesItems" @toggle="(i, on) => toggle(seriesInRows ? 'rows' : 'columns', i, on)" />
       </Block>
 
       <Block :bare="bare" :icon="ListChecks" :title="seriesInRows ? 'Categories (columns)' : 'Categories (rows)'">
         <template #action>
-          <div class="flex gap-1">
-            <Button variant="ghost" size="sm" class="h-6 px-1.5 text-[10px]" @click="setAll(categoryAxis, true)">All</Button>
-            <Button variant="ghost" size="sm" class="h-6 px-1.5 text-[10px]" @click="setAll(categoryAxis, false)">None</Button>
+          <div class="flex gap-0.5">
+            <button type="button" :class="ICON_BUTTON_CLASS" class="px-1.5" @click="setAll(categoryAxis, true)">All</button>
+            <button type="button" :class="ICON_BUTTON_CLASS" class="px-1.5" @click="setAll(categoryAxis, false)">None</button>
           </div>
         </template>
         <ChipList :items="categoryItems" @toggle="(i, on) => toggle(categoryAxis, i, on)" />
@@ -52,9 +127,9 @@
       </SettingsCard>
       <SettingsCard title="Rows">
         <template #action>
-          <div class="flex gap-1">
-            <Button variant="ghost" size="sm" class="h-6 px-1.5 text-[10px]" @click="setAll('rows', true)">All</Button>
-            <Button variant="ghost" size="sm" class="h-6 px-1.5 text-[10px]" @click="setAll('rows', false)">None</Button>
+          <div class="flex gap-0.5">
+            <button type="button" :class="ICON_BUTTON_CLASS" class="px-1.5" @click="setAll('rows', true)">All</button>
+            <button type="button" :class="ICON_BUTTON_CLASS" class="px-1.5" @click="setAll('rows', false)">None</button>
           </div>
         </template>
         <ChipList :items="rowChips" @toggle="(i, on) => toggle('rows', i, on)" />
@@ -66,11 +141,12 @@
 <script lang="ts" setup>
 import { computed, defineComponent, h, type Component, type PropType } from 'vue'
 import { ChartColumn, Columns3, Layers, ListChecks, Rows3, Tag } from 'lucide-vue-next'
-import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import SettingsCard from './SettingsCard.vue'
+import { HINT_CLASS, ICON_BUTTON_CLASS, PropField, PropSelect, SEGMENTED_CLASS, SEGMENT_CLASS, useCompactPanel } from '@/components/PropertyPanel'
+import PickDropdown from './PickDropdown.vue'
 import ChipList from './ChipList.vue'
 import type { ChartDataSelection, ChartSpec } from '@/utils/chart/types'
 import { CHART_KINDS } from '@/utils/chart/kinds'
@@ -195,6 +271,22 @@ const categoryItems = computed(() => {
 const setSelection = (patch: Partial<ChartDataSelection>) =>
   emit('update:spec', { ...props.spec, selection: { ...props.spec.selection, ...patch } })
 
+/** "Labels" options: every column, or none (the rows are numbered) */
+const labelOptions = computed(() => [
+  ...columnOptions.value.map((col) => ({ value: String(col.index), label: col.label })),
+  { value: '-1', label: 'None (number the rows)' },
+])
+
+const SERIES_FROM = [
+  { rows: false, label: 'Columns' },
+  { rows: true, label: 'Rows' },
+]
+
+const setSeriesInRows = (rows: boolean) => {
+  if (props.spec.selection.seriesInRows === rows) return
+  setSelection({ seriesInRows: rows, excludedRows: [], excludedColumns: [] })
+}
+
 const setLabel = (column: number) =>
   setSelection({ labelColumn: column, excludedColumns: props.spec.selection.excludedColumns.filter((c) => c !== column) })
 
@@ -212,4 +304,17 @@ const setAll = (axis: 'rows' | 'columns', include: boolean) => {
   const others = props.spec.selection[key].filter((i) => !indexes.includes(i))
   setSelection({ [key]: include ? others : [...others, ...indexes].sort((a, b) => a - b) })
 }
+
+// Flat sections in the right sidebar sit flush, without gaps between them
+const inPanel = useCompactPanel()
+
+/**
+ * Wide (the editor modal): the cards side by side. Flat sections sit flush in
+ * one row there, a hairline between them, like the sidebar's sections.
+ */
+const layoutClass = computed(() => {
+  if (props.wide && inPanel) return 'grid auto-cols-fr grid-flow-col divide-x divide-prop-divider'
+  if (props.wide) return 'grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] items-start gap-3'
+  return inPanel ? '' : 'space-y-3'
+})
 </script>

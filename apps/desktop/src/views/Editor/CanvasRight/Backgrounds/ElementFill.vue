@@ -1,350 +1,162 @@
 <template>
-  <div :class="embedded ? 'space-y-2' : 'space-y-2.5'">
-    <!-- Fill Type Section -->
-    <div :class="embedded ? 'space-y-2' : 'space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20'">
-      <div v-if="!embedded" class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Fill
-        </h3>
-      </div>
+  <!--
+    Fill, like Figma's: the element's own fill (solid, gradient, image or
+    grid, picked in its paint popover) with any stacked fill layers above it
+    (the top row paints on top). + adds the fill, then a layer; each row can
+    be hidden or removed.
+  -->
+  <PanelSection title="Fill" :empty="isEmpty" @add="addFill">
+    <template #actions>
+      <PropIconButton v-if="canAdd" :label="hasPrimary ? 'Add fill layer' : 'Add fill'" @click="addFill"><Plus /></PropIconButton>
+    </template>
 
-      <div class="grid grid-cols-2 gap-2">
-  <Select v-model="background.fillType" @update:model-value="(v) => changeBackgroundType(Number(v))">
-          <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-            <SelectValue placeholder="Fill type" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="item in BackgroundFillMode" :key="item.id" :value="item.id" class="text-xs py-1">
-              {{ item.name }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+    <!-- Stacked fill layers, topmost first -->
+    <PropLayerRow
+      v-for="layer in fillLayers"
+      :key="layer.id"
+      name="fill layer"
+      :visible="layer.visible !== false"
+      @toggle="updateLayer(layer.id, { visible: layer.visible === false })"
+      @remove="removeLayer(layer.id)"
+    >
+      <PropColor label="Fill layer" alpha :model-value="layer.fill" @update:model-value="(fill) => updateLayer(layer.id, { fill })" />
+    </PropLayerRow>
 
-        <!-- Solid Color -->
-        <Popover v-if="background.fillType === 0">
-          <PopoverTrigger as-child>
-                  <Button variant="outline" class="h-7 text-xs justify-start px-2 transition-all border-border/60 bg-background hover:bg-accent hover:text-accent-foreground">
-              <div class="flex items-center gap-2">
-                <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: solidFill }"></div>
-                <span class="text-xs font-mono">{{ toHex(solidFill) }}</span>
+    <!-- The element's own fill -->
+    <PropLayerRow v-if="hasPrimary" name="fill" :visible="!primaryHidden" @toggle="togglePrimary" @remove="removePrimary">
+      <PropColor
+        label="Fill"
+        :alpha="paintKind === 0"
+        :model-value="solidFill"
+        :swatch="paintSwatch"
+        :text="paintText"
+        @update:model-value="(color) => updateBackground({ color, fill: color })"
+      >
+        <template #popover>
+          <PropPopover :width="256">
+            <template #header>
+              <div :class="SEGMENTED_CLASS" class="w-[148px]" role="tablist" aria-label="Fill type">
+                <button
+                  v-for="option in FILL_TYPES"
+                  :key="option.value"
+                  type="button"
+                  role="tab"
+                  :class="SEGMENT_CLASS"
+                  :title="option.label"
+                  :aria-label="option.label"
+                  :aria-selected="paintKind === option.value"
+                  :data-active="paintKind === option.value || undefined"
+                  @click="selectFillType(option.value)"
+                ><component :is="option.icon" /></button>
               </div>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent class="w-[256px]" align="end">
-            <ColorPicker :modelValue="String(background.fill)" @update:modelValue="(color: string) => updateBackground({color: color, fill: color})" />
-          </PopoverContent>
-        </Popover>
+            </template>
 
-        <!-- Image Size -->
-  <Select v-else-if="background.fillType === 1" v-model="background.imageSize" @update:model-value="() => changeImageSize()">
-          <SelectTrigger class="h-7 text-[11px] border border-border/60 shadow-none hover:bg-accent">
-            <SelectValue placeholder="Size" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="item in BackgroundFillImageMode" :key="item.id" :value="item.id" class="text-xs py-1">
-              {{ item.name }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+            <!-- Solid -->
+            <ColorPicker v-if="paintKind === 0" :model-value="solidFill || '#ffffff'" @update:model-value="(color: string) => updateBackground({ color, fill: color })" />
 
-        <!-- Gradient Type -->
-  <Select v-else-if="background.fillType === 2" v-model="background.gradientType" @update:model-value="() => changeGradientType()">
-          <SelectTrigger class="h-7 text-[11px] border border-border/60 bg-background shadow-none hover:bg-accent">
-            <SelectValue placeholder="Type" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="item in BackgroundFillGradientMode" :key="item.id" :value="item.value" class="text-xs py-1">
-              {{ item.name }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-
-        <!-- Grid Mode -->
-  <Select v-else-if="background.fillType === 3" v-model="gridColorMode" @update:model-value="(v) => changeGridColorMode(String(v) as any)">
-          <SelectTrigger class="h-7 text-[11px] border border-border/60 bg-background shadow-none hover:bg-accent">
-            <SelectValue placeholder="Mode" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="item in BackgroundFillGridMode" :key="item.id" :value="item.value" class="text-xs py-1">
-              {{ item.name }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
-
-    <!-- Image Upload -->
-    <div v-if="background.fillType === 1" :class="embedded ? 'space-y-2' : 'space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20'">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Image
-        </h3>
-      </div>
-      
-      <FileInput @change="(files: FileList) => uploadBackgroundImage(files)">
-        <div class="relative group rounded-md border-2 border-dashed border-border hover:border-primary transition-all overflow-hidden bg-muted/30" style="padding-bottom: 56.25%;">
-          <div class="absolute inset-0 flex items-center justify-center" :style="background.imageURL ? { backgroundImage: `url(${background.imageURL})`, backgroundSize: 'contain', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' } : {}">
-            <div v-if="!background.imageURL" class="flex flex-col items-center gap-2 text-muted-foreground group-hover:text-primary transition-colors">
-              <ImagePlus class="h-8 w-8" />
-              <span class="text-xs font-medium">Click to upload</span>
-            </div>
-          </div>
-        </div>
-      </FileInput>
-    </div>
-
-    <!-- Gradient Fill -->
-    <div v-if="background.fillType === 2" :class="embedded ? 'space-y-2' : 'space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20'">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Gradient
-        </h3>
-        <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{{ background.gradientType }}</Badge>
-      </div>
-
-      <div class="grid grid-cols-3 gap-2 max-h-[200px] overflow-y-auto p-1">
-        <div v-for="(item, nameIndex) in GradientColorLibs" :key="nameIndex">
-          <button 
-            class="h-7 rounded-md border-2 transition-all hover:scale-105 hover:border-primary dark:border-gray-600/50 "
-            :class="background.gradientName === item.name ? 'border-primary ring-2 ring-primary/20' : 'border-border'"
-            @click.stop="changeGradientName(item.name)"
-          >
-            <GradientFill :name="item.name" :type="background.gradientType" :colors="item.colors" />
-          </button>
-        </div>
-      </div>
-
-      <Separator class="my-2" />
-
-      <!-- Opacity Slider -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
-          <span class="flex items-center gap-1"><Blend class="h-2.5 w-2.5" />Opacity</span>
-          <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ gradientOpacity }}</Badge>
-        </Label>
-        <SliderWithTicks 
-          :min="0" 
-          :max="1" 
-          :step="0.01" 
-          :model-value="[gradientOpacity]" 
-          @update:model-value="handleGradientOpacityUpdate"
-          class="py-1"
-        />
-      </div>
-
-      <!-- Angle Slider (Linear only) -->
-      <div v-if="background.gradientType === 'linear'" class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
-          <span class="flex items-center gap-1"><RotateCw class="h-2.5 w-2.5" />Angle</span>
-          <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ gradientRotate }}°</Badge>
-        </Label>
-        <SliderWithTicks 
-          :min="0" 
-          :max="360" 
-          :step="1" 
-          :model-value="[gradientRotate]" 
-          @update:model-value="handleGradientRotateUpdate"
-          class="py-1"
-        />
-      </div>
-
-      <!-- Offset X Slider -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
-          <span class="flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Offset X</span>
-          <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ gradientOffsetX.toFixed(2) }}</Badge>
-        </Label>
-        <SliderWithTicks 
-          :min="0" 
-          :max="1" 
-          :step="0.01" 
-          :model-value="[gradientOffsetX]" 
-          @update:model-value="handleGradientOffsetXUpdate"
-          class="py-1"
-        />
-      </div>
-
-      <!-- Offset Y Slider -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
-          <span class="flex items-center gap-1"><MoveVertical class="h-2.5 w-2.5" />Offset Y</span>
-          <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ gradientOffsetY.toFixed(2) }}</Badge>
-        </Label>
-        <SliderWithTicks 
-          :min="0" 
-          :max="1" 
-          :step="0.01" 
-          :model-value="[gradientOffsetY]" 
-          @update:model-value="handleGradientOffsetYUpdate"
-          class="py-1"
-        />
-      </div>
-
-      <Separator class="my-2" />
-
-      <!-- Color Stops -->
-      <div class="flex gap-1.5">
-        <div v-for="(item, index) in background.gradientColor" :key="index" class="flex-1">
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button variant="outline" class="h-8 w-full px-2 justify-start transition-all hover:bg-accent hover:text-accent-foreground">
-                <div class="flex items-center gap-2">
-                  <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: item.color || '#fff' }"></div>
-                  <span class="text-[10px] font-mono">{{ toHex(item.color || '#fff') }}</span>
+            <!-- Gradient -->
+            <template v-else-if="paintKind === 2">
+              <div :class="POPOVER_SECTION_CLASS">
+                <PropRow label="Type">
+                  <PropSelect
+                    aria-label="Gradient type"
+                    :model-value="background.gradientType"
+                    :options="GRADIENT_TYPE_OPTIONS"
+                    @update:model-value="(value) => { background.gradientType = String(value) as any; changeGradientType() }"
+                  />
+                </PropRow>
+                <PropRow v-if="background.gradientType === 'linear'" label="Angle">
+                  <PropNumber
+                    :icon="AngleIcon"
+                    title="Angle"
+                    suffix="°"
+                    :min="0"
+                    :max="360"
+                    :model-value="gradientRotate"
+                    @update:model-value="handleGradientRotateUpdate"
+                  />
+                </PropRow>
+                <div class="grid max-h-[84px] grid-cols-8 gap-1 overflow-y-auto p-px">
+                  <button
+                    v-for="item in GradientColorLibs"
+                    :key="item.name"
+                    type="button"
+                    :title="item.name"
+                    :aria-label="'Gradient ' + item.name"
+                    class="aspect-square rounded-[4px] ring-1 ring-inset ring-black/10 transition-transform hover:scale-110 focus-visible:outline-none dark:ring-white/10"
+                    :class="background.gradientName === item.name && 'outline outline-[1.5px] outline-offset-1 outline-prop-value'"
+                    :style="{ background: gradientCss(item.colors, background.gradientType) }"
+                    @click.stop="changeGradientName(item.name)"
+                  />
                 </div>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-[256px]" align="end">
-              <ColorPicker :modelValue="item.color" @update:modelValue="(color: string) => updateGradientBackground(index, color)" />
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
-    </div>
+              </div>
+              <div :class="POPOVER_SECTION_CLASS">
+                <PropRow
+                  v-for="(item, index) in background.gradientColor"
+                  :key="index"
+                  :label="'Stop ' + Math.round(item.offset * 100) + '%'"
+                >
+                  <PropColor :label="'Color stop ' + (index + 1)" :model-value="item.color" @update:model-value="(color) => updateGradientBackground(index, color)" />
+                </PropRow>
+                <PropRow label="Offset">
+                  <PropNumber prefix="X" title="Horizontal offset" suffix="%" :min="0" :max="100" :model-value="Math.round(gradientOffsetX * 100)" @update:model-value="(value) => handleGradientOffsetXUpdate(value / 100)" />
+                  <PropNumber prefix="Y" title="Vertical offset" suffix="%" :min="0" :max="100" :model-value="Math.round(gradientOffsetY * 100)" @update:model-value="(value) => handleGradientOffsetYUpdate(value / 100)" />
+                </PropRow>
+              </div>
+            </template>
 
-  <!-- Grid Fill -->
-    <div v-if="background.fillType === 3" :class="embedded ? 'space-y-2' : 'space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20'">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Grid Fill
-        </h3>
-      </div>
+            <!-- Image -->
+            <div v-else-if="paintKind === 1" :class="POPOVER_SECTION_CLASS">
+              <FileInput class="block" @change="(files: FileList) => uploadBackgroundImage(files)">
+                <button
+                  type="button"
+                  class="bg-checker group relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-[5px] bg-cover bg-center ring-1 ring-inset ring-black/10 dark:ring-white/15"
+                  :style="background.imageURL ? { backgroundImage: 'url(' + background.imageURL + ')' } : {}"
+                  :aria-label="background.imageURL ? 'Replace fill image' : 'Upload fill image'"
+                >
+                  <span
+                    class="flex items-center gap-1.5 rounded-[5px] bg-prop-popover/90 px-2 py-1 text-[11px] text-prop-value shadow-sm transition-opacity group-hover:opacity-100"
+                    :class="background.imageURL ? 'opacity-0' : 'opacity-100'"
+                  >
+                    <ImagePlus class="h-3.5 w-3.5" />{{ background.imageURL ? 'Replace image' : 'Upload image' }}
+                  </span>
+                </button>
+              </FileInput>
+              <PropRow label="Size">
+                <PropSelect
+                  aria-label="Image size"
+                  :model-value="background.imageSize"
+                  :options="IMAGE_SIZE_OPTIONS"
+                  @update:model-value="(value) => { background.imageSize = value as BackgroundElement['imageSize']; changeImageSize() }"
+                />
+              </PropRow>
+            </div>
 
-      <!-- Strength Slider -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
-          <span class="flex items-center gap-1"><GripHorizontal class="h-2.5 w-2.5" />Strength</span>
-          <span class="text-muted-foreground font-mono">{{ gridStrengthRef.toFixed(2) }}</span>
-        </Label>
-        <SliderWithTicks 
-          :model-value="[gridStrengthRef]"
-          @update:model-value="(v) => changeGridStrength(v)"
-          :min="0"
-          :max="1"
-          :step="0.01"
-          class="py-1"
-        />
-      </div>
-
-      <!-- Variance Slider -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
-          <span class="flex items-center gap-1"><GitCompare class="h-2.5 w-2.5" />Variance</span>
-          <span class="text-muted-foreground font-mono">{{ gridVarianceRef.toFixed(2) }}</span>
-        </Label>
-        <SliderWithTicks 
-          :model-value="[gridVarianceRef]"
-          @update:model-value="(v) => changeGridVariance(v)"
-          :min="0"
-          :max="1"
-          :step="0.01"
-          class="py-1"
-        />
-      </div>
-
-      <!-- Size Slider -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center justify-between">
-          <span class="flex items-center gap-1"><Maximize class="h-2.5 w-2.5" />Size</span>
-          <span class="text-muted-foreground font-mono">{{ gridSizeRef.toFixed(2) }}</span>
-        </Label>
-        <SliderWithTicks 
-          :model-value="[gridSizeRef]"
-          @update:model-value="(v) => changeGridSize(v)"
-          :min="0.1"
-          :max="0.25"
-          :step="0.01"
-          class="py-1"
-        />
-      </div>
-
-      <Separator class="my-2" />
-
-      <!-- Random Button -->
-      <Button variant="outline" class="w-full h-7 text-[10px]" @click="generateGridBackgroundRandom">
-        <Shuffle class="w-3 h-3 mr-1" />
-        Random
-      </Button>
-
-      <!-- Color Select / Customize Toggle -->
-      <div class="flex gap-1">
-        <Button 
-          :variant="isGridLibData ? 'secondary' : 'outline'" 
-          :class="['flex-1 text-[10px] h-6 px-2', isGridLibData ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
-          @click="isGridLibData = true"
-        >
-          Color Select
-        </Button>
-        <Button 
-          :variant="!isGridLibData ? 'secondary' : 'outline'" 
-          :class="['flex-1 text-[10px] h-6 px-2', !isGridLibData ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
-          @click="isGridLibData = false"
-        >
-          Customize
-        </Button>
-        <Button 
-          v-if="isGridLibData" 
-          variant="outline" 
-          class="h-6 w-6 p-0 flex-shrink-0 text-muted-foreground" 
-          @click="generateGridBackgroundRandColor"
-          title="Random Colors"
-        >
-          <Shuffle class="w-3 h-3" />
-        </Button>
-        <Button 
-          v-else 
-          variant="outline" 
-          class="h-6 w-6 p-0 flex-shrink-0 text-muted-foreground" 
-          @click="showGridColorSelf"
-          title="Add Custom Colors"
-        >
-          <ImagePlus class="w-3 h-3" />
-        </Button>
-      </div>
-
-      <!-- Color Library -->
-      <div v-if="isGridLibData" class="space-y-1.5 max-h-[150px] overflow-y-auto">
-        <div 
-          v-for="(item, index) in GridColorLibs" 
-          :key="index"
-          class="flex gap-1 cursor-pointer hover:opacity-80 transition-opacity"
-          @click="changeGridColor(item.color)"
-        >
-          <div 
-            v-for="color in item.color" 
-            :key="color" 
-            class="flex-1 h-6 rounded border border-border/50 hover:border-primary transition-colors"
-            :style="{ backgroundColor: color }"
-          ></div>
-        </div>
-      </div>
-
-      <!-- Recent Custom Colors -->
-      <div v-else class="space-y-1.5 max-h-[150px] overflow-y-auto">
-        <div 
-          v-for="(item, index) in gridColorRecent" 
-          :key="index"
-          v-if="item.length > 0"
-          class="flex gap-1 cursor-pointer hover:opacity-80 transition-opacity"
-          @click="changeGridColor(item)"
-        >
-          <div 
-            v-for="color in item" 
-            :key="color" 
-            class="flex-1 h-6 rounded border border-border/50 hover:border-primary transition-colors"
-            :style="{ backgroundColor: color }"
-          ></div>
-        </div>
-      </div>
-    </div>
-
+            <!-- Generated grid -->
+            <div v-else-if="paintKind === 3" :class="POPOVER_SECTION_CLASS">
+              <GridFillControls
+                :mode="gridColorMode"
+                :strength="gridStrengthRef"
+                :variance="gridVarianceRef"
+                :size="gridSizeRef"
+                :recent="gridColorRecent"
+                @update:mode="changeGridColorMode"
+                @update:strength="changeGridStrength"
+                @update:variance="changeGridVariance"
+                @update:size="changeGridSize"
+                @pick="changeGridColor"
+                @randomize="generateGridBackgroundRandom"
+                @random-colors="generateGridBackgroundRandColor"
+                @add-custom="showGridColorSelf"
+              />
+            </div>
+          </PropPopover>
+        </template>
+      </PropColor>
+    </PropLayerRow>
 
     <GridFill v-model:visible="gridColorDialog" @close="hideGridColorSelf" @save="saveGridColorSelf"></GridFill>
-  </div>
+  </PanelSection>
 </template>
 
 <script lang="ts" setup>
@@ -365,33 +177,36 @@ import { getImageDataURL } from "@/utils/image";
 import trianglify from "@/plugins/trianglify/trianglify";
 import useCanvas from "@/views/Canvas/useCanvas";
 import GridFill from "./GridFill.vue";
-import GradientFill from "./GradientFill.vue";
+import GridFillControls from "./GridFillControls.vue";
+import type { ColorStop } from "@/types/elements";
+import {
+  PanelSection, PropRow, PropNumber, PropColor, PropSelect, PropIconButton, PropPopover, PropLayerRow, AngleIcon, SolidFillIcon, GradientFillIcon,
+  SEGMENTED_CLASS, SEGMENT_CLASS, POPOVER_SECTION_CLASS,
+} from "@/components/PropertyPanel";
 import ColorPicker from "@/components/ColorPicker/index.vue";
-import { toHex } from "@/utils/color";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import SliderWithTicks from "@/components/ui/slider/SliderWithTicks.vue";
-import { Separator } from "@/components/ui/separator";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
-} from "@/components/ui/select";
-import { 
-  Popover, 
-  PopoverContent, 
-  PopoverTrigger 
-} from "@/components/ui/popover";
-import { 
-  Tooltip, 
-  TooltipContent, 
-  TooltipProvider, 
-  TooltipTrigger 
-} from "@/components/ui/tooltip";
-import { Paintbrush, ImagePlus, Shuffle, RotateCw, MoveHorizontal, MoveVertical, GripHorizontal, GitCompare, Maximize, Blend } from "lucide-vue-next";
+import { Grid3x3, Image as ImageIcon, ImagePlus, Plus } from "lucide-vue-next";
+import useRichText from "@/hooks/useRichText";
+import {
+  EFFECT_FILL, supportsPaintLayer, isPaintHidden, hiddenPaint, hidePaint, showPaint, dropHiddenPaint,
+} from "@/extension/effects/paintLayers";
+import { useLayerElement, newFillLayer, isTextElement } from "../Components/layers";
+
+/** Fill types, in the order of the paint popover's tabs (ids match BackgroundFillMode) */
+const FILL_TYPES = [
+  { value: 0, label: "Solid", icon: SolidFillIcon },
+  { value: 2, label: "Gradient", icon: GradientFillIcon },
+  { value: 1, label: "Image", icon: ImageIcon },
+  { value: 3, label: "Grid", icon: Grid3x3 },
+];
+
+const IMAGE_SIZE_OPTIONS = BackgroundFillImageMode.map((item) => ({ label: item.name, value: item.id }));
+const GRADIENT_TYPE_OPTIONS = BackgroundFillGradientMode.map((item) => ({ label: item.name.replace(/\s*Gradient$/, ""), value: item.value }));
+
+const gradientCss = (stops: ColorStop[], type?: string) => {
+  const list = stops.map((stop) => `${stop.color} ${stop.offset * 100}%`).join(", ");
+  if (type === "radial") return `radial-gradient(circle, ${list})`;
+  return `linear-gradient(90deg, ${list})`;
+};
 
 defineProps<{
   embedded?: boolean
@@ -402,7 +217,6 @@ const templatesStore = useTemplatesStore();
 const { canvasObject } = storeToRefs(mainStore);
 
 // Gradient offsets
-const gradientOpacity = ref(1);
 const gradientRotate = ref(0);
 const gradientOffsetX = ref(0);
 const gradientOffsetY = ref(0);
@@ -435,7 +249,6 @@ watch(gridColorRecent, () => {
 );
 
 const handleElement = computed(() => {
-  gradientOpacity.value = canvasObject.value?.opacity ?? 1
   // canvasObject.value.fill can be string | Pattern | Gradient - narrow before accessing props
   const fill = (canvasObject.value as any)?.fill
   if (fill && typeof fill !== 'string') {
@@ -475,6 +288,90 @@ const solidFill = computed(() => {
   if (typeof f === 'string') return f
   return (background.value as any).color || '#ffffff'
 })
+
+// ─── The fill list: own fill + stacked fill layers ───
+
+const { layersOf, redraw, addLayer, updateLayer, removeLayer } = useLayerElement();
+const rich = useRichText();
+
+/** Fill layers, topmost first (they paint in list order, the last on top) */
+const fillLayers = computed(() => [...layersOf(EFFECT_FILL)].reverse());
+const canStack = computed(() => supportsPaintLayer(canvasObject.value, "fill"));
+
+const primaryHidden = computed(() => isPaintHidden(canvasObject.value, "fill"));
+const isNoFill = (fill: unknown) => !fill || fill === "transparent";
+const hasPrimary = computed(() => !!canvasObject.value && (primaryHidden.value || !isNoFill((canvasObject.value as any).fill)));
+const isEmpty = computed(() => !hasPrimary.value && fillLayers.value.length === 0);
+const canAdd = computed(() => !hasPrimary.value || canStack.value);
+
+/** What the own fill is: 0 solid, 1 image, 2 gradient, 3 grid */
+const paintKind = computed(() => {
+  const fill = primaryHidden.value ? hiddenPaint(canvasObject.value, "fill") : (canvasObject.value as any)?.fill;
+  const type = Number(background.value.fillType ?? 0);
+  // A gradient / pattern that came without fill settings (imported ...) still shows as one
+  if (type === 0 && fill && typeof fill === "object") return (fill as any).colorStops ? 2 : 1;
+  return type;
+});
+
+const paintSwatch = computed(() => {
+  if (paintKind.value === 2) {
+    const fill = (primaryHidden.value ? hiddenPaint(canvasObject.value, "fill") : (canvasObject.value as any)?.fill) as any;
+    const stops = (background.value.gradientColor as ColorStop[] | undefined) ?? fill?.colorStops;
+    return stops?.length ? gradientCss(stops, background.value.gradientType) : undefined;
+  }
+  if (paintKind.value === 1 && background.value.imageURL) return `center / cover url(${background.value.imageURL})`;
+  if (paintKind.value === 3 && background.value.gaidImageURL) return `center / cover url(${background.value.gaidImageURL})`;
+  return undefined;
+});
+
+const paintText = computed(() => {
+  if (paintKind.value === 2) return background.value.gradientType === "radial" ? "Radial" : "Linear";
+  if (paintKind.value === 1) return "Image";
+  if (paintKind.value === 3) return "Grid";
+  return undefined;
+});
+
+const selectFillType = (type: number) => {
+  if (type === paintKind.value) return;
+  background.value.fillType = type;
+  changeBackgroundType(type);
+};
+
+const addFill = () => {
+  const target = canvasObject.value;
+  if (!target) return;
+  if (!hasPrimary.value) {
+    const color = isTextElement(target) ? "#000000" : "#D9D9D9";
+    updateBackground({ fillType: 0, color, fill: color });
+    return;
+  }
+  if (canStack.value) addLayer(newFillLayer("rgba(217, 217, 217, 0.5)"));
+};
+
+const togglePrimary = async () => {
+  const target = canvasObject.value;
+  if (!target) return;
+  if (primaryHidden.value) await showPaint(target, "fill");
+  else hidePaint(target, "fill");
+  redraw();
+};
+
+const removePrimary = () => {
+  const target = canvasObject.value;
+  if (!target) return;
+  dropHiddenPaint(target, "fill");
+  // Text keeps a transparent fill so its fill layers still draw
+  target.set({ fill: isTextElement(target) ? "transparent" : "" } as any);
+  redraw();
+};
+
+/** Text color goes through the text tools (selection, rich text styles ...) */
+const setTextColor = (fill: string) => {
+  const target = canvasObject.value as any;
+  if (rich.textbox.value) return rich.setColor(fill);
+  if (target.isEditing) target.setSelectionStyles({ fill });
+  else templatesStore.modifedElement(target, { fill, color: fill });
+};
 
 // Hide background image element
 const removeBackgroundElement = () => {
@@ -533,13 +430,22 @@ const changeBackgroundType = (type: number) => {
 
 // Set background
 const updateBackground = (props: Partial<BackgroundElement>) => {
-  const [canvas] = useCanvas();
-  if (!canvasObject.value) return;
-  const color = props.color ? props.color : (handleElement.value as TextboxElement).color;
-  const opacity = props.opacity !== undefined ? props.opacity : 1
-  // canvasObject.value.set({ fill: props.fill, color, fillType: background.value.fillType, background: { ...background.value, ...props }, opacity });
-  canvas.renderAll();
-  templatesStore.modifedElement(canvasObject.value, { fill: props.fill, color, fillType: background.value.fillType, background: { ...background.value, ...props }, opacity: opacity ? opacity : 1 });
+  const target = canvasObject.value;
+  if (!target) return;
+  // A new fill replaces one that was hidden
+  if (props.fill !== undefined) dropHiddenPaint(target, "fill");
+  const { opacity: _opacity, ...settings } = props;
+  const nextBackground = { ...background.value, ...settings };
+  const fillType = settings.fillType ?? background.value.fillType;
+  if (isTextElement(target) && typeof settings.fill === "string") {
+    setTextColor(settings.fill);
+    target.set({ fillType, background: nextBackground } as any);
+    return;
+  }
+  const color = settings.color ? settings.color : (handleElement.value as TextboxElement).color;
+  const changes: Record<string, any> = { color, fillType, background: nextBackground };
+  if (settings.fill !== undefined) changes.fill = settings.fill;
+  templatesStore.modifedElement(target, changes);
 };
 
 // Update uploaded background
@@ -641,17 +547,10 @@ const generateGradientBackground = () => {
   });
   ;(gradient as any).gradientRotate = gradientRotate.value;
 
-  updateBackground({ fill: gradient, opacity: gradientOpacity.value });
+  updateBackground({ fill: gradient });
 };
 
 // Slider handlers (accept Arrayable<number>)
-const handleGradientOpacityUpdate = (val: number | number[] | undefined) => {
-  if (!val) return
-  const v = Array.isArray(val) ? val[0] : val
-  gradientOpacity.value = v as number
-  generateGradientBackground()
-}
-
 const handleGradientRotateUpdate = (val: number | number[] | undefined) => {
   if (!val) return
   const v = Array.isArray(val) ? val[0] : val

@@ -1,140 +1,119 @@
 <template>
-  <div class="space-y-2.5">
-    <template v-if="effectsView === 'main'">
-    
+  <div class="image-style-panel">
     <ElementPosition />
-    <Separator class="my-3" />
 
-    <div
-      class="h-24 bg-gray-100 dark:bg-gray-800 rounded-md bg-cover bg-no-repeat bg-center mb-3 border border-gray-200 dark:border-gray-700"
-      :style="{
-        backgroundImage: `url(${
-          handleElement.originSrc
-            ? handleElement.originSrc
-            : handleElement.getSrc()
-        })`,
-      }"
-    ></div>
+    <PanelSection title="Image">
+      <template #actions>
+        <FileInput @change="(files: FileList) => replaceImage(files)">
+          <button type="button" :class="ICON_BUTTON_CLASS" title="Replace image" aria-label="Replace image"><ImageUp /></button>
+        </FileInput>
+        <PropIconButton label="Reset image style" @click="resetImage()"><RotateCcw /></PropIconButton>
+      </template>
 
-    <CornersEditor
-      :model-value="cornerState"
-      :max-radius="maxCornerRadius"
-      @update:model-value="onCornerStateChange"
-    />
-
-    <div class="flex mt-2">
-      <div class="flex-1">
-        <div class="flex gap-1">
-          <Button variant="outline" class="flex-[2] h-7 text-[10px]" :disabled="isWarpedImage" @click="clipImage">
-            <IconTailoring class="w-3 h-3 mr-1" /> Crop
-          </Button>
-          <Popover v-model:open="showCropPopover">
-            <PopoverTrigger as-child>
-              <Button variant="outline" class="flex-1 h-7 w-7 p-0 text-muted-foreground" :disabled="isWarpedImage">
-                <IconDown class="w-3 h-3" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-64 p-2.5" align="start">
-              <div class="space-y-2">
-                <div class="text-[10px] font-medium text-muted-foreground">By Shape:</div>
-                <div class="grid grid-cols-6 gap-1">
-                  <button
-                    v-for="(item, key) in CLIPPATHS" 
-                    :key="key" 
-                    @click="presetImageClip(key)"
-                    class="group flex aspect-square items-center justify-center rounded-md border border-border/50 bg-muted/30 transition-all hover:border-primary hover:bg-primary/10 hover:scale-105 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  >
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="-10 -10 20 20"
-                      class="text-muted-foreground transition-colors group-hover:text-primary"
-                    >
-                      <path
-                        vector-effect="non-scaling-stroke"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-miterlimit="8"
-                        fill="transparent"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        :d="item.createPath(20, 20)"
-                      />
-                    </svg>
-                  </button>
-                </div>
-
-                <template v-for="type in ratioClipOptions" :key="type.label">
-                  <div class="text-[10px] font-medium text-muted-foreground" v-if="type.label">By {{ type.label }}:</div>
-                  <div class="grid grid-cols-4 gap-1">
-                    <button
-                      v-for="item in type.children" 
-                      :key="item.key" 
-                      @click="presetImageClip('rect', item.ratio)"
-                      class="group flex items-center justify-center rounded-md border border-border/50 bg-muted/30 transition-all hover:border-primary hover:bg-primary/10 hover:scale-105 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring h-7 text-[10px] font-medium text-muted-foreground hover:text-primary"
-                    >
-                      {{ item.key }}
-                    </button>
-                  </div>
-                </template>
+      <PropRow label="Crop">
+        <button
+          type="button"
+          :class="TEXT_BUTTON_CLASS"
+          class="flex-1"
+          :disabled="isWarpedImage"
+          :title="isWarpedImage ? 'Reset the warp to crop this image' : 'Crop freely'"
+          @click="clipImage"
+        >
+          <Crop /><span>Free</span>
+        </button>
+        <Popover v-model:open="showCropPopover">
+          <PopoverTrigger as-child>
+            <button
+              type="button"
+              :class="TEXT_BUTTON_CLASS"
+              class="flex-1"
+              :disabled="isWarpedImage"
+              :title="isWarpedImage ? 'Reset the warp to crop this image' : 'Crop to a shape or ratio'"
+            >
+              <Shapes /><span>Shape</span>
+            </button>
+          </PopoverTrigger>
+          <PropPopover title="Crop to shape" :width="248">
+            <div :class="POPOVER_SECTION_CLASS">
+              <div class="grid grid-cols-6 gap-1">
+                <button
+                  v-for="(item, key) in CLIPPATHS"
+                  :key="key"
+                  type="button"
+                  :title="String(key)"
+                  class="group flex aspect-square items-center justify-center rounded-[5px] bg-prop-box transition-colors hover:bg-prop-box-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-prop-border-strong"
+                  @click="presetImageClip(key)"
+                >
+                  <svg width="16" height="16" viewBox="-10 -10 20 20" class="text-prop-icon transition-colors group-hover:text-prop-value">
+                    <path
+                      vector-effect="non-scaling-stroke"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-miterlimit="8"
+                      fill="transparent"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      :d="item.createPath(20, 20)"
+                    />
+                  </svg>
+                </button>
               </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
-    </div>
+            </div>
+            <div :class="POPOVER_SECTION_CLASS">
+              <!-- All ratios in one grid (the categories only group the data, not the layout) -->
+              <div class="grid grid-cols-4 gap-1">
+                <button
+                  v-for="item in RATIO_OPTIONS"
+                  :key="item.key"
+                  type="button"
+                  class="flex h-6 items-center justify-center rounded-[5px] bg-prop-box text-[11px] tabular-nums text-prop-label transition-colors hover:bg-prop-box-hover hover:text-prop-value focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-prop-border-strong"
+                  @click="presetImageClip('rect', item.ratio)"
+                >
+                  {{ item.key }}
+                </button>
+              </div>
+            </div>
+          </PropPopover>
+        </Popover>
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
 
-    <p v-if="isWarpedImage" class="mt-1 text-[9px] leading-snug text-muted-foreground">
-      Reset the transform to crop this image.
-    </p>
+      <!-- Filters and adjustments float beside the panel, like Figma's image settings -->
+      <PropRow>
+        <Popover>
+          <PopoverTrigger as-child>
+            <button type="button" :class="TEXT_BUTTON_CLASS" class="flex-1">
+              <Wand2 /><span>Edit image</span>
+            </button>
+          </PopoverTrigger>
+          <PropPopover :width="264">
+            <template #header>
+              <div :class="SEGMENTED_CLASS" class="w-[150px]" role="tablist" aria-label="Edit image">
+                <button
+                  v-for="tab in EDIT_TABS"
+                  :key="tab.value"
+                  type="button"
+                  role="tab"
+                  :class="SEGMENT_CLASS"
+                  :aria-selected="editTab === tab.value"
+                  :data-active="editTab === tab.value || undefined"
+                  @click="editTab = tab.value"
+                >{{ tab.label }}</button>
+              </div>
+            </template>
+            <UnifiedEffects :section="editTab" />
+          </PropPopover>
+        </Popover>
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+    </PanelSection>
 
-    <Separator class="my-3" />
-    <ElementWarp />
-    <Separator class="my-3" />
-    <ElementBlend />
-    <Separator class="my-3" />
-    <ElementEffects />
-    <Separator class="my-3" />
+    <ElementOpacity :corners="cornerState" :max-corner-radius="maxCornerRadius" @update:corners="onCornerStateChange" />
     <ElementMask />
-    <Separator class="my-3" />
-    <UnifiedEffects mode="compact" @open="openUnifiedEffects" />
-    <Separator class="my-3" />
-    <ElementOutline />
-    <Separator class="my-3" />
-    <ElementShadow :hasShadow="hasShadow" />
-    <Separator class="my-3" />
-    <ElementOpacity />
-    <Separator class="my-3" />
+    <ElementStroke />
+    <ElementShadow />
+    <ElementWarp />
     <ImageColorPalette />
-    <Separator class="my-3" />
-
-    <div class="flex gap-1.5">
-      <FileInput class="flex-1" @change="(files: FileList) => replaceImage(files)">
-        <Button variant="outline" class="w-full h-7 text-[10px]">
-          <IconTransform class="w-3 h-3 mr-1" />Replace Image
-        </Button>
-      </FileInput>
-      
-      <Button variant="outline" class="flex-1 h-7 text-[10px]" @click="resetImage()">
-        <IconUndo class="w-3 h-3 mr-1" /> Reset Style
-      </Button>
-    </div>
-
-
-    </template>
-
-    <template v-else>
-      <Button
-        variant="outline"
-        class="w-full h-8 text-xs font-bold justify-start gap-2 hover:bg-primary/10"
-        @click="closeUnifiedEffects"
-      >
-        <IconLeft class="h-3.5 w-3.5" />
-        Back
-      </Button>
-      <Separator class="my-2" />
-      <UnifiedEffects mode="panel" :section="effectsView" />
-    </template>
   </div>
 </template>
 
@@ -145,28 +124,31 @@ import { useMainStore, useTemplatesStore } from "@/store";
 import { CLIPPATHS, ClipPathType } from "@/configs/images";
 import { ImageElement } from "@/types/canvas";
 import { ratioClipOptions } from "@/configs/images";
+
+/** Every ratio, flat: the popover shows them in one grid */
+const RATIO_OPTIONS = ratioClipOptions.flatMap((group) => group.children);
 import { getImageDataURL } from "@/utils/image";
 import { propertiesToInclude } from "@/configs/canvas";
 import { Image } from "fabric";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Undo2, Redo2, AlignLeft, AlignCenterVertical, AlignRight, MoveUp, MoveDown } from "lucide-vue-next";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { Crop, ImageUp, RotateCcw, Shapes, Wand2 } from "lucide-vue-next";
+import {
+  PanelSection, PropRow, PropIconButton, PropPopover,
+  ICON_BUTTON_CLASS, TEXT_BUTTON_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, POPOVER_SECTION_CLASS,
+} from "@/components/PropertyPanel";
 import useHandleTool from "@/hooks/useHandleTool";
 import useHistorySnapshot from "@/hooks/useHistorySnapshot";
 import { AlignCommand, LayerCommand } from "@/types/elements";
 import ElementPosition from "../Components/ElementPosition.vue";
-import ElementOutline from "../Components/ElementOutline.vue";
+import ElementStroke from "../Components/ElementStroke.vue";
 import ElementShadow from "../Components/ElementShadow.vue";
 import ElementMask from "../Components/ElementMask.vue";
-import ElementBlend from "../Components/ElementBlend.vue";
-import ElementEffects from "../Components/ElementEffects.vue";
 import ElementOpacity from "../Components/ElementOpacity.vue";
 import ImageColorPalette from "../Components/ImageColorPalette.vue";
 import UnifiedEffects from "../Components/UnifiedEffects.vue";
 import ElementWarp from "../Components/ElementWarp.vue";
 import { isWarped, type WarpHost } from "@/extension/warp";
-import CornersEditor, { type CornerValues } from "../Components/CornersEditor.vue";
+import type { CornerValues } from "../Components/ElementOpacity.vue";
 import { hasIndividualCorners, setIndividualCorners, clearIndividualCorners } from "@/extension/util/cornerClip";
 import useCanvas from "@/views/Canvas/useCanvas";
 
@@ -186,7 +168,6 @@ type ExtendedImage = Image & {
 };
 
 const handleElement = computed(() => canvasObject.value as ExtendedImage);
-const hasShadow = computed(() => (handleElement.value.shadow ? true : false));
 
 // Cropping works on the plain image, so it waits until the warp is reset
 const warpRevision = ref(0);
@@ -197,16 +178,11 @@ const isWarpedImage = computed(() => {
 });
 const showCropPopover = ref(false);
 
-type UnifiedEffectsSection = "filters" | "effects" | "adjust";
-const effectsView = ref<"main" | UnifiedEffectsSection>("main");
-
-const openUnifiedEffects = (section: UnifiedEffectsSection) => {
-  effectsView.value = section;
-};
-
-const closeUnifiedEffects = () => {
-  effectsView.value = "main";
-};
+const EDIT_TABS = [
+  { value: "filters", label: "Filters" },
+  { value: "adjust", label: "Adjust" },
+] as const;
+const editTab = ref<"filters" | "adjust">("filters");
 
 const cornerRadius = ref(0)
 const cornerIndividual = ref(false)

@@ -1,246 +1,128 @@
 <template>
-  <div class="element-position space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-    <!-- Header -->
-    <div class="flex items-center justify-between mb-1">
-      <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-        <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-        Position
-      </h3>
-    </div>
+  <!-- Position and Layout, like the top of Figma's inspector -->
+  <!-- Two-column rows share one grid, so their middle gap lines up down the panel -->
+  <PanelSection title="Position">
+    <PropRow label="Alignment">
+      <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Align left" @click="alignElement(AlignCommand.LEFT)"><AlignStartVertical /></PropIconButton>
+          <PropIconButton label="Align horizontal centers" @click="alignElement(AlignCommand.VERTICAL)"><AlignCenterVertical /></PropIconButton>
+          <PropIconButton label="Align right" @click="alignElement(AlignCommand.RIGHT)"><AlignEndVertical /></PropIconButton>
+        </div>
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Align top" @click="alignElement(AlignCommand.TOP)"><AlignStartHorizontal /></PropIconButton>
+          <PropIconButton label="Align vertical centers" @click="alignElement(AlignCommand.HORIZONTAL)"><AlignCenterHorizontal /></PropIconButton>
+          <PropIconButton label="Align bottom" @click="alignElement(AlignCommand.BOTTOM)"><AlignEndHorizontal /></PropIconButton>
+        </div>
+      </div>
+      <template #trailing><span class="w-6" /></template>
+    </PropRow>
 
-    <!-- Alignment Controls -->
-    <div class="grid grid-cols-6 gap-0.5">
-      <IconButton label="Left Align" compact @click="alignElement(AlignCommand.LEFT)"><IconAlignLeft class="h-3.5 w-3.5" /></IconButton>
-
-      <IconButton label="Vertical Center" compact @click="alignElement(AlignCommand.VERTICAL)"><IconAlignHorizontally class="h-3.5 w-3.5" /></IconButton>
-
-      <IconButton label="Right Align" compact @click="alignElement(AlignCommand.RIGHT)"><IconAlignRight class="h-3.5 w-3.5" /></IconButton>
-
-      <IconButton label="Top Align" compact @click="alignElement(AlignCommand.TOP)"><IconAlignTop class="h-3.5 w-3.5" /></IconButton>
-
-      <IconButton label="Center Horizontally" compact @click="alignElement(AlignCommand.HORIZONTAL)"><IconAlignVertically class="h-3.5 w-3.5" /></IconButton>
-
-      <IconButton label="Bottom Align" compact @click="alignElement(AlignCommand.BOTTOM)"><IconAlignBottom class="h-3.5 w-3.5" /></IconButton>
-    </div>
-
-    <!-- Position X & Y -->
-    <div class="grid grid-cols-[1fr_auto_1fr] gap-1.5 items-center">
-      <div class="relative group">
-        <Input
-          :model-value="left.modelValue as string | number | undefined"
-          type="text"
-          inputmode="decimal"
-          placeholder="X"
-          class="pl-7 pr-2 text-xs h-7 font-mono border-input"
-          @update:model-value="(value) => commitPositionValue(left.onChange, value)"
+    <PropRow label="Position">
+      <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        <PropNumber
+          prefix="X"
+          title="X position"
+          :model-value="left.modelValue as number"
+          @update:model-value="(value) => previewValue('left', value)"
+          @commit="(value) => left.onChange(value)"
         />
-        <div class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-primary/70 group-hover:text-primary">X</div>
-      </div>
-      
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="icon"
-              :class="[
-                'h-7 w-7',
-                isFixed ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground hover:bg-muted'
-              ]"
-              @click="changeFixedRatio(!isFixed)"
-            >
-              <IconLock class="h-3.5 w-3.5" v-if="isFixed" />
-              <IconUnlock class="h-3.5 w-3.5" v-else />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>{{ isFixed ? 'Unlock Aspect Ratio' : 'Lock Aspect Ratio' }}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-
-      <div class="relative group">
-        <Input
-          :model-value="top.modelValue as string | number | undefined"
-          type="text"
-          inputmode="decimal"
-          placeholder="Y"
-          class="pl-7 pr-2 text-xs h-7 font-mono border-input"
-          @update:model-value="(value) => commitPositionValue(top.onChange, value)"
+        <PropNumber
+          prefix="Y"
+          title="Y position"
+          :model-value="top.modelValue as number"
+          @update:model-value="(value) => previewValue('top', value)"
+          @commit="(value) => top.onChange(value)"
         />
-        <div class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-primary/70 group-hover:text-primary">Y</div>
       </div>
-    </div>
+      <template #trailing><span class="w-6" /></template>
+    </PropRow>
 
-    <!-- Width & Height -->
-    <div class="grid grid-cols-[1fr_auto_1fr] gap-1.5 items-center">
-      <div class="relative group">
-        <Input
-          :model-value="width.modelValue as string | number | undefined"
-          type="text"
-          inputmode="decimal"
-          placeholder="W"
-          class="pl-7 pr-2 text-xs h-7 font-mono border-input"
-          @update:model-value="(value) => commitPositionValue(width.onChange, value)"
+    <!-- Rotation and flip share one labelled block: "Orientation" over the angle + turn buttons, then the flips -->
+    <PropRow label="Orientation" :icon="RotateCw">
+      <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        <PropNumber
+          :icon="AngleIcon"
+          title="Rotation"
+          suffix="°"
+          :min="-360"
+          :max="360"
+          :precision="1"
+          :model-value="angleValue"
+          @update:model-value="(value) => setAngle(value, false)"
+          @commit="(value) => setAngle(value, true)"
         />
-        <div class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-primary/70 group-hover:text-primary">W</div>
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Rotate 45° left" @click="changeRotate45('-')"><RotateCcw /></PropIconButton>
+          <PropIconButton label="Rotate 45° right" @click="changeRotate45('+')"><RotateCw /></PropIconButton>
+        </div>
       </div>
-      
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="outline"
-              size="icon"
-              :class="[
-                'h-7 w-7',
-                isFixed ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground hover:bg-muted'
-              ]"
-              @click="changeFixedRatio(!isFixed)"
-            >
-              <IconLock class="h-3.5 w-3.5" v-if="isFixed" />
-              <IconUnlock class="h-3.5 w-3.5" v-else />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" class="text-xs">
-            <p>{{ isFixed ? 'Unlock Aspect Ratio' : 'Lock Aspect Ratio' }}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <template #trailing><span class="w-6" /></template>
+    </PropRow>
 
-      <div class="relative group">
-        <Input
-          :model-value="height.modelValue as string | number | undefined"
-          type="text"
-          inputmode="decimal"
-          placeholder="H"
-          class="pl-7 pr-2 text-xs h-7 font-mono border-input"
-          @update:model-value="(value) => commitPositionValue(height.onChange, value)"
+    <!-- Unlabelled (it belongs to Orientation): each flip a half-width toggle with its name (not text: it can't be flipped) -->
+    <PropRow v-if="!isTextElement">
+      <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Flip horizontal" :active="handleFlip.includes('flipX')" @click="toggleFlip('flipX')">
+            <FlipHorizontal2 /><span>Horizontal</span>
+          </PropIconButton>
+        </div>
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Flip vertical" :active="handleFlip.includes('flipY')" @click="toggleFlip('flipY')">
+            <FlipVertical2 /><span>Vertical</span>
+          </PropIconButton>
+        </div>
+      </div>
+      <template #trailing><span class="w-6" /></template>
+    </PropRow>
+
+    <!-- Up on the left, down on the right: the same two groups as Alignment, so the columns line up -->
+    <PropRow label="Layer order">
+      <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Bring to front" @click="layerElement(LayerCommand.TOP)"><ArrowUpToLine /></PropIconButton>
+          <PropIconButton label="Bring forward" @click="layerElement(LayerCommand.UP)"><ChevronUp /></PropIconButton>
+        </div>
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Send backward" @click="layerElement(LayerCommand.DOWN)"><ChevronDown /></PropIconButton>
+          <PropIconButton label="Send to back" @click="layerElement(LayerCommand.BOTTOM)"><ArrowDownToLine /></PropIconButton>
+        </div>
+      </div>
+      <template #trailing><span class="w-6" /></template>
+    </PropRow>
+  </PanelSection>
+
+  <PanelSection title="Layout">
+    <PropRow label="Dimensions">
+      <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        <PropNumber
+          prefix="W"
+          title="Width"
+          :min="1"
+          :model-value="width.modelValue as number"
+          @update:model-value="(value) => changeSize('width', value, false)"
+          @commit="(value) => changeSize('width', value, true)"
         />
-        <div class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-primary/70 group-hover:text-primary">H</div>
+        <PropNumber
+          prefix="H"
+          title="Height"
+          :min="1"
+          :model-value="height.modelValue as number"
+          @update:model-value="(value) => changeSize('height', value, false)"
+          @commit="(value) => changeSize('height', value, true)"
+        />
       </div>
-    </div>
-
-    <!-- Rotation -->
-    <div class="space-y-1.5">
-      <div class="flex items-center justify-between">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-            <RotateCw class="h-2.5 w-2.5" />
-            Rotation</Label>
-        <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{{ Math.round(angle.modelValue as number) }}°</Badge>
-      </div>
-      <div class="grid grid-cols-2 gap-1.5">
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-7 text-[11px] font-semibold select-none transition-all hover:bg-primary/10 hover:text-primary"
-                @click="changeRotate45('-')"
-              >
-                <IconRotate class="h-3.5 w-3.5 mr-1.5" :style="{ transform: 'rotateY(180deg)' }" /> -45°
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              <p>Rotate -45°</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-7 text-[11px] font-semibold select-none transition-all hover:bg-primary/10 hover:text-primary"
-                @click="changeRotate45('+')"
-              >
-                <IconRotate class="h-3.5 w-3.5 mr-1.5" /> +45°
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              <p>Rotate +45°</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
-    </div>
-
-    <!-- Flip -->
-    <div v-if="!isTextElement" class="space-y-1.5">
-      <div class="flex items-center justify-between">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-          <FlipVertical class="h-2.5 w-2.5" />
-          Flip</Label>
-      </div>
-      <div class="grid grid-cols-2 gap-1">
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="outline"
-                :class="[
-                  'h-7 px-2 transition-all',
-                  handleFlip.includes('flipY') ? 'bg-secondary text-foreground ring-1 ring-primary/40' : '[&_svg]:text-muted-foreground hover:bg-muted'
-                ]"
-                @click="toggleFlip('flipY')"
-              >
-                <IconFlipVertically class="h-3.5 w-3.5 mr-1" />Vertical
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              <p>Flip Vertically</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="outline"
-                :class="[
-                  'h-7 px-2 transition-all',
-                  handleFlip.includes('flipX') ? 'bg-secondary text-foreground ring-1 ring-primary/40' : '[&_svg]:text-muted-foreground hover:bg-muted'
-                ]"
-                @click="toggleFlip('flipX')"
-              >
-                <IconFlipHorizontally class="h-3.5 w-3.5 mr-1" />Horizontal
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              <p>Flip Horizontally</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
-    </div>
-
-    <!-- Layer Controls -->
-    <div class="grid grid-cols-4 gap-0.5 pt-1">
-      <IconButton label="Send to Top" compact @click="layerElement(LayerCommand.TOP)"><IconSendToBack class="h-3.5 w-3.5" /></IconButton>
-
-      <IconButton label="Send to Bottom" compact @click="layerElement(LayerCommand.BOTTOM)"><IconBringToFrontOne class="h-3.5 w-3.5" /></IconButton>
-
-      <IconButton label="Move Down" compact @click="layerElement(LayerCommand.DOWN)"><IconSendBackward class="h-3.5 w-3.5" /></IconButton>
-
-      <IconButton label="Move Up" compact @click="layerElement(LayerCommand.UP)"><IconBringForward class="h-3.5 w-3.5" /></IconButton>
-    </div>
-
-    <!-- Show in Export -->
-    <div class="flex items-center gap-2 pt-1">
-      <Checkbox
-        :id="`show-in-export`"
-        :checked="showInExportValue"
-        class="h-4 w-4"
-        @update:checked="toggleShowInExport"
-      />
-      <Label for="show-in-export" class="text-[11px] cursor-pointer select-none">Show in Export</Label>
-    </div>
-  </div>
+      <template #trailing>
+        <PropIconButton :label="isFixed ? 'Unlock aspect ratio' : 'Lock aspect ratio'" :active="isFixed" @click="changeFixedRatio(!isFixed)">
+          <Link2 v-if="isFixed" />
+          <Unlink2 v-else />
+        </PropIconButton>
+      </template>
+    </PropRow>
+  </PanelSection>
 </template>
+
 
 <script lang="ts" setup>
 import { ref, computed, watch } from "vue";
@@ -250,21 +132,17 @@ import { useMainStore, useTemplatesStore } from "@/store";
 import useCanvas from "@/views/Canvas/useCanvas";
 import useHandleTool from "@/hooks/useHandleTool";
 import useHandleActive from "@/hooks/useHandleActive";
-
-// shadcn/ui components
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import IconButton from "./IconButton.vue";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { RotateCw, FlipVertical } from 'lucide-vue-next';
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
+import { PanelSection, PropRow, PropNumber, PropIconButton, ICON_GROUP_CLASS, AngleIcon } from '@/components/PropertyPanel'
+import {
+  AlignStartVertical, AlignCenterVertical, AlignEndVertical,
+  AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
+  ArrowUpToLine, ArrowDownToLine, ChevronUp, ChevronDown,
+  RotateCw, RotateCcw, FlipHorizontal2, FlipVertical2, Link2, Unlink2,
+} from 'lucide-vue-next';
 
 const templatesStore = useTemplatesStore();
 const { alignElement, layerElement } = useHandleTool();
-const [canvas] = useCanvas();
 const { canvasObject } = storeToRefs(useMainStore());
 const { handleActive } = useHandleActive();
 const left = handleActive("left");
@@ -272,60 +150,106 @@ const top = handleActive("top");
 const height = handleActive("height");
 const width = handleActive("width");
 const angle = handleActive("angle");
-const isFixed = ref(false);
 
-const commitPositionValue = (
-  handler: (value: number) => void,
-  value: string | number
-) => {
-  const nextValue = Number.parseFloat(String(value));
-  if (Number.isNaN(nextValue)) return;
-  handler(nextValue);
+// ─── Size with an optional locked aspect ratio ───
+
+const isFixed = ref(false);
+let lockedRatio = 1;
+
+const currentRatio = () => {
+  const w = Number(width.value.modelValue);
+  const h = Number(height.value.modelValue);
+  return w > 0 && h > 0 ? h / w : 1;
 };
 
 const changeFixedRatio = (status: boolean) => {
   isFixed.value = status;
+  if (status) lockedRatio = currentRatio();
 };
+
+watch(canvasObject, () => {
+  if (isFixed.value) lockedRatio = currentRatio();
+});
+
+/**
+ * Live feedback while a field is scrubbed: set the value and redraw, nothing
+ * more. The commit goes through handleActive's onChange, which also reselects
+ * the object and records the edit.
+ */
+const previewValue = (key: 'left' | 'top' | 'width' | 'height', value: number) => {
+  const [canvas] = useCanvas();
+  const target = canvasObject.value;
+  if (!target || !canvas || !Number.isFinite(value)) return;
+  target.set(key, value);
+  target.setCoords();
+  canvas.requestRenderAll();
+};
+
+const changeSize = (key: 'width' | 'height', value: number, commit: boolean) => {
+  if (!Number.isFinite(value) || value <= 0) return;
+  const apply = (dimension: 'width' | 'height', next: number) => {
+    if (!commit) return previewValue(dimension, next);
+    (dimension === 'width' ? width : height).value.onChange(next);
+  };
+  if (key === 'width') {
+    apply('width', value);
+    if (isFixed.value) apply('height', value * lockedRatio);
+  } else {
+    apply('height', value);
+    if (isFixed.value && lockedRatio) apply('width', value / lockedRatio);
+  }
+};
+
+// ─── Rotation (around the element's center) ───
+
+const angleValue = ref<number>(Number(angle.value.modelValue) || 0);
+watch(() => angle.value.modelValue, (value) => {
+  angleValue.value = Number(value) || 0;
+});
+
+const rotateAroundCenter = (value: number) => {
+  const target = canvasObject.value;
+  if (!target) return null;
+  // Elements are anchored on their top-left origin, so setting only the angle
+  // would pivot them around that corner. Keep the center where it is instead.
+  const center = target.getRelativeCenterPoint();
+  target.set({ angle: value });
+  target.setPositionByOrigin(center, "center", "center");
+  return target;
+};
+
+const setAngle = (value: number, commit: boolean) => {
+  const [canvas] = useCanvas();
+  const target = rotateAroundCenter(value);
+  if (!target || !canvas) return;
+  angleValue.value = value;
+  if (commit) {
+    templatesStore.modifedElement(target, { angle: value, left: target.left, top: target.top });
+  } else {
+    target.setCoords();
+    canvas.requestRenderAll();
+  }
+};
+
+// Rotate 45 degrees (clockwise or counterclockwise)
+const changeRotate45 = (command: "+" | "-") => {
+  const target = canvasObject.value;
+  if (!target) return;
+  let _rotate = Math.floor(target.angle / 45) * 45;
+  if (command === "+") _rotate = _rotate + 45;
+  else if (command === "-") _rotate = _rotate - 45;
+  if (_rotate < -180) _rotate = -180;
+  if (_rotate > 180) _rotate = 180;
+  setAngle(_rotate, true);
+};
+
+// ─── Flip / export visibility ───
 
 // Check if current element is a text type
 const textTypes = ['textbox', 'text', 'i-text', 'itext', 'ArcText', 'VerticalText'];
 const isTextElement = computed(() => {
   return canvasObject.value && textTypes.includes(canvasObject.value.type as string);
 });
-
-// Show in export toggle
-const showInExportValue = computed(() => {
-  return (canvasObject.value as any)?.showInExport !== false;
-});
-
-const toggleShowInExport = (value: boolean) => {
-  const [canvas] = useCanvas();
-  if (!canvasObject.value || !canvas) return;
-  templatesStore.modifedElement(canvasObject.value, {showInExport: value});
-  canvas.renderAll();
-};
-
-// Rotate 45 degrees (clockwise or counterclockwise)
-const changeRotate45 = (command: "+" | "-") => {
-  const [canvas] = useCanvas();
-  const target = canvasObject.value;
-  if (!target || !canvas) return;
-  let _rotate = Math.floor(target.angle / 45) * 45;
-  if (command === "+") _rotate = _rotate + 45;
-  else if (command === "-") _rotate = _rotate - 45;
-  if (_rotate < -180) _rotate = -180;
-  if (_rotate > 180) _rotate = 180;
-
-  // Elements are anchored on their top-left origin, so setting only the angle
-  // would pivot them around that corner. Compute the matching left/top so the
-  // element rotates around its center instead.
-  const center = target.getRelativeCenterPoint();
-  target.set({ angle: _rotate });
-  target.setPositionByOrigin(center, "center", "center");
-  const centeredPosition = { left: target.left, top: target.top };
-
-  templatesStore.modifedElement(target, { angle: _rotate, ...centeredPosition });
-};
 
 const { addHistorySnapshot } = useHistorySnapshot()
 

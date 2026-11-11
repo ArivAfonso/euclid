@@ -13,7 +13,7 @@ const props = defineProps<Props>()
 
 <template>
   <DialogClose as-child>
-    <Button :variant="'outline'" :class="cn('mt-2 sm:mt-0', props.class)">
+    <Button :variant="'outline'" :class="cn(props.class)">
       <slot>Cancel</slot>
     </Button>
   </DialogClose>

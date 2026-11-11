@@ -29,7 +29,7 @@
     <!-- Grid -->
     <div
       ref="scroller"
-      class="relative flex-1 min-h-0 overflow-auto rounded-md border border-border bg-background select-none outline-none"
+      class="glass-solid relative flex-1 min-h-0 overflow-auto rounded-md border border-border bg-background select-none outline-none"
       :class="focused ? 'ring-1 ring-primary/30' : ''"
       :style="{ maxHeight, minHeight }"
       @scroll="onScroll"
@@ -63,7 +63,7 @@
               v-for="c in colIndexes"
               :key="c"
               class="sticky top-0 z-20 border-b border-r border-border bg-muted px-1.5 text-left font-normal cursor-pointer"
-              :class="[colInRange(c) ? 'bg-primary/10' : '', columns[c]?.excluded ? 'opacity-50' : '']"
+              :class="[colInRange(c) ? 'shadow-[inset_0_0_0_100px_hsl(var(--primary)/0.1)]' : '', columns[c]?.excluded ? 'opacity-50' : '']"
               @mousedown.prevent="onColumnDown(c, $event)"
             >
               <div class="flex items-center gap-1 min-w-0">
@@ -84,9 +84,9 @@
                       @mousedown.stop
                     ></button>
                   </PopoverTrigger>
-                  <PopoverContent class="w-[256px]" align="end">
+                  <ColorPickerPopoverContent side="bottom" align="end">
                     <div @keydown.stop><ColorPicker :model-value="columns[c]?.color ?? '#000000'" @update:model-value="(v: string) => emit('color', columns[c]!.colorKey!, v)" /></div>
-                  </PopoverContent>
+                  </ColorPickerPopoverContent>
                 </Popover>
                 <DropdownMenu>
                   <DropdownMenuTrigger as-child>
@@ -150,7 +150,7 @@
           <tr v-for="r in visibleRows" :key="r" :style="{ height: `${rowH}px` }" :class="rows[r]?.excluded ? 'opacity-45' : ''">
             <td
               class="sticky left-0 z-10 border-b border-r border-border bg-muted text-center text-[10px] text-muted-foreground cursor-pointer"
-              :class="rowInRange(r) ? 'bg-primary/10 text-foreground' : ''"
+              :class="rowInRange(r) ? 'shadow-[inset_0_0_0_100px_hsl(var(--primary)/0.1)] text-foreground' : ''"
               @mousedown.prevent="onRowDown(r, $event)"
             >
               <div class="relative flex items-center justify-center gap-1">
@@ -164,9 +164,9 @@
                       @mousedown.stop
                     ></button>
                   </PopoverTrigger>
-                  <PopoverContent class="w-[256px]" align="start" side="right">
+                  <ColorPickerPopoverContent side="right">
                     <div @keydown.stop><ColorPicker :model-value="rows[r]?.color ?? '#000000'" @update:model-value="(v: string) => emit('color', rows[r]!.colorKey!, v)" /></div>
-                  </PopoverContent>
+                  </ColorPickerPopoverContent>
                 </Popover>
                 <span>{{ r + 1 }}</span>
               </div>
@@ -223,12 +223,13 @@ import {
   BetweenVerticalStart, ChevronDown, Columns3, Eraser, Eye, EyeOff, Heading, Minus, Plus, Redo2, Rows3, Tag, Trash2, Undo2,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import ColorPicker from '@/components/ColorPicker/index.vue'
+import ColorPickerPopoverContent from '@/components/ColorPicker/ColorPickerPopoverContent.vue'
 import type { ChartData } from '@/utils/chart/types'
 import type { GridColumnMeta, GridRowMeta } from '@/utils/chart/meta'
 import type { GridEditMaps } from './gridEdits'

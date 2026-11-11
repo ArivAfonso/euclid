@@ -415,7 +415,7 @@ let placed = false
 
 /** First open: beside the right sidebar, below the header */
 const placeDefault = () => {
-  position.x = Math.max(16, window.innerWidth - 260 - PANEL_WIDTH - 24)
+  position.x = Math.max(16, window.innerWidth - 280 - PANEL_WIDTH - 24)
   position.y = 96
   placed = true
 }

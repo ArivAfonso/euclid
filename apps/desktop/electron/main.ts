@@ -2,7 +2,8 @@ import { app, BrowserWindow, shell, ipcMain, dialog, nativeTheme } from 'electro
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
-import { writeFile, mkdir } from 'fs/promises';
+import { writeFile, mkdir, mkdtemp, rm } from 'fs/promises';
+import { tmpdir } from 'os';
 import { existsSync } from 'fs';
 import log from './logger';
 import { setupAutoUpdater } from './updater';
@@ -34,6 +35,7 @@ const createWindow = () => {
     minWidth: 800,
     minHeight: 600,
     frame: false, // Remove default titlebar
+    javascript: true,
     titleBarStyle: 'hidden', // Hide titlebar on macOS
     title: 'Euclid', // Default window title until the renderer sets document.title
     // Match the OS theme so the pre-paint window isn't a white flash in dark mode
@@ -81,7 +83,8 @@ const createWindow = () => {
 
   // Open external links in the default browser
   mainWindow.webContents.setWindowOpenHandler((details: { url: string }) => {
-    if (details.url.startsWith('http:') || details.url.startsWith('https:')) {
+    // Web links open in the browser; email and phone links (from text hyperlinks) in their apps
+    if (/^(https?|mailto|tel):/i.test(details.url)) {
       shell.openExternal(details.url);
     }
     return { action: 'deny' };
@@ -264,6 +267,87 @@ ipcMain.handle('save-pptx-dialog', async (_event, { defaultName, base64Data }) =
   } catch (error) {
     log.error('Error saving PPTX file:', error);
     return { success: false, error: String(error) };
+  }
+});
+
+// ─── Printing ────────────────────────────────────────────────
+
+const PRINT_PAGE_SIZES = ['A3', 'A4', 'A5', 'Legal', 'Letter', 'Tabloid'] as const;
+const PRINT_DUPLEX_MODES = ['simplex', 'longEdge', 'shortEdge'] as const;
+
+ipcMain.handle('print:get-printers', async () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return [];
+  try {
+    const printers = await mainWindow.webContents.getPrintersAsync();
+    return printers.map((printer) => ({
+      name: printer.name,
+      displayName: printer.displayName || printer.name,
+      isDefault: !!printer.isDefault,
+    }));
+  } catch (error) {
+    log.error('Error listing printers:', error);
+    return [];
+  }
+});
+
+/**
+ * Prints a document the renderer laid out. It is written to a temp folder with
+ * its page images and loaded into a hidden window, so the printer gets the
+ * pages at full resolution rather than a capture of the editor.
+ */
+ipcMain.handle('print:document', async (_event, { html, images, settings }) => {
+  if (typeof html !== 'string' || !Array.isArray(images) || !settings || typeof settings !== 'object') {
+    return { success: false, error: 'Invalid print request' };
+  }
+
+  const dir = await mkdtemp(join(tmpdir(), 'euclid-print-'));
+  let printWindow: BrowserWindow | null = null;
+  try {
+    // The HTML names its images page-1.png, page-2.png, … in this order
+    await Promise.all(images.map((data, i) => writeFile(join(dir, `page-${i + 1}.png`), Buffer.from(data))));
+    await writeFile(join(dir, 'index.html'), html, 'utf8');
+
+    // Only static markup and images are loaded here; nothing in it needs to run
+    printWindow = new BrowserWindow({
+      show: false,
+      webPreferences: { javascript: false, nodeIntegration: false, contextIsolation: true, sandbox: true },
+    });
+    // Resolves after the load event, so every page image is decoded
+    await printWindow.loadFile(join(dir, 'index.html'));
+
+    const pageSize: Electron.WebContentsPrintOptions['pageSize'] = typeof settings.pageSize === 'string'
+      ? PRINT_PAGE_SIZES.find((size) => size === settings.pageSize) ?? 'A4'
+      : {
+          width: Math.max(353, Math.round(Number(settings.pageSize?.width)) || 210000),
+          height: Math.max(353, Math.round(Number(settings.pageSize?.height)) || 297000),
+        };
+
+    const target = printWindow;
+    return await new Promise((resolve) => {
+      target.webContents.print({
+        silent: settings.silent !== false,
+        printBackground: true,
+        deviceName: typeof settings.printer === 'string' && settings.printer ? settings.printer : undefined,
+        color: settings.color !== false,
+        // The document already places every sheet; the printer must not add its own margins
+        margins: { marginType: 'none' },
+        landscape: !!settings.landscape,
+        copies: Math.min(999, Math.max(1, Math.round(Number(settings.copies)) || 1)),
+        collate: settings.collate !== false,
+        duplexMode: PRINT_DUPLEX_MODES.find((mode) => mode === settings.duplex) ?? 'simplex',
+        pageSize,
+      }, (success, failureReason) => {
+        resolve(success
+          ? { success: true }
+          : { success: false, canceled: failureReason === 'cancelled', error: failureReason });
+      });
+    });
+  } catch (error) {
+    log.error('Error printing document:', error);
+    return { success: false, error: String(error) };
+  } finally {
+    if (printWindow && !printWindow.isDestroyed()) printWindow.destroy();
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 });
 

@@ -1,10 +1,7 @@
 <template>
-  <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-    <div class="flex items-center justify-between mb-1">
-      <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-        <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-        Image Effects
-      </h3>
+  <div class="space-y-2 border-b border-prop-divider px-4 pb-4">
+    <div class="flex h-10 items-center justify-between">
+      <h3 class="text-[11px] font-semibold text-prop-title select-none">Image Effects</h3>
       <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">{{ activeEffectsCount }} Active</Badge>
     </div>
 
@@ -31,7 +28,7 @@
           class="flex items-center justify-between p-1.5 rounded bg-background/50 border border-border/30"
         >
           <div class="flex items-center gap-2">
-            <div class="w-1.5 h-1.5 bg-cyan-500 rounded-full"></div>
+            <div class="w-1.5 h-1.5 bg-gray-400 rounded-full"></div>
             <span class="text-[10px] font-medium">{{ getEffectName(effect.type) }}</span>
           </div>
           <div class="flex items-center gap-1">
@@ -78,11 +75,10 @@
     <Dialog v-model:open="settingsDialogOpen">
       <DialogContent class="sm:max-w-[400px]">
         <DialogHeader>
-          <DialogTitle class="text-2xl text-foreground font-extralight flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+          <DialogTitle>
             {{ currentEffectConfig?.name }} Settings
           </DialogTitle>
-          <DialogDescription class="text-xs text-muted-foreground">
+          <DialogDescription>
             {{ currentEffectConfig?.description }}
           </DialogDescription>
         </DialogHeader>
@@ -91,7 +87,7 @@
           <!-- Intensity Slider (Common to all effects) -->
           <div class="space-y-2">
             <div class="flex items-center justify-between">
-              <Label class="text-xs">Intensity</Label>
+              <Label class="text-[11px]">Intensity</Label>
               <span class="text-[10px] font-mono">{{ currentEffect.intensity }}%</span>
             </div>
             <SliderWithTicks 
@@ -107,7 +103,7 @@
           <template v-if="currentEffect.type === 'pixelize'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Block Size</Label>
+                <Label class="text-[11px]">Block Size</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as PixelizeEffect).blockSize }}px</span>
               </div>
               <SliderWithTicks 
@@ -124,7 +120,7 @@
           <template v-if="currentEffect.type === 'radialPixel'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Segments</Label>
+                <Label class="text-[11px]">Segments</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as RadialPixelEffect).segments }}</span>
               </div>
               <SliderWithTicks 
@@ -137,7 +133,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Rings</Label>
+                <Label class="text-[11px]">Rings</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as RadialPixelEffect).rings }}</span>
               </div>
               <SliderWithTicks 
@@ -155,7 +151,7 @@
           <template v-if="currentEffect.type === 'crossCut'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Slices</Label>
+                <Label class="text-[11px]">Slices</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as CrossCutEffect).slices }}</span>
               </div>
               <SliderWithTicks 
@@ -168,7 +164,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Offset</Label>
+                <Label class="text-[11px]">Offset</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as CrossCutEffect).offset }}%</span>
               </div>
               <SliderWithTicks 
@@ -180,15 +176,15 @@
               />
             </div>
             <div class="space-y-2">
-              <Label class="text-xs">Direction</Label>
+              <Label class="text-[11px]">Direction</Label>
               <Select v-model="(currentEffect as CrossCutEffect).direction">
                 <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="horizontal" class="text-xs py-1">Horizontal</SelectItem>
-                  <SelectItem value="vertical" class="text-xs py-1">Vertical</SelectItem>
-                  <SelectItem value="both" class="text-xs py-1">Both</SelectItem>
+                  <SelectItem value="horizontal" class="text-[11px] py-1">Horizontal</SelectItem>
+                  <SelectItem value="vertical" class="text-[11px] py-1">Vertical</SelectItem>
+                  <SelectItem value="both" class="text-[11px] py-1">Both</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -198,7 +194,7 @@
           <template v-if="currentEffect.type === 'liquid'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Amplitude</Label>
+                <Label class="text-[11px]">Amplitude</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as LiquidEffect).amplitude }}</span>
               </div>
               <SliderWithTicks 
@@ -211,7 +207,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Frequency</Label>
+                <Label class="text-[11px]">Frequency</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as LiquidEffect).frequency }}</span>
               </div>
               <SliderWithTicks 
@@ -228,7 +224,7 @@
           <template v-if="currentEffect.type === 'posterize'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Color Levels</Label>
+                <Label class="text-[11px]">Color Levels</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as PosterizeEffect).levels }}</span>
               </div>
               <SliderWithTicks 
@@ -245,7 +241,7 @@
           <template v-if="currentEffect.type === 'tvGlitch'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Distortion</Label>
+                <Label class="text-[11px]">Distortion</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as TvGlitchEffect).distortion }}%</span>
               </div>
               <SliderWithTicks 
@@ -258,7 +254,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Color Shift</Label>
+                <Label class="text-[11px]">Color Shift</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as TvGlitchEffect).colorShift }}px</span>
               </div>
               <SliderWithTicks 
@@ -271,7 +267,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Noise</Label>
+                <Label class="text-[11px]">Noise</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as TvGlitchEffect).noise }}%</span>
               </div>
               <SliderWithTicks 
@@ -287,7 +283,7 @@
                 id="scanlines"
                 v-model:checked="(currentEffect as TvGlitchEffect).scanlines"
               />
-              <Label for="scanlines" class="text-xs cursor-pointer">Enable Scanlines</Label>
+              <Label for="scanlines" class="text-[11px] cursor-pointer">Enable Scanlines</Label>
             </div>
           </template>
 
@@ -296,7 +292,7 @@
           <template v-if="currentEffect.type === 'dotPattern'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Dot Size</Label>
+                <Label class="text-[11px]">Dot Size</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as DotPatternEffect).dotSize }}px</span>
               </div>
               <SliderWithTicks 
@@ -309,7 +305,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Spacing</Label>
+                <Label class="text-[11px]">Spacing</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as DotPatternEffect).spacing }}px</span>
               </div>
               <SliderWithTicks 
@@ -321,15 +317,15 @@
               />
             </div>
             <div class="space-y-2">
-              <Label class="text-xs">Shape</Label>
+              <Label class="text-[11px]">Shape</Label>
               <Select v-model="(currentEffect as DotPatternEffect).shape">
                 <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="circle" class="text-xs py-1">Circle</SelectItem>
-                  <SelectItem value="square" class="text-xs py-1">Square</SelectItem>
-                  <SelectItem value="diamond" class="text-xs py-1">Diamond</SelectItem>
+                  <SelectItem value="circle" class="text-[11px] py-1">Circle</SelectItem>
+                  <SelectItem value="square" class="text-[11px] py-1">Square</SelectItem>
+                  <SelectItem value="diamond" class="text-[11px] py-1">Diamond</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -339,7 +335,7 @@
           <template v-if="currentEffect.type === 'halftone'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Dot Size</Label>
+                <Label class="text-[11px]">Dot Size</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as HalftoneEffect).dotSize }}px</span>
               </div>
               <SliderWithTicks 
@@ -352,7 +348,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Angle</Label>
+                <Label class="text-[11px]">Angle</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as HalftoneEffect).angle }}°</span>
               </div>
               <SliderWithTicks 
@@ -364,16 +360,16 @@
               />
             </div>
             <div class="space-y-2">
-              <Label class="text-xs">Shape</Label>
+              <Label class="text-[11px]">Shape</Label>
               <Select v-model="(currentEffect as HalftoneEffect).shape">
                 <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="circle" class="text-xs py-1">Circle</SelectItem>
-                  <SelectItem value="ellipse" class="text-xs py-1">Ellipse</SelectItem>
-                  <SelectItem value="square" class="text-xs py-1">Square</SelectItem>
-                  <SelectItem value="line" class="text-xs py-1">Line</SelectItem>
+                  <SelectItem value="circle" class="text-[11px] py-1">Circle</SelectItem>
+                  <SelectItem value="ellipse" class="text-[11px] py-1">Ellipse</SelectItem>
+                  <SelectItem value="square" class="text-[11px] py-1">Square</SelectItem>
+                  <SelectItem value="line" class="text-[11px] py-1">Line</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -384,7 +380,7 @@
           <template v-if="currentEffect.type === 'outliner'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Threshold</Label>
+                <Label class="text-[11px]">Threshold</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as OutlinerEffect).threshold }}</span>
               </div>
               <SliderWithTicks 
@@ -397,7 +393,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Thickness</Label>
+                <Label class="text-[11px]">Thickness</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as OutlinerEffect).thickness }}px</span>
               </div>
               <SliderWithTicks 
@@ -413,28 +409,28 @@
                 id="invert"
                 v-model:checked="(currentEffect as OutlinerEffect).invert"
               />
-              <Label for="invert" class="text-xs cursor-pointer">Invert</Label>
+              <Label for="invert" class="text-[11px] cursor-pointer">Invert</Label>
             </div>
           </template>
 
           <!-- Mirror Settings -->
           <template v-if="currentEffect.type === 'mirror'">
             <div class="space-y-2">
-              <Label class="text-xs">Axis</Label>
+              <Label class="text-[11px]">Axis</Label>
               <Select v-model="(currentEffect as MirrorEffect).axis">
                 <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="horizontal" class="text-xs py-1">Horizontal</SelectItem>
-                  <SelectItem value="vertical" class="text-xs py-1">Vertical</SelectItem>
-                  <SelectItem value="quad" class="text-xs py-1">Quad (Kaleidoscope)</SelectItem>
+                  <SelectItem value="horizontal" class="text-[11px] py-1">Horizontal</SelectItem>
+                  <SelectItem value="vertical" class="text-[11px] py-1">Vertical</SelectItem>
+                  <SelectItem value="quad" class="text-[11px] py-1">Quad (Kaleidoscope)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Offset</Label>
+                <Label class="text-[11px]">Offset</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as MirrorEffect).offset }}%</span>
               </div>
               <SliderWithTicks 
@@ -451,7 +447,7 @@
           <template v-if="currentEffect.type === 'vignette'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Size</Label>
+                <Label class="text-[11px]">Size</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as VignetteEffect).size }}%</span>
               </div>
               <SliderWithTicks 
@@ -464,7 +460,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Softness</Label>
+                <Label class="text-[11px]">Softness</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as VignetteEffect).softness }}%</span>
               </div>
               <SliderWithTicks 
@@ -476,7 +472,7 @@
               />
             </div>
             <div class="space-y-2">
-              <Label class="text-xs">Color</Label>
+              <Label class="text-[11px]">Color</Label>
               <Popover>
                 <PopoverTrigger as-child>
                   <Button variant="outline" class="w-full h-8 justify-start gap-2 hover:bg-accent hover:text-accent-foreground">
@@ -484,15 +480,15 @@
                       class="w-4 h-4 rounded border" 
                       :style="{ backgroundColor: (currentEffect as VignetteEffect).color }"
                     ></div>
-                    <span class="text-xs font-mono">{{ (currentEffect as VignetteEffect).color }}</span>
+                    <span class="text-[11px] font-mono">{{ (currentEffect as VignetteEffect).color }}</span>
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent class="w-[256px]" align="end">
+                <ColorPickerPopoverContent>
                   <ColorPicker 
                     :modelValue="(currentEffect as VignetteEffect).color" 
                     @update:modelValue="(color: string) => (currentEffect as VignetteEffect).color = color" 
                   />
-                </PopoverContent>
+                </ColorPickerPopoverContent>
               </Popover>
             </div>
           </template>
@@ -500,7 +496,7 @@
           <!-- Duotone Settings -->
           <template v-if="currentEffect.type === 'duotone'">
             <div class="space-y-2">
-              <Label class="text-xs">Highlight Color</Label>
+              <Label class="text-[11px]">Highlight Color</Label>
               <Popover>
                 <PopoverTrigger as-child>
                   <Button variant="outline" class="w-full h-8 justify-start gap-2 hover:bg-accent hover:text-accent-foreground">
@@ -508,19 +504,19 @@
                       class="w-4 h-4 rounded border" 
                       :style="{ backgroundColor: (currentEffect as DuotoneEffect).highlightColor }"
                     ></div>
-                    <span class="text-xs font-mono">{{ (currentEffect as DuotoneEffect).highlightColor }}</span>
+                    <span class="text-[11px] font-mono">{{ (currentEffect as DuotoneEffect).highlightColor }}</span>
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent class="w-[256px]" align="end">
+                <ColorPickerPopoverContent>
                   <ColorPicker 
                     :modelValue="(currentEffect as DuotoneEffect).highlightColor" 
                     @update:modelValue="(color: string) => (currentEffect as DuotoneEffect).highlightColor = color" 
                   />
-                </PopoverContent>
+                </ColorPickerPopoverContent>
               </Popover>
             </div>
             <div class="space-y-2">
-              <Label class="text-xs">Shadow Color</Label>
+              <Label class="text-[11px]">Shadow Color</Label>
               <Popover>
                 <PopoverTrigger as-child>
                   <Button variant="outline" class="w-full h-8 justify-start gap-2 hover:bg-accent hover:text-accent-foreground">
@@ -528,15 +524,15 @@
                       class="w-4 h-4 rounded border" 
                       :style="{ backgroundColor: (currentEffect as DuotoneEffect).shadowColor }"
                     ></div>
-                    <span class="text-xs font-mono">{{ (currentEffect as DuotoneEffect).shadowColor }}</span>
+                    <span class="text-[11px] font-mono">{{ (currentEffect as DuotoneEffect).shadowColor }}</span>
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent class="w-[256px]" align="end">
+                <ColorPickerPopoverContent>
                   <ColorPicker 
                     :modelValue="(currentEffect as DuotoneEffect).shadowColor" 
                     @update:modelValue="(color: string) => (currentEffect as DuotoneEffect).shadowColor = color" 
                   />
-                </PopoverContent>
+                </ColorPickerPopoverContent>
               </Popover>
             </div>
           </template>
@@ -545,7 +541,7 @@
           <template v-if="currentEffect.type === 'rgbShift'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Amount</Label>
+                <Label class="text-[11px]">Amount</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as RgbShiftEffect).amount }}px</span>
               </div>
               <SliderWithTicks 
@@ -558,7 +554,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Angle</Label>
+                <Label class="text-[11px]">Angle</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as RgbShiftEffect).angle }}°</span>
               </div>
               <SliderWithTicks 
@@ -575,7 +571,7 @@
           <template v-if="currentEffect.type === 'motionBlur'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Distance</Label>
+                <Label class="text-[11px]">Distance</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as MotionBlurEffect).distance }}px</span>
               </div>
               <SliderWithTicks 
@@ -588,7 +584,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Angle</Label>
+                <Label class="text-[11px]">Angle</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as MotionBlurEffect).angle }}°</span>
               </div>
               <SliderWithTicks 
@@ -606,7 +602,7 @@
           <template v-if="currentEffect.type === 'scanlines'">
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Density</Label>
+                <Label class="text-[11px]">Density</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as ScanlinesEffect).density }}</span>
               </div>
               <SliderWithTicks 
@@ -619,7 +615,7 @@
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <Label class="text-xs">Opacity</Label>
+                <Label class="text-[11px]">Opacity</Label>
                 <span class="text-[10px] font-mono">{{ (currentEffect as ScanlinesEffect).opacity }}%</span>
               </div>
               <SliderWithTicks 
@@ -695,6 +691,7 @@ import type {
 
 import EffectCard from './EffectCard.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
+import ColorPickerPopoverContent from '@/components/ColorPicker/ColorPickerPopoverContent.vue'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -705,7 +702,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverTrigger } from '@/components/ui/popover'
 
 const [canvas] = useCanvas()
 const { canvasObject } = storeToRefs(useMainStore())

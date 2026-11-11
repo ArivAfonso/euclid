@@ -6,7 +6,7 @@
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto pr-1 space-y-3">
       <section v-for="group in visibleGroups" :key="group.id">
-        <h4 class="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{{ group.label }}</h4>
+        <h4 class="mb-1.5 text-[11px] font-medium text-prop-label">{{ group.label }}</h4>
         <div class="grid gap-1.5" :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">
           <button
             v-for="preset in group.presets"

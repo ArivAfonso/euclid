@@ -1,5 +1,5 @@
 <template>
-  <div v-if="formula" class="space-y-3 select-none" @keydown="stopUnlessEscape">
+  <div v-if="formula" class="math-style-panel select-none" @keydown="stopUnlessEscape">
     <!-- v-show, not v-if: rebuilding these on every reselect is slow -->
     <div v-show="isActive">
       <ElementPosition />
@@ -8,11 +8,12 @@
     <!-- LaTeX & editor -->
     <SettingsCard title="Formula">
       <template #action>
-        <Badge :variant="quickError ? 'destructive' : 'secondary'" class="text-[10px] px-1.5 py-0">{{ quickError ? 'Error' : style.display ? 'Display' : 'Inline' }}</Badge>
+        <span class="mr-1 text-[11px]" :class="quickError ? 'text-destructive' : 'text-prop-dim'">{{ quickError ? 'Error' : style.display ? 'Display' : 'Inline' }}</span>
+        <PropIconButton label="Open formula editor" @click="openEditor"><Maximize2 /></PropIconButton>
       </template>
       <button
         type="button"
-        class="block w-full rounded-md border border-border bg-background text-foreground transition-colors hover:border-primary/50"
+        class="block w-full rounded-[5px] bg-prop-box text-prop-value transition-colors hover:bg-prop-box-hover"
         title="Open formula editor"
         @click="openEditor"
       >
@@ -21,51 +22,48 @@
           :display="style.display"
           :align="style.align"
           :line-spacing="style.lineSpacing"
-          :max-font-size="22"
-          class="h-16"
+          :max-font-size="20"
+          class="h-12"
         />
       </button>
       <textarea
         :value="quickText"
-        rows="3"
+        rows="2"
         spellcheck="false"
         autocomplete="off"
         placeholder="LaTeX"
-        class="w-full resize-y rounded-md border bg-background px-2 py-1.5 font-mono text-[11px] leading-relaxed focus-visible:outline-none focus-visible:ring-1"
-        :class="quickError ? 'border-destructive focus-visible:ring-destructive' : 'border-input focus-visible:ring-ring'"
+        class="w-full resize-y rounded-[5px] bg-prop-box px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-prop-value outline-none ring-1 ring-inset transition-colors hover:bg-prop-box-hover focus:bg-prop-box-hover"
+        :class="quickError ? 'ring-destructive' : 'ring-transparent focus:ring-ring/30'"
         @input="onQuickInput"
         @focus="quickFocused = true"
         @blur="onQuickBlur"
       ></textarea>
-      <p v-if="quickError" class="text-[10px] text-destructive">{{ quickError }} The page keeps the last formula that worked.</p>
-      <Button size="sm" class="h-8 w-full text-xs" @click="openEditor">
-        <Maximize2 class="mr-1.5 h-3.5 w-3.5" />Open formula editor
-      </Button>
+      <p v-if="quickError" class="text-[10px] leading-snug text-destructive">{{ quickError }} The page keeps the last formula that worked.</p>
     </SettingsCard>
 
     <MathSettings :math-style="style" @update:style="applyStyle" />
 
-    <div v-show="isActive" class="space-y-3">
+    <div v-show="isActive">
       <!-- Keyed by formula: they read their initial values once, on creation. -->
-      <ElementBorder :key="`border-${formulaKey}`" :hasStroke="true" />
-      <ElementShadow :key="`shadow-${formulaKey}`" :hasShadow="!!formula.shadow" />
       <ElementOpacity :key="`opacity-${formulaKey}`" />
+      <ElementStroke :key="`border-${formulaKey}`" />
+      <ElementShadow :key="`shadow-${formulaKey}`" :hasShadow="!!formula.shadow" />
     </div>
   </div>
 
   <!-- Formulas saved by older versions are plain pictures: offer to replace them. -->
-  <div v-else-if="legacy" class="space-y-3 select-none">
+  <div v-else-if="legacy" class="math-style-panel select-none">
     <ElementPosition />
     <SettingsCard title="Formula">
-      <p class="text-[11px] leading-snug text-muted-foreground">
-        This formula was saved by an older version of Euclid as a picture, so its LaTeX can’t be edited or restyled.
+      <p class="text-[11px] leading-snug text-prop-label">
+        Saved by an older version as a picture, so its LaTeX can’t be edited.
       </p>
-      <Button size="sm" class="h-8 w-full text-xs" @click="replaceLegacy">
-        <RefreshCw class="mr-1.5 h-3.5 w-3.5" />Replace with an editable formula
-      </Button>
+      <button type="button" :class="TEXT_BUTTON_CLASS" class="w-full" @click="replaceLegacy">
+        <RefreshCw /><span>Replace with an editable formula</span>
+      </button>
     </SettingsCard>
-    <ElementShadow :key="`shadow-${legacy.id}`" :hasShadow="!!legacy.shadow" />
     <ElementOpacity :key="`opacity-${legacy.id}`" />
+    <ElementShadow :key="`shadow-${legacy.id}`" :hasShadow="!!legacy.shadow" />
   </div>
 </template>
 
@@ -76,11 +74,10 @@ import { debounce } from 'lodash-es'
 import { Maximize2, RefreshCw } from 'lucide-vue-next'
 import { useMainStore } from '@/store'
 import { ElementNames } from '@/types/elements'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { PropIconButton, TEXT_BUTTON_CLASS } from '@/components/PropertyPanel'
 import ElementPosition from '../Components/ElementPosition.vue'
 import ElementOpacity from '../Components/ElementOpacity.vue'
-import ElementBorder from '../Components/ElementBorder.vue'
+import ElementStroke from '../Components/ElementStroke.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
 import SettingsCard from '@/components/ChartEditor/SettingsCard.vue'
 import MathSettings from '@/components/MathEditor/MathSettings.vue'

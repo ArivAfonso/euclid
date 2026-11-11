@@ -338,6 +338,7 @@ import useCanvasScale from '@/hooks/useCanvasScale'
 import useHandleElement from '@/hooks/useHandleElement'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useGuides from '@/hooks/useGuides'
+import usePrintDialog from '@/hooks/usePrintDialog'
 import { ElementNames } from '@/types/elements'
 import { FabricObject, Rect, Ellipse, Line, Triangle } from 'fabric'
 import { nanoid } from 'nanoid'
@@ -369,6 +370,7 @@ const autoSaveEnabled = ref(localStorage.getItem('autoSave') === 'true')
 const showGrid = ref(localStorage.getItem('showGrid') !== 'false')
 const showRulers = ref(localStorage.getItem('showRulers') !== 'false')
 const { showGuides, snapToGrid, guidesPanelOpen, setShowGuides } = useGuides()
+const { openPrintDialog } = usePrintDialog()
 
 // Lazy-initialized composables — only call when canvas is active
 let _handleElement: ReturnType<typeof useHandleElement> | null = null
@@ -589,11 +591,12 @@ const handleExport = () => {
 }
 
 const handlePrint = () => {
-  if (!hasCanvas()) {
+  // The print dialog lives in the editor; opening it elsewhere would leave it to pop up on the next visit
+  if (!isEditor || !hasCanvas()) {
     toast({ title: 'No Canvas', description: 'Open a project first.', variant: 'destructive' })
     return
   }
-  window.print()
+  openPrintDialog()
 }
 
 // ─── Edit menu ──────────────────────────────────────────────

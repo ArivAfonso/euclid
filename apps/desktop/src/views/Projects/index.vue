@@ -78,36 +78,34 @@
 
     <!-- New Project Modal -->
     <Dialog v-model:open="showNewProjectDialog">
-      <DialogContent class="flex max-h-[90vh] flex-col overflow-hidden border-border/50 bg-background max-w-4xl">
-        <DialogHeader class="flex-shrink-0 space-y-1">
-          <DialogTitle class="text-2xl text-foreground font-light flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+      <DialogContent class="flex max-h-[90vh] flex-col overflow-hidden max-w-4xl">
+        <DialogHeader class="shrink-0">
+          <DialogTitle>
             New Project
           </DialogTitle>
-          <DialogDescription class="text-xs text-muted-foreground">
+          <DialogDescription>
             Create a new design project with your custom settings
           </DialogDescription>
         </DialogHeader>
 
-        <Separator class="my-2" />
 
         <div class="flex-1 space-y-3 overflow-y-auto pr-4">
           <!-- Project Name -->
-          <div class="space-y-1.5 border border-border/50 rounded-md p-2.5 bg-muted/20">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <div class="space-y-1.5 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
+            <Label class="text-[11px] font-medium flex items-center gap-1">
               <Type class="h-2.5 w-2.5" />
               Project Name
             </Label>
             <Input
               placeholder="My Project"
               v-model="newProjectName"
-              class="h-7 text-xs border-border/50"
+              class="h-7 text-[11px] border-prop-border"
             />
           </div>
 
           <!-- Description -->
-          <div class="space-y-1.5 border border-border/50 rounded-md p-2.5 bg-muted/20">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <div class="space-y-1.5 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
+            <Label class="text-[11px] font-medium flex items-center gap-1">
               <FileText class="h-2.5 w-2.5" />
               Description
             </Label>
@@ -115,13 +113,13 @@
               placeholder="Add a description..."
               v-model="newProjectDescription"
               :rows="3"
-              class="resize-none text-xs border-border/50"
+              class="resize-none text-[11px] border-prop-border"
             />
           </div>
 
           <!-- Import JSON -->
-          <div class="space-y-1.5 border border-border/50 rounded-md p-2.5 bg-muted/20">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <div class="space-y-1.5 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
+            <Label class="text-[11px] font-medium flex items-center gap-1">
               <Upload class="h-2.5 w-2.5" />
               Import JSON (Optional)
             </Label>
@@ -129,13 +127,13 @@
               type="file"
               accept=".json"
               @change="handleFileImport"
-              class="h-7 text-xs border-border/50 file:text-xs file:mr-2"
+              class="h-7 text-[11px] border-prop-border file:text-[11px] file:mr-2"
             />
           </div>
 
           <!-- Canvas Size Selection -->
-          <div class="space-y-1.5 border border-border/50 rounded-md p-2.5 bg-muted/20">
-            <Label class="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+          <div class="space-y-1.5 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
+            <Label class="text-[11px] font-medium flex items-center gap-1">
               <Palette class="h-2.5 w-2.5" />
               Canvas Size
             </Label>
@@ -146,13 +144,12 @@
           </div>
         </div>
 
-        <Separator class="my-2" />
 
-        <DialogFooter class="flex-shrink-0 flex gap-2 justify-end">
+        <DialogFooter class="shrink-0">
           <Button
             variant="outline"
             @click="showNewProjectDialog = false"
-            class="h-7 text-xs border-border/50"
+            class="h-7 text-[11px] border-prop-border"
           >
             Cancel
           </Button>
@@ -160,7 +157,7 @@
             variant="outline"
             @click="handleCreateProject"
             :disabled="!newProjectName.trim() || isLoading"
-            class="bg-red-600 hover:bg-red-700 text-white hover:text-white border-red-600 hover:border-red-700 h-7 text-xs font-medium"
+            class="bg-red-600 hover:bg-red-700 text-white hover:text-white border-red-600 hover:border-red-700 h-7 text-[11px] font-medium"
           >
             {{ isLoading ? "Creating..." : "Create" }}
           </Button>
@@ -170,43 +167,40 @@
 
     <!-- Rename Project Dialog -->
     <Dialog v-model:open="showRenameDialog">
-      <DialogContent class="border-border/50 bg-background max-w-md">
-        <DialogHeader class="space-y-1">
-          <DialogTitle class="text-sm font-bold text-foreground uppercase tracking-wide flex items-center gap-1.5">
-            <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
+      <DialogContent class="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
             Rename Project
           </DialogTitle>
-          <DialogDescription class="text-xs text-muted-foreground">
+          <DialogDescription>
             Enter a new name for your project
           </DialogDescription>
         </DialogHeader>
 
-        <Separator class="my-2" />
 
         <div class="space-y-2">
-          <Label class="text-[10px] font-bold uppercase tracking-wide">Project Name</Label>
+          <Label class="text-[11px] font-medium">Project Name</Label>
           <Input
             v-model="renameProjectName"
             placeholder="Enter project name"
-            class="h-8 text-xs border-border/50"
+            class="h-8 text-[11px] border-prop-border"
             @keyup.enter="handleRename"
           />
         </div>
 
-        <Separator class="my-2" />
 
-        <DialogFooter class="flex gap-2 justify-end">
+        <DialogFooter>
           <Button
             variant="outline"
             @click="showRenameDialog = false"
-            class="h-7 text-xs border-border/50"
+            class="h-7 text-[11px] border-prop-border"
           >
             Cancel
           </Button>
           <Button
             @click="handleRename"
             :disabled="!renameProjectName.trim()"
-            class="bg-red-600 hover:bg-red-700 text-white h-7 text-xs font-medium"
+            class="bg-red-600 hover:bg-red-700 text-white h-7 text-[11px] font-medium"
           >
             Rename
           </Button>
@@ -216,28 +210,27 @@
 
     <!-- Delete Confirmation Dialog -->
     <Dialog v-model:open="showDeleteDialog">
-      <DialogContent class="border-border/50 bg-background max-w-md">
+      <DialogContent class="max-w-md">
         <DialogHeader>
-          <DialogTitle class="text-2xl text-foreground font-light flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+          <DialogTitle>
             Delete Project
           </DialogTitle>
-          <DialogDescription class="text-xs text-muted-foreground">
+          <DialogDescription>
             Are you sure you want to delete <strong>{{ deleteProjectName }}</strong>? 
             This action cannot be undone.
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter class="flex gap-2 justify-end">
+        <DialogFooter>
           <Button
             variant="outline"
             @click="showDeleteDialog = false"
-            class="h-7 text-xs border-border/50"
+            class="h-7 text-[11px] border-prop-border"
           >
             Cancel
           </Button>
           <Button 
             @click="handleDelete"
-            class="bg-destructive hover:bg-destructive/90 text-destructive-foreground h-7 text-xs"
+            class="bg-destructive hover:bg-destructive/90 text-destructive-foreground h-7 text-[11px]"
           >
             Delete
           </Button>
@@ -247,31 +240,29 @@
 
     <!-- New Folder Dialog -->
     <Dialog v-model:open="showNewFolderDialog">
-      <DialogContent class="border-border/50 bg-background max-w-md">
-        <DialogHeader class="space-y-1">
-          <DialogTitle class="text-2xl text-foreground font-light flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+      <DialogContent class="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
             New Folder
           </DialogTitle>
-          <DialogDescription class="text-xs text-muted-foreground">
+          <DialogDescription>
             Create a new folder to organize your projects
           </DialogDescription>
         </DialogHeader>
 
-        <Separator class="my-2" />
 
         <div class="space-y-3">
           <div class="space-y-1.5">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Folder Name</Label>
+            <Label class="text-[11px] font-medium">Folder Name</Label>
             <Input
               v-model="newFolderName"
               placeholder="Enter folder name"
-              class="h-8 text-xs border-border/50"
+              class="h-8 text-[11px] border-prop-border"
               @keyup.enter="handleCreateFolder"
             />
           </div>
           <div class="space-y-1.5">
-            <Label class="text-[10px] font-bold uppercase tracking-wide">Color (Optional)</Label>
+            <Label class="text-[11px] font-medium">Color (Optional)</Label>
             <div class="flex gap-2 flex-wrap">
               <button
                 v-for="color in folderColors"
@@ -286,13 +277,12 @@
           </div>
         </div>
 
-        <Separator class="my-2" />
 
-        <DialogFooter class="flex gap-2 justify-end">
+        <DialogFooter>
           <Button
             variant="outline"
             @click="showNewFolderDialog = false"
-            class="h-7 text-xs border-border/50"
+            class="h-7 text-[11px] border-prop-border"
           >
             Cancel
           </Button>
@@ -300,7 +290,7 @@
             variant="outline"
             @click="handleCreateFolder"
             :disabled="!newFolderName.trim()"
-            class="bg-red-600 hover:bg-red-700 text-white hover:text-white border-red-600 hover:border-red-700 h-7 text-xs font-medium"
+            class="bg-red-600 hover:bg-red-700 text-white hover:text-white border-red-600 hover:border-red-700 h-7 text-[11px] font-medium"
           >
             Create
           </Button>
@@ -327,43 +317,40 @@
 
     <!-- Rename Folder Dialog -->
     <Dialog v-model:open="showRenameFolderDialog">
-      <DialogContent class="border-border/50 bg-background max-w-md">
-        <DialogHeader class="space-y-1">
-          <DialogTitle class="text-sm font-bold text-foreground uppercase tracking-wide flex items-center gap-1.5">
-            <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
+      <DialogContent class="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
             Rename Folder
           </DialogTitle>
-          <DialogDescription class="text-xs text-muted-foreground">
+          <DialogDescription>
             Enter a new name for your folder
           </DialogDescription>
         </DialogHeader>
 
-        <Separator class="my-2" />
 
         <div class="space-y-2">
-          <Label class="text-[10px] font-bold uppercase tracking-wide">Folder Name</Label>
+          <Label class="text-[11px] font-medium">Folder Name</Label>
           <Input
             v-model="renameFolderName"
             placeholder="Enter folder name"
-            class="h-8 text-xs border-border/50"
+            class="h-8 text-[11px] border-prop-border"
             @keyup.enter="handleRenameFolder"
           />
         </div>
 
-        <Separator class="my-2" />
 
-        <DialogFooter class="flex gap-2 justify-end">
+        <DialogFooter>
           <Button
             variant="outline"
             @click="showRenameFolderDialog = false"
-            class="h-7 text-xs border-border/50"
+            class="h-7 text-[11px] border-prop-border"
           >
             Cancel
           </Button>
           <Button
             @click="handleRenameFolder"
             :disabled="!renameFolderName.trim()"
-            class="bg-red-600 hover:bg-red-700 text-white h-7 text-xs font-medium"
+            class="bg-red-600 hover:bg-red-700 text-white h-7 text-[11px] font-medium"
           >
             Rename
           </Button>
@@ -373,26 +360,25 @@
 
     <!-- Delete Folder Confirmation Dialog -->
     <Dialog v-model:open="showDeleteFolderDialog">
-      <DialogContent class="border-border/50 bg-background max-w-md">
+      <DialogContent class="max-w-md">
         <DialogHeader>
-          <DialogTitle class="text-2xl text-foreground font-light flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+          <DialogTitle>
             Delete Folder
           </DialogTitle>
-          <DialogDescription class="text-xs text-muted-foreground">
+          <DialogDescription>
             Are you sure you want to delete <strong>{{ deleteFolderName }}</strong>?
           </DialogDescription>
         </DialogHeader>
         
         <div class="space-y-2 py-2">
-          <Label class="text-xs text-muted-foreground">What should happen to the contents?</Label>
+          <Label class="text-[11px] text-prop-label">What should happen to the contents?</Label>
           <div class="flex gap-2">
             <Button 
               variant="outline" 
               size="sm"
               @click="deleteFolderContents = false"
-              :class="!deleteFolderContents ? 'border-primary bg-primary/10' : ''"
-              class="flex-1 h-8 text-xs"
+              :class="!deleteFolderContents ? 'border-prop-border-strong bg-primary/10' : ''"
+              class="flex-1 h-8 text-[11px]"
             >
               Move to Root
             </Button>
@@ -401,24 +387,24 @@
               size="sm"
               @click="deleteFolderContents = true"
               :class="deleteFolderContents ? 'border-destructive bg-destructive/10' : ''"
-              class="flex-1 h-8 text-xs"
+              class="flex-1 h-8 text-[11px]"
             >
               Delete All
             </Button>
           </div>
         </div>
 
-        <DialogFooter class="flex gap-2 justify-end">
+        <DialogFooter>
           <Button
             variant="outline"
             @click="showDeleteFolderDialog = false"
-            class="h-7 text-xs border-border/50"
+            class="h-7 text-[11px] border-prop-border"
           >
             Cancel
           </Button>
           <Button 
             @click="handleDeleteFolder"
-            class="bg-destructive hover:bg-destructive/90 text-destructive-foreground h-7 text-xs"
+            class="bg-destructive hover:bg-destructive/90 text-destructive-foreground h-7 text-[11px]"
           >
             Delete
           </Button>
@@ -452,7 +438,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import {
   Dialog,
   DialogContent,

@@ -8,7 +8,7 @@
       <Dropdown :model-value="o.sort" :options="[{ value: 'none', label: 'As entered' }, { value: 'desc', label: 'Largest first' }, { value: 'asc', label: 'Smallest first' }]" @update="(v) => set('sort', v as any)" />
     </Field>
   </div>
-  <div v-else class="text-xs" :class="wide ? 'columns-1 gap-3 lg:columns-2 2xl:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid' : 'space-y-3'">
+  <div v-else class="text-xs" :class="layoutClass">
     <!-- ─── Chart-type settings ─── -->
     <template v-if="show('chart')">
       <SettingsCard v-if="kind !== 'pie' && (has('orientation') || hasHere('stack') || has('barStyle') || has('barWidth') || has('corner'))" :title="barsTitle">
@@ -194,13 +194,9 @@
           />
         </div>
       </SettingsCard>
-      <p v-else-if="colorBy === 'none'" class="px-1 text-[10px] text-muted-foreground">This chart’s colors mean something (rise / fall, intensity): change them under Chart.</p>
 
       <SettingsCard title="Background">
-        <div class="flex items-end gap-2">
-          <ColorField class="flex-1" label="Fill" :icon="PaintBucket" :model-value="o.background" @update:model-value="(c) => set('background', c, true)" />
-          <Button variant="outline" size="sm" class="h-8 px-2 text-[11px]" :disabled="!o.background" @click="set('background', '')">None</Button>
-        </div>
+        <ColorField label="Fill" :icon="PaintBucket" :model-value="o.background" @update:model-value="(c) => set('background', c, true)" />
         <SliderField label="Corner radius" :icon="SquareRoundCorner" :model-value="o.backgroundRadius" :min="0" :max="80" suffix="px" @update="(v) => set('backgroundRadius', v, true)" />
         <SliderField label="Padding" :icon="SquareDashed" :model-value="o.padding" :min="0" :max="120" suffix="px" @update="(v) => set('padding', v, true)" />
       </SettingsCard>
@@ -220,15 +216,19 @@
             </Field>
             <ColorField label="Color" :icon="Palette" :model-value="o.titleColor || o.textColor" @update:model-value="(c) => set('titleColor', c, true)" />
           </div>
-          <!-- Alignment, a divider, then bold / italic / underline, on one row. -->
-          <div class="grid grid-cols-[repeat(3,minmax(0,1fr))_auto_repeat(3,minmax(0,1fr))] items-center gap-1.5">
-            <IconButton v-for="opt in TITLE_ALIGN" :key="opt.value" :label="opt.label" :active="o.titleAlign === opt.value" @click="set('titleAlign', opt.value)">
-              <component :is="opt.icon" class="h-3.5 w-3.5" />
-            </IconButton>
-            <span class="mx-0.5 h-5 w-px bg-border"></span>
-            <IconButton v-for="opt in TITLE_STYLES" :key="opt.key" :label="opt.label" :active="o[opt.key]" @click="set(opt.key, !o[opt.key])">
-              <component :is="opt.icon" class="h-3.5 w-3.5" />
-            </IconButton>
+          <!-- Alignment, then bold / italic / underline, on one row (each on a grey track in the sidebar). -->
+          <div class="flex items-center" :class="inPanel ? 'gap-2' : 'gap-1.5'">
+            <IconGroup label="Title alignment" :columns="3">
+              <IconButton v-for="opt in TITLE_ALIGN" :key="opt.value" :label="opt.label" :active="o.titleAlign === opt.value" @click="set('titleAlign', opt.value)">
+                <component :is="opt.icon" class="h-3.5 w-3.5" />
+              </IconButton>
+            </IconGroup>
+            <span v-if="!inPanel" class="mx-0.5 h-5 w-px shrink-0 bg-border"></span>
+            <IconGroup label="Title style" :columns="3">
+              <IconButton v-for="opt in TITLE_STYLES" :key="opt.key" :label="opt.label" :active="o[opt.key]" @click="set(opt.key, !o[opt.key])">
+                <component :is="opt.icon" class="h-3.5 w-3.5" />
+              </IconButton>
+            </IconGroup>
           </div>
         </div>
 
@@ -260,11 +260,11 @@
               </Select>
             </Field>
             <Field label="Text style" :icon="Italic">
-              <div class="grid w-full grid-cols-3 gap-1">
+              <IconGroup label="Legend text style" :columns="3">
                 <IconButton v-for="opt in LEGEND_STYLES" :key="opt.key" compact :label="opt.label" :active="o[opt.key]" @click="set(opt.key, !o[opt.key])">
                   <component :is="opt.icon" class="h-3.5 w-3.5" />
                 </IconButton>
-              </div>
+              </IconGroup>
             </Field>
           </div>
           <!-- The little color dot next to each name -->
@@ -293,52 +293,53 @@
       </SettingsCard>
 
       <SettingsCard v-if="has('values')" title="Values">
-        <!-- A live preview stands in for examples in every label -->
+        <!-- The header carries a live preview, a reset and the eye (show / hide on the chart) -->
         <template #action>
-          <span class="max-w-[60%] truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground" title="How values look with these settings">{{ formatExample }}</span>
+          <span class="max-w-[6.5rem] truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground" title="How values look with these settings">{{ formatExample }}</span>
+          <div v-if="formatChanged" class="w-7"><IconButton compact label="Reset format" @click="resetFormat"><RotateCcw class="h-3.5 w-3.5" /></IconButton></div>
+          <div class="w-7"><IconButton compact label="Show values on the chart" :active="o.showValues" @click="set('showValues', !o.showValues)"><component :is="o.showValues ? Eye : EyeOff" class="h-3.5 w-3.5" /></IconButton></div>
         </template>
-        <SwitchRow label="Show values on the chart" :icon="Eye" :model-value="o.showValues" @update="(v) => set('showValues', v)" />
-        <div class="flex flex-wrap gap-1">
-          <Button v-for="preset in FORMAT_PRESETS" :key="preset.label" variant="outline" size="sm" class="h-6 px-2 text-[10px]" @click="setFormat(preset.format)">{{ preset.label }}</Button>
-        </div>
+        <!-- Currency, percent, thousands and short numbers as symbols, hints on hover -->
+        <FlagToggles :options="FORMAT_FLAGS" :active="formatFlags" @toggle="toggleFormatFlag" />
         <div class="grid grid-cols-2 gap-2">
-          <Field label="Prefix" :icon="DollarSign">
-            <Input :model-value="o.numberFormat.prefix" placeholder="$" class="h-8 text-xs" @keydown.stop @update:model-value="(v) => setFormat({ prefix: String(v) }, true)" />
-          </Field>
-          <Field label="Suffix" :icon="Percent">
-            <Input :model-value="o.numberFormat.suffix" placeholder="%" class="h-8 text-xs" @keydown.stop @update:model-value="(v) => setFormat({ suffix: String(v) }, true)" />
-          </Field>
+          <label class="relative block" title="Prefix (before the number)">
+            <ArrowLeftToLine class="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 stroke-[1.5] text-prop-icon" />
+            <Input :model-value="o.numberFormat.prefix" placeholder="Aa" aria-label="Prefix" class="h-8 text-xs !pl-6" @keydown.stop @update:model-value="(v) => setFormat({ prefix: String(v) }, true)" />
+          </label>
+          <label class="relative block" title="Suffix (after the number)">
+            <ArrowRightToLine class="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 stroke-[1.5] text-prop-icon" />
+            <Input :model-value="o.numberFormat.suffix" placeholder="Aa" aria-label="Suffix" class="h-8 text-xs !pl-6" @keydown.stop @update:model-value="(v) => setFormat({ suffix: String(v) }, true)" />
+          </label>
         </div>
-        <Field label="Decimal places" :icon="Hash">
+        <IconRow label="Decimal places" :icon="Hash">
           <Toggle :model-value="String(o.numberFormat.decimals)" :options="DECIMALS" @update="(v) => setFormat({ decimals: Number(v) })" />
-        </Field>
-        <SwitchRow label="Thousands separator" :icon="Ellipsis" :model-value="o.numberFormat.thousands" @update="(v) => setFormat({ thousands: v })" />
-        <SwitchRow label="Short numbers" :icon="Scaling" :model-value="o.numberFormat.compact" @update="(v) => setFormat({ compact: v })" />
+        </IconRow>
       </SettingsCard>
     </template>
 
     <!-- ─── Axes ─── -->
     <template v-if="show('axes')">
       <SettingsCard v-if="has('axes')" title="Axes & grid">
-        <SwitchRow :label="axisLabels.category" :icon="Tags" :model-value="o.showCategoryAxis" @update="(v) => set('showCategoryAxis', v)" />
-        <SwitchRow :label="axisLabels.value" :icon="ListOrdered" :model-value="o.showValueAxis" @update="(v) => set('showValueAxis', v)" />
-        <SwitchRow v-for="g in gridSwitches" :key="g.key" :label="g.label" :icon="g.icon" :model-value="o[g.key]" @update="(v) => set(g.key, v)" />
-        <SwitchRow label="Axis line" :icon="Minus" :model-value="o.showAxisLine" @update="(v) => set('showAxisLine', v)" />
+        <!-- What to show, as one row of icons (names on hover): labels, gridlines, axis line -->
+        <FlagToggles :options="axisFlagOptions" :active="axisFlags" @toggle="toggleAxisFlag" />
         <div class="grid grid-cols-2 gap-2">
-          <ColorField v-if="o.showGrid || (has('categoryGrid') && o.showCategoryGrid) || o.showAxisLine" label="Grid color" :icon="Palette" :model-value="o.gridColor" @update:model-value="(c) => set('gridColor', c, true)" />
-          <ColorField label="Axis title color" :icon="Palette" :model-value="o.axisTitleColor || o.textColor" @update:model-value="(c) => set('axisTitleColor', c, true)" />
+          <ColorField v-if="o.showGrid || (has('categoryGrid') && o.showCategoryGrid) || o.showAxisLine" icon-only label="Grid color" :icon="Grid3x3" :model-value="o.gridColor" @update:model-value="(c) => set('gridColor', c, true)" />
+          <ColorField icon-only label="Axis title color" :icon="Baseline" :model-value="o.axisTitleColor || o.textColor" @update:model-value="(c) => set('axisTitleColor', c, true)" />
         </div>
+        <!-- The titles carry the same icons as the labels they sit next to -->
         <div class="grid grid-cols-2 gap-2">
-          <Field :label="kind === 'scatter' || kind === 'bubble' ? 'X axis title' : 'Category axis title'" :icon="CaseSensitive">
-            <Input :model-value="o.categoryAxisTitle" class="h-8 text-xs" @keydown.stop @update:model-value="(v) => set('categoryAxisTitle', String(v), true)" />
-          </Field>
-          <Field :label="kind === 'scatter' || kind === 'bubble' ? 'Y axis title' : 'Value axis title'" :icon="CaseSensitive">
-            <Input :model-value="o.valueAxisTitle" class="h-8 text-xs" @keydown.stop @update:model-value="(v) => set('valueAxisTitle', String(v), true)" />
-          </Field>
+          <label class="relative block" :title="kind === 'scatter' || kind === 'bubble' ? 'X axis title' : 'Category axis title'">
+            <Tags class="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 stroke-[1.5] text-prop-icon" />
+            <Input :model-value="o.categoryAxisTitle" placeholder="Title" aria-label="Category axis title" class="h-8 text-xs !pl-6" @keydown.stop @update:model-value="(v) => set('categoryAxisTitle', String(v), true)" />
+          </label>
+          <label class="relative block" :title="kind === 'scatter' || kind === 'bubble' ? 'Y axis title' : 'Value axis title'">
+            <ListOrdered class="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 stroke-[1.5] text-prop-icon" />
+            <Input :model-value="o.valueAxisTitle" placeholder="Title" aria-label="Value axis title" class="h-8 text-xs !pl-6" @keydown.stop @update:model-value="(v) => set('valueAxisTitle', String(v), true)" />
+          </label>
         </div>
-        <Field v-if="!compact || o.labelRotation >= 0" label="Category label angle" :icon="RotateCw">
+        <IconRow v-if="!compact || o.labelRotation >= 0" label="Category label angle" :icon="RotateCw">
           <Toggle :model-value="String(o.labelRotation)" :options="[{ value: '-1', label: 'Auto' }, { value: '0', label: '0°' }, { value: '45', label: '45°' }, { value: '90', label: '90°' }]" @update="(v) => set('labelRotation', Number(v))" />
-        </Field>
+        </IconRow>
       </SettingsCard>
       <SettingsCard v-if="has('valueRange')" title="Value range">
         <div class="grid grid-cols-2 gap-2">
@@ -358,13 +359,13 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import {
-  ALargeSmall, AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowLeftRight,
-  ArrowUpToLine, Bold, CaseSensitive, ChartColumn, Circle, CircleDot, Columns3,
-  Compass, Contrast, DollarSign, Donut, Ellipsis, Eye,
+  ALargeSmall, AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowLeftRight, ArrowLeftToLine,
+  ArrowRightToLine, ArrowUpToLine, Baseline, Bold, CaseSensitive, ChartColumn, Circle, CircleDot, Columns3,
+  Compass, Contrast, Donut, Eye, EyeOff,
   FlipHorizontal, Flower2, Grid3x3, Hash, Heading1, Hexagon,
   Italic, Layers, LayoutGrid, List, ListOrdered, LocateFixed,
-  MapPin, Minus, PaintBucket, Paintbrush, Palette, Percent,
-  Pilcrow, Plus, RotateCcw, RotateCw, Rows3, Ruler, Scaling,
+  MapPin, Minus, PaintBucket, Paintbrush, Palette,
+  Pilcrow, Plus, RotateCcw, RotateCw, Rows3, Ruler,
   SeparatorHorizontal, Shapes, Sigma, Spline, SquareDashed, SquareRoundCorner,
   StretchHorizontal, Tag, Tags, TrendingDown, TrendingUp, Triangle,
   Type, Underline,
@@ -378,13 +379,14 @@ import NumberComboBox from '@/components/NumberComboBox.vue'
 import VirtualizedFontSelect from '@/components/VirtualizedFontSelect.vue'
 import ColorField from '@/views/Editor/CanvasRight/Components/ColorField.vue'
 import SettingsCard from './SettingsCard.vue'
-import { Dropdown, Field, MultiDropdown, SliderField, SwitchRow, Toggle } from './fields'
+import { useCompactPanel } from '@/components/PropertyPanel'
+import { Dropdown, Field, FlagToggles, IconGroup, IconRow, MultiDropdown, SliderField, SwitchRow, Toggle } from './fields'
 import type { ChartOptions, ChartSpec, LegendMarker, LegendPosition, NumberFormat, PictogramIcon } from '@/utils/chart/types'
 import { LEGEND_POSITIONS } from '@/utils/chart/legend'
 import { CHART_KINDS, type ChartFeature, kindHas } from '@/utils/chart/kinds'
 import { CHART_PALETTES } from '@/utils/chart/palettes'
 import { buildDataset } from '@/utils/chart/data'
-import { formatNumber } from '@/utils/chart/format'
+import { DEFAULT_NUMBER_FORMAT, formatNumber } from '@/utils/chart/format'
 import { effectiveSpec } from '@/utils/chart/option'
 import { PICTOGRAM_PATHS } from '@/utils/chart/option/business'
 import type { SettingsSection } from './sections'
@@ -422,12 +424,13 @@ const PIE_LABELS = [
   { value: 'labelValue', label: 'Name + value' },
 ]
 const DECIMALS = [{ value: '-1', label: 'Auto' }, { value: '0', label: '0' }, { value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]
-const FORMAT_PRESETS: { label: string; format: Partial<NumberFormat> }[] = [
-  { label: 'Plain', format: { prefix: '', suffix: '', decimals: -1, compact: false } },
-  { label: '$ Currency', format: { prefix: '$', suffix: '', decimals: -1 } },
-  { label: '€ Euro', format: { prefix: '€', suffix: '', decimals: -1 } },
-  { label: '% Percent', format: { prefix: '', suffix: '%' } },
-  { label: '1.2K', format: { compact: true } },
+/** The number format's quick switches, drawn as symbols; the label is the hover hint */
+const FORMAT_FLAGS = [
+  { value: 'usd', label: 'Dollars ($ before the number)', text: '$' },
+  { value: 'eur', label: 'Euros (€ before the number)', text: '€' },
+  { value: 'percent', label: 'Percent (% after the number)', text: '%' },
+  { value: 'thousands', label: 'Thousands separator (1,234)', text: '1,234' },
+  { value: 'compact', label: 'Short numbers (1.2K)', text: '1.2K' },
 ]
 const ICONS = Object.keys(PICTOGRAM_PATHS) as PictogramIcon[]
 const LEGEND_MARKERS: { value: LegendMarker; label: string }[] = [
@@ -494,6 +497,17 @@ const gridSwitches = computed(() => {
   return sideways ? [category, value] : [value, category]
 })
 
+/** The show / hide switches of the Axes card, in one row of icons */
+type AxisFlag = 'showCategoryAxis' | 'showValueAxis' | 'showGrid' | 'showCategoryGrid' | 'showAxisLine'
+const axisFlagOptions = computed(() => [
+  { value: 'showCategoryAxis', label: axisLabels.value.category, icon: Tags },
+  { value: 'showValueAxis', label: axisLabels.value.value, icon: ListOrdered },
+  ...gridSwitches.value.map((g) => ({ value: g.key as string, label: g.label, icon: g.icon })),
+  { value: 'showAxisLine', label: 'Axis line', icon: Minus },
+])
+const axisFlags = computed(() => axisFlagOptions.value.filter((opt) => o.value[opt.value as AxisFlag]).map((opt) => opt.value))
+const toggleAxisFlag = (key: string) => set(key as AxisFlag, !o.value[key as AxisFlag])
+
 const formatExample = computed(() => formatNumber(1234567.891, o.value.numberFormat))
 
 const barsTitle = computed(() => {
@@ -513,6 +527,21 @@ const set = <K extends keyof ChartOptions>(key: K, value: ChartOptions[K], live 
 /** Picking a palette (even the current one) recolors everything: colors set one by one are dropped. */
 const setPalette = (id: string) => emit('update:spec', { ...props.spec, options: { ...props.spec.options, palette: id, colors: {} } }, false)
 const setFormat = (patch: Partial<NumberFormat>, live = false) => set('numberFormat', { ...o.value.numberFormat, ...patch }, live)
+/** Which quick switches are on: "$" / "€" are the prefix, "%" the suffix */
+const formatFlags = computed(() => {
+  const f = o.value.numberFormat
+  return [f.prefix === '$' && 'usd', f.prefix === '€' && 'eur', f.suffix === '%' && 'percent', f.thousands && 'thousands', f.compact && 'compact'].filter(Boolean) as string[]
+})
+const toggleFormatFlag = (flag: string) => {
+  const f = o.value.numberFormat
+  if (flag === 'usd') setFormat({ prefix: f.prefix === '$' ? '' : '$' })
+  else if (flag === 'eur') setFormat({ prefix: f.prefix === '€' ? '' : '€' })
+  else if (flag === 'percent') setFormat({ suffix: f.suffix === '%' ? '' : '%' })
+  else if (flag === 'thousands') setFormat({ thousands: !f.thousands })
+  else if (flag === 'compact') setFormat({ compact: !f.compact })
+}
+const formatChanged = computed(() => (Object.keys(DEFAULT_NUMBER_FORMAT) as (keyof NumberFormat)[]).some((key) => o.value.numberFormat[key] !== DEFAULT_NUMBER_FORMAT[key]))
+const resetFormat = () => set('numberFormat', { ...DEFAULT_NUMBER_FORMAT })
 const round = (v: number) => Math.round(v * 10) / 10
 const numberFrom = (e: Event) => Number((e.target as HTMLInputElement).value)
 const optionalNumber = (e: Event) => {
@@ -579,4 +608,17 @@ const iconPath = (icon: PictogramIcon) => {
   if (path === 'roundRect') return 'M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z'
   return path.replace('path://', '')
 }
+
+// Flat sections in the right sidebar sit flush, without gaps between them
+const inPanel = useCompactPanel()
+
+/**
+ * Wide (the editor modal): the cards flow into columns. Flat sections sit flush
+ * there too, with a hairline between the columns, like the sidebar's sections.
+ */
+const layoutClass = computed(() => {
+  if (props.wide && inPanel) return 'columns-1 gap-0 lg:columns-2 2xl:columns-3 [column-rule:1px_solid_hsl(var(--prop-divider))] [&>*]:break-inside-avoid'
+  if (props.wide) return 'columns-1 gap-3 lg:columns-2 2xl:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid'
+  return inPanel ? '' : 'space-y-3'
+})
 </script>

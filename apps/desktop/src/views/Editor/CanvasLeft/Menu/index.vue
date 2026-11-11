@@ -1,23 +1,31 @@
 <template>
+  <!--
+    The open rail tab's panel, sliding out from under the rail over the edge
+    of the canvas. A slim grip on its edge folds it away; once folded it
+    stays beside the rail to bring the panel back.
+  -->
   <div>
-    <div 
-      class="absolute w-[300px] top-10 bottom-0 z-[1] bg-transparent dark:bg-[hsl(0,0%,9%)] dark:border-[hsl(0,0%,18%)]"
-      :class="poolShow !== true ? 'left-[-251px] cursor-default' : 'left-[50px]'"
-      :style="{ transition: 'left 0.5s linear' }"
+    <div
+      class="slide-sync absolute w-[300px] top-10 bottom-0 z-[1] transition-[left]"
+      :class="poolShow ? 'left-[50px]' : 'left-[-251px] cursor-default'"
     >
-      <component 
-        :is="currentComponent" 
-        class="w-[300px] h-full border-b border-gray-200 dark:border-[hsl(0,0%,18%)]"
-        :style="{ transition: 'left 0.3s linear' }"
+      <component
+        :is="currentComponent"
+        class="h-full w-[300px] border-r border-prop-divider bg-prop-panel text-[11px] text-prop-value"
       ></component>
-      <button 
-        class="group absolute -right-[14px] top-1/2 -translate-y-1/2 z-[1] h-16 w-[14px] flex items-center justify-center rounded-r-xl border border-l-0 border-gray-200 dark:border-[hsl(0,0%,20%)] bg-gradient-to-br from-gray-50 to-gray-100 dark:from-[hsl(0,0%,14%)] dark:to-[hsl(0,0%,11%)] shadow-sm hover:shadow-md hover:-right-[15px] active:scale-95 transition-all duration-200 ease-in-out cursor-pointer"
-        @click="leftToggle" 
-        v-show="currentComponent"
-      >
-        <IconLeft  class="text-gray-500 dark:text-gray-400 group-hover:text-gray-800 dark:group-hover:text-gray-200 transition-colors duration-200" v-if="poolShow"/>
-        <IconRight class="text-gray-500 dark:text-gray-400 group-hover:text-gray-800 dark:group-hover:text-gray-200 transition-colors duration-200" v-else/>
-      </button>
+    </div>
+
+    <!--
+      Outside the sliding panel, so the rail doesn't cover it once folded. It
+      travels with the panel's edge: centred on it while open, just beside the
+      rail once folded.
+    -->
+    <div
+      v-show="currentComponent"
+      class="slide-sync absolute top-[calc(50%+20px)] z-20 -translate-y-1/2 transition-[left]"
+      :class="poolShow ? 'left-[340px]' : 'left-[52px]'"
+    >
+      <PanelToggle name="panel" :open="poolShow" @toggle="leftToggle" />
     </div>
   </div>
 </template>
@@ -26,6 +34,7 @@
 import { useMainStore } from '@/store'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
+import PanelToggle from '../../PanelToggle.vue'
 import EditorSection from './components/EditorSection.vue'
 import TemplateSection from './components/TemplateSection.vue'
 import MaterialSection from './components/MaterialSection.vue'
@@ -59,10 +68,7 @@ const currentComponent = computed(() => {
   return leftMap[poolType.value] || null
 })
 
-
-
 const leftToggle = () => {
   poolShow.value = !poolShow.value
 }
-
 </script>

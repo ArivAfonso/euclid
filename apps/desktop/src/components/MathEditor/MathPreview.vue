@@ -1,7 +1,7 @@
 <template>
   <div
     ref="box"
-    class="relative h-full w-full overflow-auto rounded-md"
+    class="relative h-full w-full overflow-auto rounded-[5px]"
     :class="backdrop === 'checker' ? 'math-preview-checker' : ''"
     :style="backdrop === 'checker' ? undefined : { backgroundColor: BACKDROPS[backdrop] }"
   >
@@ -13,7 +13,7 @@
         :style="{ width: `${display.w}px`, height: `${display.h}px` }"
       ></canvas>
     </div>
-    <p v-if="!layout.items.length" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
+    <p v-if="!layout.items.length" class="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] text-prop-label">
       Type a formula to see it here
     </p>
   </div>

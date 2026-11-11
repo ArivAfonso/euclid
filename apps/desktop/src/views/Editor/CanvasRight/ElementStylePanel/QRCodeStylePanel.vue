@@ -1,114 +1,72 @@
 <template>
-  <div class="space-y-3">
+  <div class="qrcode-style-panel">
     <ElementPosition/>
-    
-    <!-- QR Code Style -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          QR Code Style
-        </h3>
-        <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{{ handleElement.codeOption.codeStyle }}</Badge>
-      </div>
-      
-      <div class="overflow-x-auto pb-2">
-        <div class="flex gap-2 min-w-max">
-          <button
-            v-for="item in QRCodeStyleLibs"
-            :key="item.index"
-            @click="generateQRCode(item.name as QRCodeType)"
-            :class="[
-              'relative flex items-center justify-center rounded-md border-2 transition-all',
-              'hover:border-indigo-500/50 hover:shadow-sm',
-              handleElement.codeOption.codeStyle === item.name 
-                ? 'border-indigo-500 bg-indigo-500/10' 
-                : 'border-border bg-background'
-            ]"
-            :style="{ width: QRSize + 'px', height: QRSize + 'px' }"
+
+    <PanelSection title="QR code">
+      <PropRow label="Content">
+        <input
+          v-model="handleElement.codeContent"
+          :class="TEXT_INPUT_CLASS"
+          placeholder="Content"
+          aria-label="QR code content"
+          @change="updateCodeContent"
+          @keydown.stop
+        />
+      </PropRow>
+      <PropRow label="Style" class="items-start">
+      <div class="grid min-w-0 flex-1 grid-cols-4 gap-1 py-1">
+        <button
+          v-for="item in QRCodeStyleLibs"
+          :key="item.index"
+          type="button"
+          :title="item.name"
+          :aria-label="`Style ${item.name}`"
+          :aria-pressed="handleElement.codeOption.codeStyle === item.name"
+          :class="[
+            'relative flex aspect-square items-center justify-center overflow-hidden rounded-[4px] bg-white transition-all focus-visible:outline-none',
+            handleElement.codeOption.codeStyle === item.name
+              ? 'ring-2 ring-foreground/70'
+              : 'ring-1 ring-inset ring-black/10 hover:ring-foreground/40 dark:ring-white/10',
+          ]"
+          @click="generateQRCode(item.name as QRCodeType)"
+        >
+          <img
+            v-if="item.name !== 'C2'"
+            :src="`data:image/svg+xml;base64,` + getC2QRcode(item.name)"
+            :alt="item.name"
+            class="h-full w-full object-contain p-1"
           >
-            <img 
-              v-if="item.name !== 'C2'" 
-              :src="`data:image/svg+xml;base64,` + getC2QRcode(item.name)" 
-              :alt="item.name"
-              class="w-full h-full object-contain p-2"
-            >
-            <span class="absolute bottom-1 right-1 text-[9px] font-mono bg-background/80 px-1 rounded border border-border">
-              {{ item.name }}
-            </span>
-          </button>
+          <span v-else class="text-[10px] font-medium text-neutral-500">{{ item.name }}</span>
+        </button>
+      </div>
+      </PropRow>
+      <PropRow label="Margin">
+        <PropSelect
+          aria-label="Margin"
+          :model-value="String(handleElement.codeOption.codeSpace)"
+          :options="paddingOptions.map((option) => ({ label: option.label, value: String(option.value) }))"
+          @update:model-value="(value) => { handleElement.codeOption.codeSpace = value === 'true'; updateCodeSpace() }"
+        />
+      </PropRow>
+      <PropRow label="Recovery">
+        <div :class="SEGMENTED_CLASS" class="flex-1">
+          <button
+            v-for="option in errorLevelOptions"
+            :key="option.value"
+            type="button"
+            :class="SEGMENT_CLASS"
+            class="tabular-nums"
+            :title="`Error correction ${option.label}`"
+            :aria-pressed="String(handleElement.codeOption.codeError) === option.value"
+            :data-active="String(handleElement.codeOption.codeError) === option.value || undefined"
+            @click="handleElement.codeOption.codeError = Number(option.value); updateCodeError()"
+          >{{ option.label }}</button>
         </div>
-      </div>
-    </div>
+      </PropRow>
+    </PanelSection>
 
-    <!-- QR Code Content -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Content
-        </h3>
-      </div>
-      
-      <Input 
-        v-model="handleElement.codeContent" 
-        @change="updateCodeContent"
-        @keydown.stop
-        placeholder="Enter QR code content"
-        class="h-8 text-xs"
-      />
-    </div>
-
-    <!-- QR Code Padding -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Padding
-        </h3>
-      </div>
-      
-      <div class="flex gap-1.5">
-        <Button
-          v-for="option in paddingOptions"
-          :key="option.value"
-          @click="handleElement.codeOption.codeSpace = option.value; updateCodeSpace()"
-          :variant="handleElement.codeOption.codeSpace === option.value ? 'secondary' : 'outline'"
-          size="sm"
-          :class="['flex-1 h-7 text-xs', handleElement.codeOption.codeSpace === option.value ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
-        >
-          {{ option.label }}
-        </Button>
-      </div>
-    </div>
-
-    <!-- Error Correction Level -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Error Correction
-        </h3>
-        <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">
-          {{ errorLevelOptions.find(opt => opt.value === handleElement.codeOption.codeError)?.label }}
-        </Badge>
-      </div>
-      
-      <div class="grid grid-cols-4 gap-1.5">
-        <Button
-          v-for="option in errorLevelOptions"
-          :key="option.value"
-          @click="handleElement.codeOption.codeError = Number(option.value); updateCodeError()"
-          :variant="String(handleElement.codeOption.codeError) === option.value ? 'secondary' : 'outline'"
-          size="sm"
-          :class="['h-7 text-xs', String(handleElement.codeOption.codeError) === option.value ? 'ring-1 ring-primary/40 text-foreground' : 'text-muted-foreground']"
-        >
-          {{ option.label }}
-        </Button>
-      </div>
-    </div>
-
-    <ElementOutline />
+    <ElementOpacity />
+    <ElementStroke />
     <ElementShadow :hasShadow="hasShadow" />
   </div>
 </template>
@@ -137,11 +95,10 @@ import {
 import { QRCodeElement, QRCodeType } from '@/types/canvas'
 import useCanvas from '@/views/Canvas/useCanvas'
 import ElementPosition from '../Components/ElementPosition.vue'
-import ElementOutline from '../Components/ElementOutline.vue'
+import ElementStroke from '../Components/ElementStroke.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import ElementOpacity from '../Components/ElementOpacity.vue'
+import { PanelSection, PropRow, PropSelect, TEXT_INPUT_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS } from '@/components/PropertyPanel'
 
 const QRSize = ref(100)
 const mainStore = useMainStore()

@@ -16,7 +16,7 @@
         <CanvasCenter class="center-body" />
         <CanvasAffix v-if="showCanvasControls" class="center-affix"/>
       </div>
-      <CanvasRight class="sidebar-panel layout-content-right h-full w-[260px] bg-white dark:bg-[hsl(0,0%,9%)] flex flex-col" />
+      <CanvasRight class="sidebar-panel layout-content-right h-full w-[280px] bg-white dark:bg-[hsl(0,0%,9%)] flex flex-col" />
       <CanvasDom class="absolute -z-[200] -left-[300px]" />
     </div>
     <BottomBar />
@@ -27,6 +27,14 @@
     <MathEditorDialog />
     <!-- Guides panel: opened from View → Manage Guides or the ruler corner -->
     <GuidesPanel />
+    <!-- Print dialog: opened from the topbar Print button, File → Print, or Ctrl+P -->
+    <PrintDialog />
+    <!-- Formatting toolbar over a text box while it is being edited -->
+    <TextFormatToolbar />
+    <!-- Quick actions above the selected element (Settings → Canvas → Show Bubble Menu) -->
+    <BubbleMenu v-if="showBubbleMenu" />
+    <!-- One tooltip for the title hints of both sidebars (their data-tip-scope parts) -->
+    <SidebarTooltip :tip="sidebarTip" />
 
     <!-- Onboarding Tour -->
     <OnboardingTour
@@ -57,15 +65,25 @@ import OnboardingTour from '@/components/OnboardingTour.vue'
 import ChartEditorDialog from '@/components/ChartEditor/ChartEditorDialog.vue'
 import MathEditorDialog from '@/components/MathEditor/MathEditorDialog.vue'
 import GuidesPanel from '@/components/GuidesPanel.vue'
+import PrintDialog from '@/components/PrintDialog/index.vue'
+import TextFormatToolbar from '@/components/RichText/TextFormatToolbar.vue'
+import BubbleMenu from '@/components/BubbleMenu/BubbleMenu.vue'
+import { SidebarTooltip, useSidebarTooltip } from '@/components/PropertyPanel'
+import { useRichTextSetup } from '@/hooks/useRichText'
 import { useMainStore, useOnboardingStore } from '@/store'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useCanvasControls from '@/hooks/useCanvasControls'
+import useBubbleMenu from '@/hooks/useBubbleMenu'
 
 const mainStore = useMainStore()
 const onboardingStore = useOnboardingStore()
+// Fields (page numbers, dates…), formatting shortcuts while typing
+useRichTextSetup()
 const router = useRouter()
 const [canvas] = useCanvas()
 const { showCanvasControls } = useCanvasControls()
+const { showBubbleMenu } = useBubbleMenu()
+const { tip: sidebarTip } = useSidebarTooltip()
 const isLoading = ref(true)
 
 // Onboarding tour state
@@ -246,7 +264,7 @@ watch(
 }
 
 .layout-content-center {
-  width: calc(100% - 50px - 260px);
+  width: calc(100% - 50px - 280px);
   display: flex;
   flex-direction: column;
 

@@ -1,433 +1,240 @@
 <template>
-  <div class="flex h-full flex-col bg-white dark:bg-[hsl(0,0%,9%)] border-r border-border/50">
-    <div class="flex-1 overflow-y-auto px-3 py-3">
-      <div class="space-y-2.5">
-        <!-- Files Section -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Files
-            </h3>
-          </div>
-          
-          <FileInput :accept="fileAccept" @change="handleFileUpload">
-            <div
-              class="relative flex h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-muted/30 text-center transition-all hover:border-primary hover:bg-background"
-              role="button"
-              tabindex="0"
-            >
-              <IconUpload class="size-5" />
-              <span class="text-xs font-medium text-muted-foreground">Upload File</span>
-              <div
-                v-if="isUploading"
-                class="absolute inset-0 flex items-center justify-center rounded-md bg-background/80"
-              >
-                <Loader2 class="size-5 animate-spin text-primary" />
-              </div>
-            </div>
-          </FileInput>
+  <div class="flex h-full flex-col">
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <PanelSection title="Drawing">
+        <template #actions>
+          <button v-if="activeBrush" type="button" :class="TEXT_BUTTON_CLASS" @click="disableDrawing">
+            <span>Stop</span>
+          </button>
+        </template>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            v-for="brush in brushStyles"
+            :key="brush.id"
+            type="button"
+            :class="TILE_CLASS"
+            class="h-[68px]"
+            :title="`${brush.label} brush: ${brush.hint}`"
+            :aria-pressed="activeBrush === brush.id"
+            :data-active="activeBrush === brush.id || undefined"
+            @click="enableDrawing(brush.id)"
+          >
+            <component :is="brush.icon" />
+            <span>{{ brush.label }}</span>
+
+            <!-- Live stroke preview: reacts to the brush width -->
+            <svg class="h-4 w-full shrink-0" viewBox="0 0 64 20" fill="none" aria-hidden="true">
+              <path
+                v-if="brush.id === 'pencil'"
+                :d="pencilPreviewPath"
+                stroke="currentColor"
+                :stroke-width="pencilPreviewWidth"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                opacity="0.9"
+              />
+              <template v-else-if="brush.id === 'circle'">
+                <circle
+                  v-for="(dot, index) in previewWavePoints"
+                  :key="index"
+                  :cx="dot.x"
+                  :cy="dot.y"
+                  :r="circlePreviewRadius"
+                  fill="currentColor"
+                  opacity="0.85"
+                />
+              </template>
+              <template v-else>
+                <circle
+                  v-for="(dot, index) in sprayPreviewDots"
+                  :key="index"
+                  :cx="dot.x"
+                  :cy="dot.y"
+                  :r="dot.r * sprayPreviewScale"
+                  fill="currentColor"
+                  :opacity="dot.opacity"
+                />
+              </template>
+            </svg>
+          </button>
         </div>
 
-        <Separator />
+        <PropRow label="Width">
+          <PropSlider
+            :model-value="brushWidth"
+            :min="1"
+            :max="50"
+            :step="1"
+            aria-label="Brush width"
+            @update:model-value="(value) => (brushWidth = value)"
+          />
+        </PropRow>
 
-        <!-- Drawing Section -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Drawing
-            </h3>
-          </div>
-          
-          <div class="grid grid-cols-3 gap-1.5">
-            <TooltipProvider v-for="brush in brushStyles" :key="brush.id">
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <button
-                    type="button"
-                    class="relative flex h-[74px] flex-col items-center justify-center gap-1 rounded-md border px-1.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    :class="activeBrush === brush.id
-                      ? 'border-primary/70 bg-primary/10 text-primary ring-1 ring-primary/30'
-                      : 'border-border/60 bg-background/40 text-muted-foreground hover:border-primary/40 hover:bg-muted/40 hover:text-foreground'"
-                    :aria-pressed="activeBrush === brush.id"
-                    @click="enableDrawing(brush.id)"
-                  >
-                    <component :is="brush.icon" class="size-3.5 shrink-0" />
-                    <span class="text-[10px] font-semibold leading-none">{{ brush.label }}</span>
+        <PropRow label="Color">
+          <PropColor
+            :model-value="brushColor"
+            alpha
+            side="right"
+            label="Brush color"
+            @update:model-value="(value) => (brushColor = value)"
+          />
+        </PropRow>
+      </PanelSection>
 
-                    <!-- Live stroke preview: reacts to the brush width slider -->
-                    <svg class="mt-0.5 h-4 w-full" viewBox="0 0 64 20" fill="none" aria-hidden="true">
-                      <path
-                        v-if="brush.id === 'pencil'"
-                        :d="pencilPreviewPath"
-                        stroke="currentColor"
-                        :stroke-width="pencilPreviewWidth"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        opacity="0.9"
-                      />
-                      <template v-else-if="brush.id === 'circle'">
-                        <circle
-                          v-for="(dot, index) in previewWavePoints"
-                          :key="index"
-                          :cx="dot.x"
-                          :cy="dot.y"
-                          :r="circlePreviewRadius"
-                          fill="currentColor"
-                          opacity="0.85"
-                        />
-                      </template>
-                      <template v-else>
-                        <circle
-                          v-for="(dot, index) in sprayPreviewDots"
-                          :key="index"
-                          :cx="dot.x"
-                          :cy="dot.y"
-                          :r="dot.r * sprayPreviewScale"
-                          fill="currentColor"
-                          :opacity="dot.opacity"
-                        />
-                      </template>
-                    </svg>
-
-                    <span
-                      v-if="activeBrush === brush.id"
-                      class="absolute right-1 top-1 size-1.5 rounded-full bg-primary"
-                    />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p class="font-medium">{{ brush.label }} brush</p>
-                  <p class="text-muted-foreground">{{ brush.hint }}</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <Label class="text-xs font-medium text-muted-foreground">Brush Width</Label>
-              <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">{{ brushWidth }}px</Badge>
-            </div>
-            <SliderWithTicks
-              :model-value="[brushWidth]"
-              :min="1"
-              :max="50"
-              :step="1"
-              :show-ticks="true"
-              :tick-step="10"
-              :integer-labels="true"
-              @update:model-value="(value) => { if (value?.[0] !== undefined) brushWidth = value[0] }"
-              class="w-full"
-            />
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <Label class="text-xs font-medium text-muted-foreground">Brush Color</Label>
-            </div>
-            <div class="flex items-center gap-2">
-              <Popover>
-                <PopoverTrigger as-child>
-                  <Button
-                    variant="outline"
-                    class="h-8 flex-1 justify-start px-2 transition-all"
-                    @click.stop
-                  >
-                    <div class="flex items-center gap-2">
-                      <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: brushColor }"></div>
-                      <span class="text-[11px] font-mono">{{ toHex(brushColor) }}</span>
-                    </div>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent class="w-[256px]" align="end">
-                  <ColorPicker v-model="brushColor" />
-                </PopoverContent>
-              </Popover>
-              <Button 
-                variant="destructive" 
-                size="sm" 
-                class="h-8 px-2 text-[10px]"
-                @click="disableDrawing"
-                v-if="activeBrush"
-              >
-                Stop
-              </Button>
-            </div>
-          </div>
+      <PanelSection title="Text">
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            v-for="tool in textTools"
+            :key="tool.label"
+            type="button"
+            :class="TILE_CLASS"
+            class="h-14"
+            :title="tool.hint"
+            @click="tool.add()"
+          >
+            <component :is="tool.icon" />
+            <span>{{ tool.label }}</span>
+          </button>
         </div>
+      </PanelSection>
 
-        <Separator />
-
-        <!-- Text Section -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Text
-            </h3>
-          </div>
-          
-          <div class="grid grid-cols-3 gap-1">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="drawText(80)">
-                    <IconH1 class="size-3.5" />
-                    <span class="text-[10px] font-medium">Title</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Add Title (80px)</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="drawText(60)">
-                    <Heading2 class="size-3.5" />
-                    <span class="text-[10px] font-medium">Subtitle</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Add Subtitle (60px)</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="drawText(36)">
-                    <Pilcrow class="size-3.5" />
-                    <span class="text-[10px] font-medium">Body</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Add Body Text (36px)</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="drawVerticalText(36)">
-                    <ArrowDownAZ class="size-3.5" />
-                    <span class="text-[10px] font-medium">Vertical</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Add Vertical Text</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="drawText(36, undefined, true)">
-                    <TypeOutline class="size-3.5" />
-                    <span class="text-[10px] font-medium">Hollow</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Add Hollow Text</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="drawArcText">
-                    <Rainbow class="size-3.5" />
-                    <span class="text-[10px] font-medium">Arc</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Add Arc Text</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
+      <PanelSection title="Modules">
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            v-for="tool in moduleTools"
+            :key="tool.label"
+            type="button"
+            :class="TILE_CLASS"
+            class="h-14"
+            :title="tool.hint"
+            @click="tool.open()"
+          >
+            <component :is="tool.icon" />
+            <span>{{ tool.label }}</span>
+          </button>
         </div>
-
-        <Separator />
-
-        <!-- Module Section -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Module
-            </h3>
-            <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">Components</Badge>
-          </div>
-          
-          <div class="grid grid-cols-4 gap-1">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="createBarElement">
-                    <IconPayCodeTwo class="size-3.5" />
-                    <span class="text-[10px] font-medium">Barcode</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Generate Barcode</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="openQRCodeDialog">
-                    <IconTwoDimensionalCodeTwo class="size-3.5" />
-                    <span class="text-[10px] font-medium">QR Code</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Generate QR Code</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="openMathEditor">
-                    <IconMathFormula class="size-3.5" />
-                    <span class="text-[10px] font-medium">Math</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Math Formula</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="openTableEditor">
-                    <TableIcon class="size-3.5" />
-                    <span class="text-[10px] font-medium">Table</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Insert and edit tables</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button variant="outline" class="h-14 flex-col gap-1 transition-all hover:bg-primary/10" @click="openCharts">
-                    <ChartColumnBig class="size-3.5" />
-                    <span class="text-[10px] font-medium">Chart</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Charts from your data</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </div>
-      </div>
+      </PanelSection>
     </div>
     
-    <!-- QR Code Dialog -->
+    <!-- QR Code dialog: laid out like the chart and formula editors (header, three columns, footer) -->
     <Dialog v-model:open="isQRDialogOpen">
-      <DialogContent class="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Generate QR Code</DialogTitle>
-          <DialogDescription>
-            Customize your QR code appearance and content
-          </DialogDescription>
-        </DialogHeader>
-        
-        <div class="space-y-4 py-4">
-          <div class="space-y-2">
-            <Label class="text-xs font-bold uppercase">Content</Label>
-            <Input
-              v-model="codeContent"
-              placeholder="Enter URL or text"
-              class="text-sm"
-            />
-          </div>
-          
-          <div class="space-y-2">
-            <Label class="text-xs font-bold uppercase">Style</Label>
-            <Select v-model="selectedQRStyle">
-              <SelectTrigger class="text-sm border border-input">
-                <SelectValue placeholder="Select style" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Basic Styles</SelectLabel>
-                  <SelectItem value="A1">Square</SelectItem>
-                  <SelectItem value="A2">Rounded</SelectItem>
-                  <SelectItem value="A3">Random Round</SelectItem>
-                </SelectGroup>
-                <SelectGroup>
-                  <SelectLabel>Special Styles</SelectLabel>
-                  <SelectItem value="SP1">DSJ</SelectItem>
-                  <SelectItem value="SP2">Random Rect</SelectItem>
-                  <SelectItem value="SP3">Circle</SelectItem>
-                  <SelectItem value="B1">3D</SelectItem>
-                  <SelectItem value="C1">Image</SelectItem>
-                </SelectGroup>
-                <SelectGroup>
-                  <SelectLabel>Line Styles</SelectLabel>
-                  <SelectItem value="A_a1">Line 1</SelectItem>
-                  <SelectItem value="A_a2">Line 2</SelectItem>
-                  <SelectItem value="A_b1">Function A</SelectItem>
-                  <SelectItem value="A_b2">Function B</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          
-          <div class="grid grid-cols-2 gap-4">
-            <div class="space-y-2">
-              <Label class="text-xs font-bold uppercase">Error Level</Label>
-              <Select v-model="codeError">
-                <SelectTrigger class="text-sm border border-input">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="0">Low (7%)</SelectItem>
-                  <SelectItem value="1">Medium (15%)</SelectItem>
-                  <SelectItem value="2">Quartile (25%)</SelectItem>
-                  <SelectItem value="3">High (30%)</SelectItem>
-                </SelectContent>
-              </Select>
+      <CrispDialogContent
+        class="flex flex-col overflow-hidden p-0"
+        :max-width="920"
+        :width-ratio="0.8"
+        :max-height="640"
+        :height-ratio="0.8"
+        @interact-outside="(e: Event) => e.preventDefault()"
+      >
+        <div class="flex h-full min-h-0 flex-col">
+          <!-- Header -->
+          <div class="flex items-center gap-3 border-b border-prop-divider px-4 py-2.5 pr-12">
+            <div class="min-w-0 flex-1">
+              <DialogTitle>
+                New QR code
+              </DialogTitle>
+              <DialogDescription>
+                Pick a style, enter the URL or text, then adjust the code. The preview is what goes on the page.
+              </DialogDescription>
             </div>
-            
-            <div class="space-y-2">
-              <Label class="text-xs font-bold uppercase flex items-center gap-2">
-                Spacing
-                <Switch v-model:checked="codeSpace" />
-              </Label>
-              <div class="text-xs text-muted-foreground pt-2">
-                {{ codeSpace ? 'Enabled' : 'Disabled' }}
+            <Badge variant="secondary" class="shrink-0 rounded-[5px] bg-prop-box text-[10px] font-medium text-prop-label hover:bg-prop-box">{{ QR_STYLE_LABELS[selectedQRStyle] }}</Badge>
+          </div>
+
+          <!-- Body -->
+          <div class="grid min-h-0 flex-1 grid-cols-[248px_minmax(0,1fr)_minmax(280px,34%)]">
+            <!-- Styles -->
+            <div class="flex min-h-0 flex-col border-r border-prop-divider p-3">
+              <h3 class="mb-2 text-[11px] font-semibold text-prop-title select-none">Style</h3>
+              <div class="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+                <div v-for="group in QR_STYLE_GROUPS" :key="group.label" class="space-y-1.5">
+                  <p class="text-[10px] font-medium text-prop-label">{{ group.label }}</p>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button
+                      v-for="style in group.styles"
+                      :key="style.id"
+                      type="button"
+                      :aria-pressed="selectedQRStyle === style.id"
+                      :title="style.label"
+                      class="flex flex-col items-center gap-1 rounded-[5px] border p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      :class="selectedQRStyle === style.id ? 'border-prop-border-strong bg-primary/10 text-prop-value' : 'border-transparent text-prop-label hover:bg-prop-box'"
+                      @click="selectedQRStyle = style.id"
+                    >
+                      <img
+                        v-if="stylePreviews[style.id]"
+                        :src="stylePreviews[style.id]"
+                        :alt="style.label"
+                        class="aspect-square w-full rounded border object-contain"
+                        draggable="false"
+                      />
+                      <span class="w-full truncate text-center text-[10px]">{{ style.label }}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Content and options -->
+            <div class="min-h-0 overflow-y-auto p-4">
+              <div class="space-y-3">
+                <SettingsCard title="Content">
+                  <Input v-model="codeContent" placeholder="Enter URL or text" class="h-7 text-[11px]" />
+                </SettingsCard>
+
+                <SettingsCard title="Options">
+                  <div class="space-y-1.5">
+                    <Label class="text-[10px] text-prop-label">Error correction</Label>
+                    <div :class="SEGMENTED_CLASS" role="radiogroup" aria-label="Error correction">
+                      <button
+                        v-for="level in ERROR_LEVELS"
+                        :key="level.value"
+                        type="button"
+                        role="radio"
+                        :aria-checked="codeError === level.value"
+                        :aria-label="level.title"
+                        :title="level.title"
+                        :data-active="codeError === level.value || undefined"
+                        :class="SEGMENT_CLASS"
+                        @click="codeError = level.value"
+                      >{{ level.label }}</button>
+                    </div>
+                    <p class="text-[10px] text-prop-label">Higher levels still scan when the code is partly covered, but the pattern gets denser.</p>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <Label class="text-[10px] text-prop-label">Spacing</Label>
+                      <p class="text-[10px] text-prop-label">{{ codeSpace ? 'A quiet margin around the code' : 'The code sits edge to edge' }}</p>
+                    </div>
+                    <Switch v-model:checked="codeSpace" aria-label="Spacing" />
+                  </div>
+                </SettingsCard>
+              </div>
+            </div>
+
+            <!-- Preview -->
+            <div class="flex min-h-0 flex-col gap-2 border-l border-prop-divider p-3">
+              <h3 class="text-[11px] font-semibold text-prop-title select-none">Preview</h3>
+              <div class="flex min-h-0 flex-1 items-center justify-center rounded-[5px] bg-prop-box p-4">
+                <img
+                  v-if="previewSrc"
+                  :src="previewSrc"
+                  alt="QR code preview"
+                  class="max-h-full max-w-full object-contain"
+                  draggable="false"
+                />
+                <p v-else class="text-center text-[11px] text-prop-label">Enter a URL or text to see the code.</p>
               </div>
             </div>
           </div>
+
+          <!-- Footer -->
+          <div class="flex items-center justify-end gap-2 border-t border-prop-divider px-4 py-2.5">
+            <Button variant="outline" class="h-7 rounded-[5px] border-prop-border bg-transparent px-3 text-[11px] hover:bg-prop-hover" @click="isQRDialogOpen = false">Cancel</Button>
+            <Button class="h-7 rounded-[5px] px-3 text-[11px]" :disabled="!codeContent.trim()" @click="generateCustomQRCode">Generate</Button>
+          </div>
         </div>
-        
-        <DialogFooter>
-          <Button variant="outline" @click="isQRDialogOpen = false">Cancel</Button>
-          <Button @click="generateCustomQRCode">Generate</Button>
-        </DialogFooter>
-      </DialogContent>
+      </CrispDialogContent>
     </Dialog>
 
     <svg
@@ -440,24 +247,21 @@
 </template>
 
 <script lang="ts" setup>
-import { onUnmounted, ref, watch } from 'vue'
-import { ArrowDownAZ, ChartColumnBig, CircleDot, Heading2, Loader2, PencilLine, Pilcrow, Rainbow, SprayCan, Table as TableIcon, TypeOutline } from 'lucide-vue-next'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { ArrowDownAZ, Barcode, ChartColumnBig, CircleDot, Heading1, Heading2, PencilLine, Pilcrow, QrCode, Rainbow, Sigma, SprayCan, Table as TableIcon, TypeOutline } from 'lucide-vue-next'
 import * as fabric from 'fabric'
 import { nanoid } from 'nanoid'
 
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import FileInput from '@/components/FileInput.vue'
-import { toHex } from '@/utils/color'
+import CrispDialogContent from '@/components/ChartEditor/CrispDialogContent.vue'
+import SettingsCard from '@/components/ChartEditor/SettingsCard.vue'
+import { PanelSection, PropColor, PropRow, PropSlider, SEGMENTED_CLASS, SEGMENT_CLASS, TEXT_BUTTON_CLASS, TILE_CLASS } from '@/components/PropertyPanel'
 import { toast } from '@/components/ui/toast'
 import { encodeData, renderer25D, rendererRect, rendererRound, rendererRandRound, rendererDSJ, rendererRandRect, rendererImage, rendererCircle, rendererLine, rendererLine2, rendererFuncA, rendererFuncB, type CodeOption } from 'beautify-qrcode'
 import JsBarCode from 'jsbarcode'
@@ -587,7 +391,8 @@ const registerDrawingHistory = (canvasInstance: fabric.Canvas) => {
   hasDrawingHistoryListener = true
 }
 
-const generateQRCodeMap: Record<QRCodeType, (option: CodeOption) => string> = {
+// The renderers take the encoded code (encodeData's result), not the options
+const generateQRCodeMap: Record<QRCodeType, (encoded: string) => string> = {
   A1: rendererRect,
   A2: rendererRound,
   A3: rendererRandRound,
@@ -716,6 +521,66 @@ const generateCustomQRCode = () => {
   isQRDialogOpen.value = false
 }
 
+/** The QR code styles, under the names the dialog shows them with */
+const QR_STYLE_LABELS: Record<QRCodeType, string> = {
+  A1: 'Square',
+  A2: 'Rounded',
+  A3: 'Random round',
+  SP1: 'DSJ',
+  SP2: 'Random rect',
+  SP3: 'Circle',
+  B1: '3D',
+  C1: 'Image',
+  A_a1: 'Line 1',
+  A_a2: 'Line 2',
+  A_b1: 'Function A',
+  A_b2: 'Function B',
+}
+
+/** The styles in the dialog's picker, in groups */
+const QR_STYLE_GROUPS = [
+  { label: 'Basic', ids: ['A1', 'A2', 'A3'] },
+  { label: 'Special', ids: ['SP1', 'SP2', 'SP3', 'B1', 'C1'] },
+  { label: 'Line', ids: ['A_a1', 'A_a2', 'A_b1', 'A_b2'] },
+].map((group) => ({
+  label: group.label,
+  styles: group.ids.map((id) => ({ id: id as QRCodeType, label: QR_STYLE_LABELS[id as QRCodeType] })),
+}))
+
+/** Error correction, as the segments of the Options card */
+const ERROR_LEVELS = [
+  { value: '0', label: '7%', title: 'Low (7%)' },
+  { value: '1', label: '15%', title: 'Medium (15%)' },
+  { value: '2', label: '25%', title: 'Quartile (25%)' },
+  { value: '3', label: '30%', title: 'High (30%)' },
+] as const
+
+/** The code for a style as an image source, or '' while there is nothing to encode */
+const renderQR = (style: QRCodeType, size: number) => {
+  if (!codeContent.value.trim()) return ''
+  try {
+    const encoded = encodeData({
+      text: codeContent.value,
+      width: size,
+      height: size,
+      correctLevel: Number(codeError.value),
+      isSpace: codeSpace.value,
+    })
+    if (!encoded) return ''
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(generateQRCodeMap[style](encoded))}`
+  } catch {
+    return ''
+  }
+}
+
+/** Thumbnails of every style for the current content */
+const stylePreviews = computed(() => Object.fromEntries(
+  QR_STYLE_GROUPS.flatMap((group) => group.styles.map((style) => [style.id, renderQR(style.id, 118)])),
+) as Partial<Record<QRCodeType, string>>)
+
+/** The large preview: the selected style with the current options */
+const previewSrc = computed(() => renderQR(selectedQRStyle.value, 220))
+
 const drawText = (fontSize: number, textStyle: 'transverse' | 'direction' = 'transverse', textHollow = false) => {
   createTextElement(fontSize, textStyle, textHollow)
 }
@@ -727,6 +592,25 @@ const drawArcText = () => {
 const drawVerticalText = (fontSize: number) => {
   createVerticalTextElement(fontSize)
 }
+
+/** The Text tiles */
+const textTools = [
+  { label: 'Title', hint: 'Add a title (80px)', icon: Heading1, add: () => drawText(80) },
+  { label: 'Subtitle', hint: 'Add a subtitle (60px)', icon: Heading2, add: () => drawText(60) },
+  { label: 'Body', hint: 'Add body text (36px)', icon: Pilcrow, add: () => drawText(36) },
+  { label: 'Vertical', hint: 'Add vertical text', icon: ArrowDownAZ, add: () => drawVerticalText(36) },
+  { label: 'Hollow', hint: 'Add hollow text', icon: TypeOutline, add: () => drawText(36, undefined, true) },
+  { label: 'Arc', hint: 'Add arc text', icon: Rainbow, add: () => drawArcText() },
+]
+
+/** The Modules tiles */
+const moduleTools = [
+  { label: 'Barcode', hint: 'Generate a barcode', icon: Barcode, open: () => createBarElement() },
+  { label: 'QR Code', hint: 'Generate a QR code', icon: QrCode, open: () => openQRCodeDialog() },
+  { label: 'Math', hint: 'Math formula', icon: Sigma, open: () => openMathEditor() },
+  { label: 'Table', hint: 'Insert and edit tables', icon: TableIcon, open: () => openTableEditor() },
+  { label: 'Chart', hint: 'Charts from your data', icon: ChartColumnBig, open: () => openCharts() },
+]
 
 const drawPath = (shape: PathPoolItem) => {
   createPathElement(shape.path)

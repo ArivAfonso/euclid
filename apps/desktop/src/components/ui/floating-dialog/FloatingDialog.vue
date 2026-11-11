@@ -2,7 +2,7 @@
   <Teleport to="body">
     <div
       v-if="visible"
-      class="floating-dialog"
+      class="floating-dialog glass glass-panel"
       :style="{ left: `${x}px`, top: `${y}px`, width }"
     >
       <div class="floating-dialog__header" @mousedown="$emit('drag-start', $event)">
@@ -41,13 +41,15 @@ defineEmits<{
 </script>
 
 <style lang="scss" scoped>
+/* Fill, edge colour and blur come from the global .glass / .glass-panel classes */
 .floating-dialog {
   position: fixed;
   z-index: 1200;
   border-radius: 10px;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2);
+  border-width: 1px;
+  border-style: solid;
+  /* This scoped rule outranks .glass, so it carries glass's top-edge highlight itself */
+  box-shadow: inset 0 1px 0 0 hsl(var(--glass-highlight)), 0 14px 34px rgba(0, 0, 0, 0.2);
   overflow: hidden;
 }
 
@@ -57,7 +59,8 @@ defineEmits<{
   justify-content: space-between;
   padding: 8px 10px;
   border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--muted));
+  /* --muted may carry its own alpha inside glass, so it's faded with color-mix */
+  background: color-mix(in srgb, hsl(var(--muted)) 50%, transparent);
   cursor: move;
   user-select: none;
 }

@@ -1,75 +1,34 @@
 <template>
-  <div class="flex h-full flex-col  bg-white dark:bg-[hsl(0,0%,9%)]">
-    <div class="flex items-center gap-2 border-b border-border px-3 py-2.5">
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <FileInput @change="drawMaterial">
-              <Button variant="secondary" size="icon" class="h-8 w-8">
-                <Upload class="size-3.5" />
-              </Button>
-            </FileInput>
-          </TooltipTrigger>
-          <TooltipContent side="right" class="text-xs">
-            <p>Upload SVG</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      <div class="relative flex-1">
-        <Search class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          v-model="searchTerm"
-          placeholder="Search materials"
-          class="h-8 pl-9 text-xs"
-        />
-      </div>
+  <div class="flex h-full flex-col">
+    <div :class="PANEL_BAR_CLASS">
+      <PropSearch v-model="searchTerm" placeholder="Search shapes and lines" />
+      <FileInput @change="drawMaterial">
+        <button type="button" :class="ICON_BUTTON_CLASS" title="Upload SVG" aria-label="Upload SVG">
+          <Upload />
+        </button>
+      </FileInput>
     </div>
-    <div class="flex-1 overflow-y-auto px-3 py-3">
-      <section v-if="hasVisibleMaterials" class="space-y-3">
-        <div v-if="filteredLineGroups.length" class="space-y-2.5 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Lines
-            </h3>
-          </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <template v-if="hasVisibleMaterials">
+        <PanelSection v-if="filteredLineGroups.length" title="Lines" collapsible>
           <LineSection :groups="filteredLineGroups" @select="drawLine" />
-        </div>
-
-        <Separator v-if="filteredLineGroups.length && filteredShapeGroups.length" />
-
-        <div v-if="filteredShapeGroups.length" class="space-y-2.5 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Paths
-            </h3>
-          </div>
+        </PanelSection>
+        <PanelSection v-if="filteredShapeGroups.length" title="Shapes" collapsible>
           <PathSection :categories="filteredShapeGroups" @select="drawPath" />
-        </div>
-      </section>
+        </PanelSection>
+      </template>
 
-      <div v-else class="flex min-h-[140px] items-center justify-center rounded-md border border-dashed border-border/60 bg-muted/20 text-center text-xs text-muted-foreground select-none">
-        No materials found.
-      </div>
+      <p v-else class="px-4 py-6 text-center" :class="HINT_CLASS">No shapes or lines match your search.</p>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { Search, Upload } from 'lucide-vue-next'
+import { Upload } from 'lucide-vue-next'
 
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { HINT_CLASS, ICON_BUTTON_CLASS, PANEL_BAR_CLASS, PanelSection, PropSearch } from '@/components/PropertyPanel'
 import FileInput from '@/components/FileInput.vue'
 import { PathPoolItem, LinePoolItem } from '@/types/elements'
 import { Object as FabricObject, loadSVGFromString } from 'fabric'

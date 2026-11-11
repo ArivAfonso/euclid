@@ -1,202 +1,361 @@
 <template>
-  <div class="flex max-h-[70vh] w-[320px] flex-col overflow-hidden rounded-md border border-border/60 bg-background">
-    <div class="border-b border-border/50 px-2.5 py-2">
-      <div class="flex items-center justify-between gap-2">
-        <Select v-model="selectedTabString">
-          <SelectTrigger class="h-6 w-24 text-[10px] border border-input">
-            <SelectValue placeholder="Format" />
-          </SelectTrigger>
-          <SelectContent class="min-w-[80px]">
-            <SelectItem v-for="tab in tabs" :key="tab.key" :value="tab.key" class="text-[10px] h-6">
-              {{ tab.label }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-        <Button size="sm" variant="ghost" class="h-6 px-2 text-[10px]" @click="emit('close')">Close</Button>
+  <!--
+    The Download panel, the body of a settings popover (see PropPopover): the
+    format on a segmented track, that format's settings as label-left rows,
+    which pages and what file name, then the export. Sections are split by
+    hairlines like the inspector's other popovers. Settings are remembered.
+  -->
+  <div class="divide-y divide-prop-divider">
+    <!-- Format -->
+    <div class="px-4 py-3">
+      <div :class="SEGMENTED_CLASS" role="tablist" aria-label="Export format">
+        <button
+          v-for="tab in TABS"
+          :key="tab.key"
+          type="button"
+          role="tab"
+          :class="SEGMENT_CLASS"
+          :title="tab.title"
+          :aria-selected="format === tab.key"
+          :data-active="format === tab.key || undefined"
+          @click="format = tab.key"
+        >{{ tab.label }}</button>
       </div>
     </div>
 
-    <div class="overflow-y-auto px-2.5 py-2">
-      <div v-if="selectedTab === 'image'" class="space-y-2">
-        <div class="grid grid-cols-2 gap-1">
-          <Button size="sm" :variant="format === 'jpeg' ? 'default' : 'outline'" class="h-6 text-[10px]" @click="format = 'jpeg'">JPG</Button>
-          <Button size="sm" :variant="format === 'png' ? 'default' : 'outline'" class="h-6 text-[10px]" @click="format = 'png'">PNG</Button>
-        </div>
-        <div class="space-y-1">
-          <div class="flex items-center justify-between text-[10px] text-muted-foreground">
-            <span>Quality</span>
-            <span class="font-mono">{{ qualityPercent }}%</span>
-          </div>
-          <div class="w-32">
-            <Slider v-model="quality" :min="0" :max="1" :step="0.1" class="py-0.5" />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="space-y-1">
-            <Label class="text-[10px] uppercase tracking-wide">DPI</Label>
-            <Select v-model="dpiTypeString">
-              <SelectTrigger class="h-7 text-xs border border-input">
-                <SelectValue placeholder="DPI" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="72">72 (Screen)</SelectItem>
-                <SelectItem value="150">150 (Web)</SelectItem>
-                <SelectItem value="300">300 (Print)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div class="flex items-end justify-between rounded-md border border-border/50 bg-muted/20 px-2 py-1.5">
-            <div class="text-[10px] uppercase tracking-wide text-muted-foreground">Ignore Bleed</div>
-            <Switch v-model:checked="ignoreClip" />
-          </div>
-        </div>
-        <Button class="h-7 w-full text-xs" :disabled="Exporting" @click="downloadImage">Export Image</Button>
+    <!-- ─── Image ─── -->
+    <template v-if="format === 'image'">
+      <div :class="POPOVER_SECTION_CLASS">
+        <PropRow label="File type" :icon="FileImage">
+          <PropSelect v-model="prefs.imageFormat" :options="IMAGE_FORMAT_OPTIONS" aria-label="File type" />
+        </PropRow>
+        <ExportSizes
+          :sizes="parsedSizes"
+          :dimensions="sizeDimensions"
+          @add="addSize"
+          @remove="removeSize"
+          @scale="setSizeScale"
+          @suffix="setSizeSuffix"
+        />
+        <PropRow v-if="formatInfo.quality" label="Quality" :icon="Gauge">
+          <PropSlider v-model="prefs.quality" :min="0.1" :max="1" :step="0.01" :multiplier="100" suffix="%" aria-label="Quality" />
+        </PropRow>
+        <PropRow v-if="formatInfo.dpi" label="DPI" :icon="Printer">
+          <PropSelect v-model="dpiString" :options="DPI_SELECT_OPTIONS" aria-label="DPI" />
+        </PropRow>
       </div>
 
-      <div v-else-if="selectedTab === 'pdf'" class="space-y-2">
-        <div class="grid grid-cols-2 gap-1">
-          <Button size="sm" :variant="pdfRangeType === 'current' ? 'default' : 'outline'" class="h-6 text-[10px]" @click="pdfRangeType = 'current'">Current</Button>
-          <Button size="sm" :variant="pdfRangeType === 'all' ? 'default' : 'outline'" class="h-6 text-[10px]" @click="pdfRangeType = 'all'">All Pages</Button>
-        </div>
-        <Button class="h-7 w-full text-xs" :disabled="Exporting" @click="downloadPDF">Export PDF</Button>
-      </div>
-
-      <div v-else-if="selectedTab === 'svg'" class="space-y-2">
-        <div class="rounded-md border border-border/50 bg-muted/20 px-2 py-1.5 text-[10px] text-muted-foreground">
-          Vector export with editable paths.
-        </div>
-        <Button class="h-7 w-full text-xs" :disabled="Exporting" @click="downloadSVG">Export SVG</Button>
-      </div>
-
-      <div v-else-if="selectedTab === 'pptx'" class="space-y-2">
-        <div class="rounded-md border border-border/50 bg-muted/20 px-2 py-1.5 text-[10px] text-muted-foreground">
-          Export each page as a native PowerPoint slide with text, shapes, images, and tables.
-        </div>
-        <div class="grid grid-cols-2 gap-1">
-          <Button size="sm" :variant="pptRangeType === 'current' ? 'default' : 'outline'" class="h-6 text-[10px]" @click="pptRangeType = 'current'">Current</Button>
-          <Button size="sm" :variant="pptRangeType === 'all' ? 'default' : 'outline'" class="h-6 text-[10px]" @click="pptRangeType = 'all'">All Pages</Button>
-        </div>
-        <div v-if="pptExporting" class="space-y-1">
-          <div class="flex justify-between text-[10px]">
-            <span>Exporting...</span>
-            <span>{{ pptProgress }}%</span>
+      <div :class="POPOVER_SECTION_CLASS">
+        <PropRow label="Background" :icon="PaintBucket">
+          <PropSelect v-model="backgroundChoice" :options="backgroundOptions" aria-label="Background" />
+        </PropRow>
+        <PropRow v-if="prefs.background === 'color'" label="Matte" :icon="Palette">
+          <PropColor label="Matte color" :model-value="prefs.backgroundColor" @update:model-value="(c: string) => (prefs.backgroundColor = c)" />
+        </PropRow>
+        <PropRow v-if="scope !== 'selection'" label="Bleed" :icon="SquareDashed">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" title="Keep the bleed around the page" :data-active="prefs.bleed === 'include' || undefined" @click="prefs.bleed = 'include'">Include</button>
+            <button type="button" :class="SEGMENT_CLASS" title="Cut to the trim line" :data-active="prefs.bleed === 'trim' || undefined" @click="prefs.bleed = 'trim'">Trim</button>
           </div>
-          <div class="w-full bg-muted rounded-full h-1.5">
-            <div class="bg-primary h-1.5 rounded-full transition-all" :style="{ width: pptProgress + '%' }"></div>
+        </PropRow>
+        <PropRow label="Color" :icon="Contrast">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.color === 'color' || undefined" @click="prefs.color = 'color'">Color</button>
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.color === 'grayscale' || undefined" @click="prefs.color = 'grayscale'">Grayscale</button>
           </div>
-        </div>
-        <Button class="h-7 w-full text-xs" :disabled="pptExporting" @click="downloadPPTX">Export PPTX</Button>
+        </PropRow>
+        <PropRow v-if="scope !== 'selection'" label="Resampling" :icon="Grid3x3">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" title="Smooth edges when scaling" :data-active="prefs.smoothing || undefined" @click="prefs.smoothing = true">Smooth</button>
+            <button type="button" :class="SEGMENT_CLASS" title="Hard pixel edges, for pixel art and QR codes" :data-active="!prefs.smoothing || undefined" @click="prefs.smoothing = false">Pixel</button>
+          </div>
+        </PropRow>
       </div>
+    </template>
 
-      <div v-else class="space-y-2">
-        <div class="rounded-md border border-border/50 bg-muted/20 px-2 py-1.5 text-[10px] text-muted-foreground">
-          Save full document data for backup and transfer.
+    <!-- ─── SVG ─── -->
+    <div v-else-if="format === 'svg'" :class="POPOVER_SECTION_CLASS">
+      <p :class="HINT_CLASS">Vector export with editable paths.</p>
+      <template v-if="scope !== 'selection'">
+        <PropRow label="Background" :icon="PaintBucket">
+          <template #trailing>
+            <Switch v-model:checked="prefs.svgBackground" :class="SMALL_SWITCH_CLASS" aria-label="Include the page background" />
+          </template>
+        </PropRow>
+        <PropRow label="Bleed" :icon="SquareDashed">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.bleed === 'include' || undefined" @click="prefs.bleed = 'include'">Include</button>
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.bleed === 'trim' || undefined" @click="prefs.bleed = 'trim'">Trim</button>
+          </div>
+        </PropRow>
+      </template>
+      <PropRow label="Minify" :icon="Minimize2">
+        <template #trailing>
+          <Switch v-model:checked="prefs.svgMinify" :class="SMALL_SWITCH_CLASS" aria-label="Minify the SVG" />
+        </template>
+      </PropRow>
+    </div>
+
+    <!-- ─── PDF ─── -->
+    <template v-else-if="format === 'pdf'">
+      <div :class="POPOVER_SECTION_CLASS">
+        <PropRow label="Type" :icon="FileText">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" title="Sized for screens, small files" :data-active="prefs.pdfKind === 'standard' || undefined" @click="setPdfKind('standard')">Standard</button>
+            <button type="button" :class="SEGMENT_CLASS" title="Real page size, print resolution, bleed and crop marks" :data-active="prefs.pdfKind === 'print' || undefined" @click="setPdfKind('print')">Print</button>
+          </div>
+        </PropRow>
+        <PropRow label="Resolution" :icon="Printer">
+          <PropSelect v-model="pdfDpiString" :options="pdfDpiOptions" aria-label="Resolution" />
+        </PropRow>
+        <PropRow label="Images" :icon="FileImage">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" title="Lossless, larger files" :data-active="prefs.pdfCompression === 'png' || undefined" @click="prefs.pdfCompression = 'png'">Lossless</button>
+            <button type="button" :class="SEGMENT_CLASS" title="JPEG, much smaller files" :data-active="prefs.pdfCompression === 'jpeg' || undefined" @click="prefs.pdfCompression = 'jpeg'">Compact</button>
+          </div>
+        </PropRow>
+        <PropRow v-if="prefs.pdfCompression === 'jpeg'" label="Quality" :icon="Gauge">
+          <PropSlider v-model="prefs.pdfQuality" :min="0.1" :max="1" :step="0.01" :multiplier="100" suffix="%" aria-label="Image quality" />
+        </PropRow>
+        <PropRow label="Color" :icon="Contrast">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.pdfColor === 'color' || undefined" @click="prefs.pdfColor = 'color'">Color</button>
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.pdfColor === 'grayscale' || undefined" @click="prefs.pdfColor = 'grayscale'">Grayscale</button>
+          </div>
+        </PropRow>
+        <PropRow label="Bleed" :icon="SquareDashed">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.pdfBleed === 'include' || undefined" @click="prefs.pdfBleed = 'include'">Include</button>
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.pdfBleed === 'trim' || undefined" @click="prefs.pdfBleed = 'trim'">Trim</button>
+          </div>
+        </PropRow>
+        <PropRow label="Crop marks" :icon="Crop">
+          <template #trailing>
+            <Switch v-model:checked="prefs.pdfCropMarks" :class="SMALL_SWITCH_CLASS" aria-label="Crop marks" />
+          </template>
+        </PropRow>
+        <PropRow label="Background" :icon="PaintBucket">
+          <template #trailing>
+            <Switch v-model:checked="prefs.pdfBackground" :class="SMALL_SWITCH_CLASS" aria-label="Page background (off prints on white)" />
+          </template>
+        </PropRow>
+      </div>
+      <div :class="POPOVER_SECTION_CLASS">
+        <PropRow label="Author" :icon="User">
+          <input v-model="prefs.author" type="text" :class="TEXT_INPUT_CLASS" placeholder="Optional" aria-label="Author" @keydown.stop />
+        </PropRow>
+        <PropRow label="Password" :icon="Lock">
+          <input v-model="password" type="password" autocomplete="new-password" :class="TEXT_INPUT_CLASS" placeholder="None" aria-label="Password to open the PDF" @keydown.stop />
+        </PropRow>
+      </div>
+    </template>
+
+    <!-- ─── PowerPoint ─── -->
+    <div v-else-if="format === 'pptx'" :class="POPOVER_SECTION_CLASS">
+      <p :class="HINT_CLASS">Each page becomes a native PowerPoint slide with text, shapes, images, and tables.</p>
+      <PropRow label="Custom fonts" :icon="Type">
+        <span class="truncate text-[11px] text-prop-dim" title="Text in fonts PowerPoint may not have becomes an image, so it looks the same everywhere">As images</span>
+        <template #trailing>
+          <Switch :checked="rasterizeFonts" :class="SMALL_SWITCH_CLASS" aria-label="Turn text in custom fonts into images" @update:checked="setRasterizeFonts" />
+        </template>
+      </PropRow>
+      <PropRow label="Author" :icon="User">
+        <input v-model="prefs.author" type="text" :class="TEXT_INPUT_CLASS" placeholder="Optional" aria-label="Author" @keydown.stop />
+      </PropRow>
+    </div>
+
+    <!-- ─── JSON ─── -->
+    <div v-else :class="POPOVER_SECTION_CLASS">
+      <p :class="HINT_CLASS">Full page data for backup and transfer. Each page is a file you can import again.</p>
+      <PropRow label="Pretty print" :icon="Braces">
+        <template #trailing>
+          <Switch v-model:checked="prefs.jsonPretty" :class="SMALL_SWITCH_CLASS" aria-label="Indent the JSON" />
+        </template>
+      </PropRow>
+    </div>
+
+    <!-- ─── Pages and file ─── -->
+    <div :class="POPOVER_SECTION_CLASS">
+      <PropRow label="Export" :icon="Files">
+        <PropSelect v-model="scopeChoice" :options="scopeOptions" aria-label="What to export" />
+      </PropRow>
+      <template v-if="scope === 'custom'">
+        <PropRow indent>
+          <input
+            v-model="prefs.range"
+            type="text"
+            :class="[TEXT_INPUT_CLASS, rangeError && '!border-red-500/60']"
+            placeholder="e.g. 1-3, 5"
+            aria-label="Pages to export"
+            @keydown.stop
+          />
+        </PropRow>
+        <PropRow v-if="rangeError" indent>
+          <p class="text-[11px] leading-4 text-red-500">{{ rangeError }}</p>
+        </PropRow>
+      </template>
+      <PropRow label="File name" :icon="FileText">
+        <input v-model="prefs.fileName" type="text" :class="TEXT_INPUT_CLASS" :placeholder="projectName()" aria-label="File name" @keydown.stop />
+      </PropRow>
+      <template v-if="multiFile && (format === 'image' || format === 'svg' || format === 'json')">
+        <PropRow label="Save as" :icon="FolderArchive">
+          <div :class="SEGMENTED_CLASS" class="flex-1">
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.packaging === 'zip' || undefined" @click="prefs.packaging = 'zip'">ZIP</button>
+            <button type="button" :class="SEGMENT_CLASS" :data-active="prefs.packaging === 'files' || undefined" @click="prefs.packaging = 'files'">Separate</button>
+          </div>
+        </PropRow>
+        <p v-if="prefs.packaging === 'files' && isDesktop" :class="HINT_CLASS">You’ll be asked where to save each of the {{ outputCount }} files.</p>
+      </template>
+    </div>
+
+    <!-- ─── Export ─── -->
+    <div class="space-y-2 px-4 py-3">
+      <div v-if="busy" class="space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] text-prop-label">
+          <span>Exporting…</span>
+          <span class="font-mono text-[10px] tabular-nums">{{ progress }}%</span>
         </div>
-        <Button class="h-7 w-full text-xs" :disabled="Exporting" @click="downloadJSON">Export JSON</Button>
+        <div class="h-1 w-full overflow-hidden rounded-full bg-prop-active">
+          <div class="h-full rounded-full bg-prop-accent transition-all" :style="{ width: `${progress}%` }"></div>
+        </div>
+      </div>
+      <p v-else-if="blocked" class="text-[11px] leading-4 text-red-500">{{ blocked }}</p>
+      <p v-else-if="summary" class="truncate text-[11px] leading-4 text-prop-label" :title="summary">{{ summary }}</p>
+
+      <div class="flex items-center gap-2">
+        <button
+          v-if="canCopy"
+          type="button"
+          :class="TEXT_BUTTON_CLASS"
+          class="h-7 shrink-0 px-2.5"
+          :disabled="busy || !!blocked"
+          :title="format === 'image' ? 'Copy the first image as PNG' : `Copy the ${format === 'svg' ? 'SVG code' : 'JSON'}`"
+          @click="copy"
+        ><Copy /><span>Copy</span></button>
+        <Button
+          :class="cn('h-7 flex-1 gap-1.5 rounded-[5px] text-[11px] [&_svg]:size-3.5 [&_svg]:stroke-[1.5]', RED_FILL_CLASS)"
+          :disabled="busy || !!blocked"
+          @click="run"
+        >
+          <Download />
+          {{ exportLabel }}
+        </Button>
       </div>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useMainStore, useTemplatesStore } from '@/store'
+import { computed } from 'vue'
+import {
+  Braces, Contrast, Copy, Crop, Download, FileImage, FileText, Files, FolderArchive, Gauge, Grid3x3, Lock, Minimize2,
+  PaintBucket, Palette, Printer, SquareDashed, Type, User,
+} from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { ExportTypes } from '@/types/common'
-import type { ImageFormat } from 'fabric'
-import useCanvasExport from '@/hooks/useCanvasExport'
-import { exportToPPTXBlob } from '@/utils/pptExport'
-import { saveAs } from 'file-saver'
-const emit = defineEmits<{
-  (event: 'close'): void
-}>()
+import {
+  PropColor, PropRow, PropSelect, PropSlider,
+  HINT_CLASS, POPOVER_SECTION_CLASS, RED_FILL_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, SMALL_SWITCH_CLASS, TEXT_BUTTON_CLASS, TEXT_INPUT_CLASS,
+} from '@/components/PropertyPanel'
+import { cn } from '@/lib/utils'
+import {
+  DPI_OPTIONS, PDF_DEFAULT_DPI, PDF_DPI_OPTIONS, RASTER_FORMATS, fileCountLabel,
+  type BackgroundMode, type ExportFormat, type PageScope, type PdfKind, type RasterFormat,
+} from '@/utils/export/exportOptions'
+import ExportSizes from './ExportSizes.vue'
+import { useDownload } from './useDownload'
 
-const mainStore = useMainStore()
-const { exportType } = storeToRefs(mainStore)
-const { Exporting, exportImage, exportPDF, exportJSON, exportSVG } = useCanvasExport()
+const {
+  prefs, password, rasterizeFonts, setRasterizeFonts,
+  format, pageCount, canExportSelection, scope, pages, rangeError, projectName,
+  parsedSizes, sizeDimensions, addSize, removeSize, setSizeScale, setSizeSuffix,
+  outputCount, multiFile, blocked,
+  progress, busy, run, canCopy, copy,
+} = useDownload()
 
-const tabs: Array<{ key: ExportTypes; label: string }> = [
-  { key: 'image', label: 'Image' },
-  { key: 'svg', label: 'SVG' },
-  { key: 'pdf', label: 'PDF' },
-  { key: 'pptx', label: 'PPT' },
+const isDesktop = typeof window !== 'undefined' && !!(window as any).electron
 
-  { key: 'json', label: 'JSON' },
+const TABS: { key: ExportFormat; label: string; title: string }[] = [
+  { key: 'image', label: 'Image', title: 'PNG, JPG, WebP or TIFF' },
+  { key: 'svg', label: 'SVG', title: 'Scalable vector graphics' },
+  { key: 'pdf', label: 'PDF', title: 'For sharing and print' },
+  { key: 'pptx', label: 'PPT', title: 'PowerPoint slides' },
+  { key: 'json', label: 'JSON', title: 'Editable page data' },
 ]
 
-const selectedTab = computed<ExportTypes>({
-  get: () => (exportType.value || 'image') as ExportTypes,
-  set: (val) => mainStore.setExportType(val),
+const IMAGE_FORMAT_OPTIONS = (Object.entries(RASTER_FORMATS) as [RasterFormat, (typeof RASTER_FORMATS)[RasterFormat]][])
+  .map(([value, info]) => ({ value, label: info.label }))
+
+const DPI_LABELS: Record<number, string> = { 72: 'Screen', 96: 'Web', 150: 'Draft print', 300: 'Print', 600: 'High-res print' }
+const DPI_SELECT_OPTIONS = DPI_OPTIONS.map((dpi) => ({ value: String(dpi), label: `${dpi} · ${DPI_LABELS[dpi]}` }))
+
+const formatInfo = computed(() => RASTER_FORMATS[prefs.value.imageFormat])
+
+const dpiString = computed({
+  get: () => String(prefs.value.dpi),
+  set: (value: string) => { prefs.value.dpi = Number(value) || 300 },
 })
 
-const selectedTabString = computed<string>({
-  get: () => selectedTab.value,
-  set: (val) => {
-    selectedTab.value = val as ExportTypes
-  },
+// ─── Background ───
+
+const backgroundOptions = computed(() => [
+  { value: 'page', label: scope.value === 'selection' ? 'None' : 'Page background' },
+  ...(formatInfo.value.alpha && scope.value !== 'selection' ? [{ value: 'transparent', label: 'Transparent' }] : []),
+  { value: 'color', label: 'Solid color' },
+])
+/** A choice the current format can't do (transparent JPG) shows as the page background */
+const backgroundChoice = computed({
+  get: () => (backgroundOptions.value.some((option) => option.value === prefs.value.background) ? prefs.value.background : 'page'),
+  set: (value: string) => { prefs.value.background = value as BackgroundMode },
 })
 
-const format = ref<ImageFormat>('jpeg')
-const quality = ref<number[]>([1])
-const ignoreClip = ref(true)
-const dpiTypeString = ref('300')
-const pdfRangeType = ref<'current' | 'all'>('current')
-const pptRangeType = ref<'current' | 'all'>('all')
-const pptExporting = ref(false)
-const pptProgress = ref(0)
+// ─── PDF ───
 
-const qualityPercent = computed(() => Math.round((quality.value[0] ?? 1) * 100))
-
-const downloadImage = () => {
-  exportImage(format.value, quality.value[0] ?? 1, Number(dpiTypeString.value), ignoreClip.value)
+const pdfDpiOptions = computed(() => PDF_DPI_OPTIONS[prefs.value.pdfKind].map((dpi) => ({ value: String(dpi), label: `${dpi} DPI` })))
+const pdfDpiString = computed({
+  get: () => String(prefs.value.pdfDpi),
+  set: (value: string) => { prefs.value.pdfDpi = Number(value) || PDF_DEFAULT_DPI[prefs.value.pdfKind] },
+})
+const setPdfKind = (kind: PdfKind) => {
+  if (prefs.value.pdfKind === kind) return
+  prefs.value.pdfKind = kind
+  if (!PDF_DPI_OPTIONS[kind].includes(prefs.value.pdfDpi)) prefs.value.pdfDpi = PDF_DEFAULT_DPI[kind]
 }
 
-const downloadPDF = () => {
-  exportPDF(pdfRangeType.value)
-}
+// ─── Pages ───
 
-const downloadJSON = () => {
-  exportJSON()
-}
+const scopeOptions = computed(() => [
+  { value: 'current', label: 'Current page' },
+  { value: 'all', label: `All pages (${pageCount.value})` },
+  { value: 'custom', label: 'Page range…' },
+  ...(canExportSelection.value ? [{ value: 'selection', label: 'Selection' }] : []),
+])
+const scopeChoice = computed({
+  get: () => scope.value,
+  set: (value: string) => { prefs.value.pages = value as PageScope },
+})
 
-const downloadSVG = () => {
-  exportSVG()
-}
+// ─── Summary and button ───
 
-const templatesStore = useTemplatesStore()
-const { templates, templateIndex } = storeToRefs(templatesStore)
-
-const downloadPPTX = async () => {
-  if (pptExporting.value) return
-  pptExporting.value = true
-  pptProgress.value = 0
-
-  try {
-    // Sync the live canvas back to the template store BEFORE exporting,
-    // so any unsaved edits on the canvas are included in the PPTX.
-    templatesStore.syncCanvasToTemplate()
-
-    let templatesToExport = templates.value
-    if (pptRangeType.value === 'current') {
-      templatesToExport = [templates.value[templateIndex.value]].filter(Boolean)
-    }
-
-    const blob = await exportToPPTXBlob(templatesToExport, {
-      rasterizeUncommonFonts: localStorage.getItem('pptRasterizeFonts') !== 'false',
-      onProgress: (pct) => { pptProgress.value = pct },
-    })
-
-    saveAs(blob, `euclid-${Date.now()}.pptx`)
-    pptProgress.value = 100
-  } catch (err) {
-    console.error('PPTX export failed:', err)
-  } finally {
-    pptExporting.value = false
+const summary = computed(() => {
+  const count = outputCount.value
+  const zip = multiFile.value && prefs.value.packaging === 'zip' && ['image', 'svg', 'json'].includes(format.value)
+  const files = count > 1 ? `${fileCountLabel(count)}${zip ? ' in a ZIP' : ''}` : ''
+  if (format.value === 'image') {
+    const first = sizeDimensions.value[0]
+    const dims = first ? `${first.width} × ${first.height} px` : ''
+    return [dims, files].filter(Boolean).join(' · ')
   }
-}
+  const pageTotal = pages.value?.length ?? 0
+  if (format.value === 'pdf') return `${pageTotal} ${pageTotal === 1 ? 'page' : 'pages'}${password.value ? ' · password protected' : ''}`
+  if (format.value === 'pptx') return `${pageTotal} ${pageTotal === 1 ? 'slide' : 'slides'}`
+  return files
+})
+
+const exportLabel = computed(() => {
+  const count = outputCount.value
+  if (count > 1 && ['image', 'svg', 'json'].includes(format.value)) return `Export ${count} files`
+  if (format.value === 'image') return `Export ${formatInfo.value.label}`
+  return `Export ${{ svg: 'SVG', pdf: 'PDF', pptx: 'PPTX', json: 'JSON' }[format.value as Exclude<ExportFormat, 'image'>]}`
+})
 </script>

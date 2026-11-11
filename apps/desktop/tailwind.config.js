@@ -1,4 +1,13 @@
 
+/**
+ * Surface colors whose tokens may carry their own alpha: glass surfaces
+ * re-point them to translucent tints (see `.glass` in tailwindcss.scss).
+ * `hsl(var(--x) / <alpha-value>)` would break there, since the token already
+ * ends in "/ alpha", so opacity modifiers (`bg-muted/40`) are applied with
+ * color-mix instead, on top of whatever alpha the token has.
+ */
+const surface = (token) => `color-mix(in srgb, hsl(var(--${token})) calc(<alpha-value> * 100%), transparent)`
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
     darkMode: ['class'],
@@ -23,14 +32,14 @@ module.exports = {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
-  			background: 'hsl(var(--background))',
+  			background: surface('background'),
   			foreground: 'hsl(var(--foreground))',
   			card: {
-  				DEFAULT: 'hsl(var(--card))',
+  				DEFAULT: surface('card'),
   				foreground: 'hsl(var(--card-foreground))'
   			},
   			popover: {
-  				DEFAULT: 'hsl(var(--popover))',
+  				DEFAULT: surface('popover'),
   				foreground: 'hsl(var(--popover-foreground))'
   			},
   			primary: {
@@ -38,24 +47,45 @@ module.exports = {
   				foreground: 'hsl(var(--primary-foreground))'
   			},
   			secondary: {
-  				DEFAULT: 'hsl(var(--secondary))',
+  				DEFAULT: surface('secondary'),
   				foreground: 'hsl(var(--secondary-foreground))'
   			},
   			muted: {
-  				DEFAULT: 'hsl(var(--muted))',
+  				DEFAULT: surface('muted'),
   				foreground: 'hsl(var(--muted-foreground))'
   			},
   			accent: {
-  				DEFAULT: 'hsl(var(--accent))',
+  				DEFAULT: surface('accent'),
   				foreground: 'hsl(var(--accent-foreground))'
   			},
   			destructive: {
   				DEFAULT: 'hsl(var(--destructive))',
   				foreground: 'hsl(var(--destructive-foreground))'
   			},
-  			border: 'hsl(var(--border))',
-  			input: 'hsl(var(--input))',
+  			border: surface('border'),
+  			input: surface('input'),
   			ring: 'hsl(var(--ring))',
+  			// Property sidebar tones (see --prop-* in tailwindcss.scss)
+  			prop: {
+  				title: surface('prop-title'),
+  				label: surface('prop-label'),
+  				value: surface('prop-value'),
+  				select: surface('prop-select'),
+  				dim: surface('prop-dim'),
+  				icon: surface('prop-icon'),
+  				hover: surface('prop-hover'),
+  				box: surface('prop-box'),
+  				'box-hover': surface('prop-box-hover'),
+  				active: surface('prop-active'),
+  				divider: surface('prop-divider'),
+  				border: surface('prop-border'),
+  				'border-strong': surface('prop-border-strong'),
+  				segment: surface('prop-segment'),
+  				panel: surface('prop-panel'),
+  				popover: surface('prop-popover'),
+  				accent: surface('prop-accent'),
+  				'accent-soft': surface('prop-accent-soft')
+  			},
   			chart: {
   				'1': 'hsl(var(--chart-1))',
   				'2': 'hsl(var(--chart-2))',

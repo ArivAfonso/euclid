@@ -7,6 +7,7 @@ import "@/extension/index"
 import 'katex/dist/katex.min.css'
 import "@/assets/style/global.scss"
 import "@/assets/style/fonts.scss"
+import "@fontsource-variable/inter"
 import "@/assets/style/tailwindcss.scss"
 
 import Icon from "@/plugins/icon"

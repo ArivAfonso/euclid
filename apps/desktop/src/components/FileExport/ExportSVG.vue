@@ -1,50 +1,48 @@
 <template>
   <div class="flex flex-col gap-6 p-6">
     <!-- Format Info Section -->
-    <div class="space-y-3 border border-border/50 rounded-lg p-4 bg-muted/20">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-foreground flex items-center gap-2 uppercase tracking-wide">
-          <div class="w-2 h-2 bg-orange-600 rounded-sm"></div>
+        <h3 class="text-[11px] font-semibold text-prop-title select-none">
           SVG Export
         </h3>
-        <Badge variant="outline" class="text-xs px-2 py-0.5">Vector Format</Badge>
+        <Badge variant="outline" class="text-[11px] px-2 py-0.5">Vector Format</Badge>
       </div>
-      <p class="text-xs text-muted-foreground leading-relaxed">
+      <p class="text-[11px] text-prop-label leading-relaxed">
         SVG (Scalable Vector Graphics) is a vector format that scales to any size without quality loss. Perfect for web, print, and further editing.
       </p>
     </div>
 
     <!-- Preview Section -->
-    <div class="space-y-3 border border-border/50 rounded-lg p-4 bg-muted/20">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-foreground flex items-center gap-2 uppercase tracking-wide">
+        <h3 class="text-[11px] font-semibold text-prop-title select-none">
           <div class="w-2 h-2 bg-cyan-600 rounded-sm"></div>
           Preview
         </h3>
-        <Badge variant="secondary" class="text-xs px-2 py-0.5">Live</Badge>
+        <Badge variant="secondary" class="text-[11px] px-2 py-0.5">Live</Badge>
       </div>
-      <div class="svg-preview rounded border border-border/50 bg-background overflow-auto min-h-[200px] max-h-[300px]">
+      <div class="svg-preview rounded border border-prop-border bg-background overflow-auto min-h-[200px] max-h-[300px]">
         <div v-html="svgHtml" class="w-full h-full flex items-center justify-center p-4"></div>
       </div>
     </div>
 
     <!-- Benefits Section -->
-    <div class="space-y-3 border border-border/50 rounded-lg p-4 bg-muted/20">
-      <h3 class="text-sm font-bold text-foreground flex items-center gap-2 uppercase tracking-wide">
-        <div class="w-2 h-2 bg-emerald-600 rounded-sm"></div>
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
+      <h3 class="text-[11px] font-semibold text-prop-title select-none">
         Benefits
       </h3>
-      <div class="text-xs space-y-2 text-muted-foreground">
+      <div class="text-[11px] space-y-2 text-prop-label">
         <div class="flex items-center gap-2">
-          <span class="w-4 h-4 flex items-center justify-center bg-primary/10 rounded text-[10px] font-bold">✓</span>
+          <span class="w-4 h-4 flex items-center justify-center bg-prop-box rounded text-[10px] font-bold">✓</span>
           <span>Infinitely scalable without quality loss</span>
         </div>
         <div class="flex items-center gap-2">
-          <span class="w-4 h-4 flex items-center justify-center bg-primary/10 rounded text-[10px] font-bold">✓</span>
+          <span class="w-4 h-4 flex items-center justify-center bg-prop-box rounded text-[10px] font-bold">✓</span>
           <span>Fully editable in design tools and code</span>
         </div>
         <div class="flex items-center gap-2">
-          <span class="w-4 h-4 flex items-center justify-center bg-primary/10 rounded text-[10px] font-bold">✓</span>
+          <span class="w-4 h-4 flex items-center justify-center bg-prop-box rounded text-[10px] font-bold">✓</span>
           <span>Lightweight file format</span>
         </div>
       </div>

@@ -15,7 +15,7 @@
     >
       <div
         v-if="visible"
-        class="fixed bottom-4 right-4 z-[99999] w-[calc(100vw_-_32px)] max-w-[420px] overflow-hidden rounded-[10px] border border-border bg-card font-sans shadow-[0_4px_24px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.04)] backdrop-blur-md dark:bg-[hsl(0,0%,11%)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.06)]"
+        class="fixed bottom-4 right-4 z-[99999] w-[calc(100vw_-_32px)] max-w-[420px] overflow-hidden rounded-[10px] border glass font-sans shadow-[0_4px_24px_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.06)]"
       >
         <!-- Progress bar background -->
         <div v-if="status.state === 'downloading' && status.progress !== undefined" class="absolute inset-x-0 top-0 h-[3px] bg-border">

@@ -1,871 +1,177 @@
 <template>
-  <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-    <div class="flex items-center justify-between mb-1">
-      <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-        <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-        Effects
-      </h3>
-      <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">
-        {{ totalActiveCount }} Active
-      </Badge>
+  <!--
+    The image's color filters and adjustments, for the "Edit image" popover
+    (like the adjustments in Figma's image fill panel). `section` picks the
+    tab: preset filters, or adjustment sliders that grow out from zero.
+  -->
+  <div v-if="props.section === 'filters'" :class="POPOVER_SECTION_CLASS">
+    <div class="grid grid-cols-3 gap-1.5">
+      <button
+        v-for="preset in colorPresets"
+        :key="preset.id"
+        type="button"
+        :aria-pressed="activePreset === preset.id"
+        :class="[
+          'relative h-14 overflow-hidden rounded-[5px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-prop-border-strong',
+          activePreset === preset.id
+            ? 'ring-2 ring-prop-value/70'
+            : 'ring-1 ring-inset ring-black/10 hover:opacity-90 dark:ring-white/10'
+        ]"
+        @click="applyColorPreset(preset.id)"
+      >
+        <img :src="preset.preview" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy" draggable="false" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
+        <div class="absolute inset-x-0 bottom-0 p-1">
+          <span class="text-[10px] font-medium text-white drop-shadow-sm">{{ preset.name }}</span>
+        </div>
+      </button>
+    </div>
+    <button
+      v-if="activePreset && activePreset !== 'none'"
+      type="button"
+      :class="TEXT_BUTTON_CLASS"
+      class="w-full"
+      @click="clearColorPreset"
+    >
+      <X /><span>Clear filter</span>
+    </button>
+  </div>
+
+  <!--
+    Adjust: the rows stack like the sidebar's (label and value on top, the
+    slider and its ruler across the full width below), in three blocks:
+    one-click looks, light and color, then texture.
+  -->
+  <template v-else>
+    <div :class="POPOVER_SECTION_CLASS">
+      <PropRow label="Grayscale" :icon="Eclipse">
+        <div :class="SEGMENTED_CLASS" class="flex-1" role="group" aria-label="Grayscale">
+          <button
+            v-for="mode in GRAYSCALE_MODES"
+            :key="mode.value"
+            type="button"
+            :class="SEGMENT_CLASS"
+            :title="`${mode.label} grayscale (click again to turn off)`"
+            :aria-pressed="grayscale === mode.value"
+            :data-active="grayscale === mode.value || undefined"
+            @click="changeGrayscaleMode(mode.value)"
+          >{{ mode.label }}</button>
+        </div>
+      </PropRow>
+      <!-- Separate tiles, not a segmented control: any of them can be on at once -->
+      <PropRow label="Effects" :icon="WandSparkles">
+        <div class="grid min-w-0 flex-1 grid-cols-3 gap-1">
+          <button
+            v-for="effect in EFFECTS"
+            :key="effect"
+            type="button"
+            :class="TILE_CLASS"
+            class="h-6"
+            :aria-pressed="effects.includes(effect)"
+            :data-active="effects.includes(effect) || undefined"
+            @click="toggleEffect(effect)"
+          ><span>{{ effect }}</span></button>
+        </div>
+      </PropRow>
     </div>
 
-    <template v-if="props.mode === 'compact'">
-      <div class="space-y-1.5">
-        <Button
-          variant="outline"
-          class="w-full h-8 text-xs font-medium justify-start gap-2 hover:bg-primary/10"
-          @click="emit('open', 'filters')"
-        >
-          <Filter class="h-3 w-3 text-muted-foreground" />
-          Filters
-        </Button>
-        <Button
-          variant="outline"
-          class="w-full h-8 text-xs font-medium justify-start gap-2 hover:bg-primary/10"
-          @click="emit('open', 'effects')"
-        >
-          <Sparkles class="h-3 w-3 text-muted-foreground" />
-          Effects
-        </Button>
-        <Button
-          variant="outline"
-          class="w-full h-8 text-xs font-medium justify-start gap-2 hover:bg-primary/10"
-          @click="emit('open', 'adjust')"
-        >
-          <SlidersHorizontal class="h-3 w-3 text-muted-foreground" />
-          Adjustments
-        </Button>
-      </div>
-    </template>
+    <div v-for="(group, index) in ADJUSTMENT_GROUPS" :key="index" :class="cn(POPOVER_SECTION_CLASS, 'space-y-3')">
+      <PropRow v-for="item in group" :key="item.type" :label="item.label">
+        <PropSlider
+          :model-value="values[item.type]"
+          :min="item.min"
+          :max="item.max"
+          :step="item.step"
+          :multiplier="item.multiplier"
+          :suffix="item.suffix"
+          :tick-step="item.tickStep"
+          :aria-label="item.label"
+          @update:model-value="(value) => (values[item.type] = value)"
+          @commit="(value) => applyAdjustment(item, value)"
+        />
+      </PropRow>
+    </div>
 
-    <Tabs v-else v-model="activeSection" class="w-full">
-      <TabsList class="hidden" aria-hidden="true">
-        <TabsTrigger value="filters">Filters</TabsTrigger>
-        <TabsTrigger value="effects">Effects</TabsTrigger>
-        <TabsTrigger value="adjust">Adjust</TabsTrigger>
-      </TabsList>
-
-      <!-- FILTERS TAB - Simple Color Presets -->
-      <TabsContent value="filters" class="mt-2 space-y-2">
-        <div class="grid grid-cols-2 gap-1.5">
-          <button
-            v-for="preset in colorPresets"
-            :key="preset.id"
-            type="button"
-            :aria-pressed="activePreset === preset.id"
-            @click="applyColorPreset(preset.id)"
-            :class="[
-              'relative h-16 rounded-md border overflow-hidden transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-              activePreset === preset.id 
-                ? 'border-primary ring-2 ring-primary/30' 
-                : 'border-border/50 hover:border-border hover:-translate-y-0.5 hover:shadow-md'
-            ]"
-          >
-            <img
-              :src="preset.preview"
-              alt=""
-              class="absolute inset-0 h-full w-full object-cover"
-              loading="lazy"
-              draggable="false"
-            />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
-            <div class="absolute inset-x-0 bottom-0 p-1">
-              <span class="text-[9px] font-semibold text-white drop-shadow-sm">{{ preset.name }}</span>
-            </div>
-            <div v-if="activePreset === preset.id" class="absolute top-1 right-1">
-              <div class="w-3 h-3 bg-primary rounded-full flex items-center justify-center">
-                <IconCheckOne class="w-2 h-2 text-primary-foreground" />
-              </div>
-            </div>
-          </button>
-        </div>
-        
-        <Button 
-          v-if="activePreset && activePreset !== 'none'" 
-          variant="ghost" 
-          size="sm" 
-          class="w-full h-7 text-[10px]"
-          @click="clearColorPreset"
-        >
-          <IconClose class="w-3 h-3 mr-1" /> Clear Filter
-        </Button>
-      </TabsContent>
-
-      <!-- EFFECTS TAB - Advanced Image Effects -->
-      <TabsContent value="effects" class="mt-2 space-y-2">
-        <!-- All Effects in One Group -->
-        <div class="grid grid-cols-2 gap-1.5">
-          <EffectCard 
-            v-for="effect in allEffects" 
-            :key="effect.id"
-            :effect="effect"
-            :is-active="isEffectActive(effect.type)"
-            @toggle="toggleEffect(effect)"
-          />
-        </div>
-
-        <!-- Active Effects List with Inline Controls -->
-        <div v-if="activeEffects.length > 0" class="space-y-3 pt-2 border-t border-border/30">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground">Active effects</Label>
-            <Button variant="ghost" size="sm" class="h-5 text-[9px] px-1.5" @click="clearAllEffects">
-              Clear All
-            </Button>
-          </div>
-          <div class="active-effects-controls space-y-2.5">
-            <div 
-              v-for="effect in activeEffects" 
-              :key="effect.type"
-              class="p-2 rounded bg-background/50 border border-border/30 space-y-3"
-            >
-              <!-- Effect Header -->
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <div class="w-1.5 h-1.5 bg-cyan-500 rounded-full"></div>
-                  <span class="text-[10px] font-medium">{{ getEffectName(effect.type) }}</span>
-                </div>
-                <div class="flex items-center gap-1">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    class="h-5 w-5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    @click="removeEffect(effect.type)"
-                  >
-                    <IconClose class="h-3 w-3" />
-                  </Button>
-                </div>
-              </div>
-              
-              <!-- Inline Intensity Slider -->
-              <div class="space-y-0.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Intensity</span>
-                  <span class="text-[9px] font-mono">{{ effect.intensity }}%</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[effect.intensity]" 
-                  @update:model-value="(val) => val && updateEffectIntensity(effect.type, val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="100" 
-                  :step="1"
-                  :showTicks="true"
-                />
-              </div>
-
-              <!-- Effect Controls -->
-              <div v-if="effect.type === 'pixelize'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Block Size</span>
-                  <span class="text-[9px] font-mono">{{ (effect as PixelizeEffect).blockSize }}px</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as PixelizeEffect).blockSize]" 
-                  @update:model-value="(val) => val && ((effect as PixelizeEffect).blockSize = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="2" 
-                  :max="50" 
-                  :step="1"
-                  :showTicks="true"
-                />
-              </div>
-
-              <div v-if="effect.type === 'radialPixel'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Segments</span>
-                  <span class="text-[9px] font-mono">{{ (effect as RadialPixelEffect).segments }}</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as RadialPixelEffect).segments]" 
-                  @update:model-value="(val) => val && ((effect as RadialPixelEffect).segments = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="4" 
-                  :max="64" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Rings</span>
-                  <span class="text-[9px] font-mono">{{ (effect as RadialPixelEffect).rings }}</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as RadialPixelEffect).rings]" 
-                  @update:model-value="(val) => val && ((effect as RadialPixelEffect).rings = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="4" 
-                  :max="32" 
-                  :step="1"
-                  :showTicks="true"
-                />
-              </div>
-
-              <div v-if="effect.type === 'crossCut'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Slices</span>
-                  <span class="text-[9px] font-mono">{{ (effect as CrossCutEffect).slices }}</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as CrossCutEffect).slices]" 
-                  @update:model-value="(val) => val && ((effect as CrossCutEffect).slices = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="2" 
-                  :max="20" 
-                  :step="1"
-                  :tick-step="2"
-                  :integer-labels="true"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Offset</span>
-                  <span class="text-[9px] font-mono">{{ (effect as CrossCutEffect).offset }}%</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as CrossCutEffect).offset]" 
-                  @update:model-value="(val) => val && ((effect as CrossCutEffect).offset = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="100" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="space-y-1">
-                  <span class="text-[9px] text-muted-foreground">Direction</span>
-                  <Select v-model="(effect as CrossCutEffect).direction" @update:model-value="() => applyAllEffects()">
-                    <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="horizontal" class="text-xs py-1">Horizontal</SelectItem>
-                      <SelectItem value="vertical" class="text-xs py-1">Vertical</SelectItem>
-                      <SelectItem value="both" class="text-xs py-1">Both</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div v-if="effect.type === 'liquid'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Amplitude</span>
-                  <span class="text-[9px] font-mono">{{ (effect as LiquidEffect).amplitude }}</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as LiquidEffect).amplitude]" 
-                  @update:model-value="(val) => val && ((effect as LiquidEffect).amplitude = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="100" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Frequency</span>
-                  <span class="text-[9px] font-mono">{{ (effect as LiquidEffect).frequency }}</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as LiquidEffect).frequency]" 
-                  @update:model-value="(val) => val && ((effect as LiquidEffect).frequency = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="1" 
-                  :max="20" 
-                  :step="1"
-                  :integer-labels="true"
-                  :showTicks="true"
-                />
-              </div>
-
-              <div v-if="effect.type === 'posterize'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Color Levels</span>
-                  <span class="text-[9px] font-mono">{{ (effect as PosterizeEffect).levels }}</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as PosterizeEffect).levels]" 
-                  @update:model-value="(val) => val && ((effect as PosterizeEffect).levels = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="2" 
-                  :max="16" 
-                  :step="1"
-                  :showTicks="true"
-                />
-              </div>
-
-              <div v-if="effect.type === 'tvGlitch'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Distortion</span>
-                  <span class="text-[9px] font-mono">{{ (effect as TvGlitchEffect).distortion }}%</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as TvGlitchEffect).distortion]" 
-                  @update:model-value="(val) => val && ((effect as TvGlitchEffect).distortion = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="100" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Color Shift</span>
-                  <span class="text-[9px] font-mono">{{ (effect as TvGlitchEffect).colorShift }}px</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as TvGlitchEffect).colorShift]" 
-                  @update:model-value="(val) => val && ((effect as TvGlitchEffect).colorShift = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="50" 
-                  :step="1"
-                  :tick-step="5"
-                  :integer-labels="true"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Noise</span>
-                  <span class="text-[9px] font-mono">{{ (effect as TvGlitchEffect).noise }}%</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as TvGlitchEffect).noise]" 
-                  @update:model-value="(val) => val && ((effect as TvGlitchEffect).noise = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="100" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center gap-2">
-                  <Checkbox 
-                    :id="`scanlines-${effect.type}`"
-                    v-model:checked="(effect as TvGlitchEffect).scanlines"
-                    @update:checked="() => applyAllEffects()"
-                  />
-                  <Label :for="`scanlines-${effect.type}`" class="text-[9px] text-muted-foreground cursor-pointer">Scanlines</Label>
-                </div>
-              </div>
-
-              <div v-if="effect.type === 'dotPattern'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Dot Size</span>
-                  <span class="text-[9px] font-mono">{{ (effect as DotPatternEffect).dotSize }}px</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as DotPatternEffect).dotSize]" 
-                  @update:model-value="(val) => val && ((effect as DotPatternEffect).dotSize = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="1" 
-                  :max="20" 
-                  :step="1"
-                  :integer-labels="true"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Spacing</span>
-                  <span class="text-[9px] font-mono">{{ (effect as DotPatternEffect).spacing }}px</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as DotPatternEffect).spacing]" 
-                  @update:model-value="(val) => val && ((effect as DotPatternEffect).spacing = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="1" 
-                  :max="20" 
-                  :step="1"
-                  :integer-labels="true"
-                  :showTicks="true"
-                />
-                <div class="space-y-1">
-                  <span class="text-[9px] text-muted-foreground">Shape</span>
-                  <Select v-model="(effect as DotPatternEffect).shape" @update:model-value="() => applyAllEffects()">
-                    <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="circle" class="text-xs py-1">Circle</SelectItem>
-                      <SelectItem value="square" class="text-xs py-1">Square</SelectItem>
-                      <SelectItem value="diamond" class="text-xs py-1">Diamond</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div v-if="effect.type === 'halftone'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Dot Size</span>
-                  <span class="text-[9px] font-mono">{{ (effect as HalftoneEffect).dotSize }}px</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as HalftoneEffect).dotSize]" 
-                  @update:model-value="(val) => val && ((effect as HalftoneEffect).dotSize = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="1" 
-                  :max="20" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Angle</span>
-                  <span class="text-[9px] font-mono">{{ (effect as HalftoneEffect).angle }}°</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as HalftoneEffect).angle]" 
-                  @update:model-value="(val) => val && ((effect as HalftoneEffect).angle = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="180" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="space-y-1">
-                  <span class="text-[9px] text-muted-foreground">Shape</span>
-                  <Select v-model="(effect as HalftoneEffect).shape" @update:model-value="() => applyAllEffects()">
-                    <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="circle" class="text-xs py-1">Circle</SelectItem>
-                      <SelectItem value="ellipse" class="text-xs py-1">Ellipse</SelectItem>
-                      <SelectItem value="square" class="text-xs py-1">Square</SelectItem>
-                      <SelectItem value="line" class="text-xs py-1">Line</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div v-if="effect.type === 'mirror'" class="space-y-2">
-                <div class="space-y-1">
-                  <span class="text-[9px] text-muted-foreground">Axis</span>
-                  <Select v-model="(effect as MirrorEffect).axis" @update:model-value="() => applyAllEffects()">
-                    <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="horizontal" class="text-xs py-1">Horizontal</SelectItem>
-                      <SelectItem value="vertical" class="text-xs py-1">Vertical</SelectItem>
-                      <SelectItem value="both" class="text-xs py-1">Both</SelectItem>
-                      <SelectItem value="quad" class="text-xs py-1">Quad</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div v-if="effect.type === 'vignette'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Size</span>
-                  <span class="text-[9px] font-mono">{{ (effect as VignetteEffect).size }}%</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as VignetteEffect).size]" 
-                  @update:model-value="(val) => val && ((effect as VignetteEffect).size = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="100" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Softness</span>
-                  <span class="text-[9px] font-mono">{{ (effect as VignetteEffect).softness }}%</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as VignetteEffect).softness]" 
-                  @update:model-value="(val) => val && ((effect as VignetteEffect).softness = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="100" 
-                  :step="1"
-                  :showTicks="true"
-                />
-              </div>
-
-              <div v-if="effect.type === 'duotone'" class="grid grid-cols-2 gap-2">
-                <div class="space-y-1 min-w-0">
-                  <span class="text-[9px] text-muted-foreground">Shadow Color</span>
-                  <Popover>
-                    <PopoverTrigger as-child>
-                      <Button variant="outline" class="w-full h-7 px-2 justify-start transition-all hover:bg-accent hover:text-accent-foreground">
-                        <div class="flex items-center gap-2">
-                          <div
-                            class="w-4 h-4 rounded border border-border"
-                            :style="{ backgroundColor: (effect as DuotoneEffect).shadowColor }"
-                          ></div>
-                          <span class="text-xs font-mono">{{ (effect as DuotoneEffect).shadowColor }}</span>
-                        </div>
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent class="w-[256px]" align="end">
-                      <ColorPicker 
-                        :modelValue="(effect as DuotoneEffect).shadowColor"
-                        @update:modelValue="(val) => { (effect as DuotoneEffect).shadowColor = val; applyAllEffects() }"
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </div>
-                <div class="space-y-1 min-w-0">
-                  <span class="text-[9px] text-muted-foreground">Highlight Color</span>
-                  <Popover>
-                    <PopoverTrigger as-child>
-                      <Button variant="outline" class="w-full h-7 px-2 justify-start transition-all hover:bg-accent hover:text-accent-foreground">
-                        <div class="flex items-center gap-2">
-                          <div
-                            class="w-4 h-4 rounded border border-border"
-                            :style="{ backgroundColor: (effect as DuotoneEffect).highlightColor }"
-                          ></div>
-                          <span class="text-xs font-mono">{{ (effect as DuotoneEffect).highlightColor }}</span>
-                        </div>
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent class="w-[256px]" align="end">
-                      <ColorPicker 
-                        :modelValue="(effect as DuotoneEffect).highlightColor"
-                        @update:modelValue="(val) => { (effect as DuotoneEffect).highlightColor = val; applyAllEffects() }"
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              </div>
-
-              <div v-if="effect.type === 'rgbShift'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Amount</span>
-                  <span class="text-[9px] font-mono">{{ (effect as RgbShiftEffect).amount }}px</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as RgbShiftEffect).amount]" 
-                  @update:model-value="(val) => val && ((effect as RgbShiftEffect).amount = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="50" 
-                  :step="1"
-                  :tick-step="5"
-                  :integer-labels="true"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Angle</span>
-                  <span class="text-[9px] font-mono">{{ (effect as RgbShiftEffect).angle }}°</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as RgbShiftEffect).angle]" 
-                  @update:model-value="(val) => val && ((effect as RgbShiftEffect).angle = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="360" 
-                  :step="1"
-                  :showTicks="true"
-                />
-              </div>
-
-              <div v-if="effect.type === 'motionBlur'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Distance</span>
-                  <span class="text-[9px] font-mono">{{ (effect as MotionBlurEffect).distance }}px</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as MotionBlurEffect).distance]" 
-                  @update:model-value="(val) => val && ((effect as MotionBlurEffect).distance = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="1" 
-                  :max="40" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Angle</span>
-                  <span class="text-[9px] font-mono">{{ (effect as MotionBlurEffect).angle }}°</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as MotionBlurEffect).angle]" 
-                  @update:model-value="(val) => val && ((effect as MotionBlurEffect).angle = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="360" 
-                  :step="1"
-                  :showTicks="true"
-                />
-              </div>
-
-              <div v-if="effect.type === 'scanlines'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Density</span>
-                  <span class="text-[9px] font-mono">{{ (effect as ScanlinesEffect).density }}</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as ScanlinesEffect).density]" 
-                  @update:model-value="(val) => val && ((effect as ScanlinesEffect).density = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="1" 
-                  :max="10" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Opacity</span>
-                  <span class="text-[9px] font-mono">{{ (effect as ScanlinesEffect).opacity }}%</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as ScanlinesEffect).opacity]" 
-                  @update:model-value="(val) => val && ((effect as ScanlinesEffect).opacity = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="100" 
-                  :step="1"
-                  :showTicks="true"
-                />
-              </div>
-
-              <div v-if="effect.type === 'outliner'" class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Thickness</span>
-                  <span class="text-[9px] font-mono">{{ (effect as OutlinerEffect).thickness }}px</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as OutlinerEffect).thickness]" 
-                  @update:model-value="(val) => val && ((effect as OutlinerEffect).thickness = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="1" 
-                  :max="10" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center justify-between">
-                  <span class="text-[9px] text-muted-foreground">Threshold</span>
-                  <span class="text-[9px] font-mono">{{ (effect as OutlinerEffect).threshold }}</span>
-                </div>
-                <SliderWithTicks 
-                  :model-value="[(effect as OutlinerEffect).threshold]" 
-                  @update:model-value="(val) => val && ((effect as OutlinerEffect).threshold = val[0])"
-                  @value-commit="() => applyAllEffects()"
-                  :min="0" 
-                  :max="255" 
-                  :step="1"
-                  :showTicks="true"
-                />
-                <div class="flex items-center gap-2">
-                  <Checkbox 
-                    id="invert-outliner"
-                    v-model:checked="(effect as OutlinerEffect).invert"
-                    @update:checked="() => applyAllEffects()"
-                  />
-                  <Label for="invert-outliner" class="text-[9px] text-muted-foreground cursor-pointer">Invert Colors</Label>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Auto-Apply Notice & Manual Apply Button -->
-        <div v-if="activeEffects.length > 0" class="space-y-1.5">
-          <div class="flex items-center gap-1.5 text-[9px] text-muted-foreground px-1">
-            <IconHelpcenter class="w-3 h-3" />
-            <span>Effects apply automatically as you adjust</span>
-          </div>
-          <Button 
-            class="w-full h-7 text-xs"
-            variant="outline"
-            :disabled="isProcessing"
-            @click="applyAllEffects"
-          >
-            <IconRefresh v-if="isProcessing" class="w-3 h-3 mr-1.5 animate-spin" />
-            <template v-else>Re-apply All Effects</template>
-          </Button>
-        </div>
-      </TabsContent>
-
-      <!-- ADJUST TAB - Color Adjustments -->
-      <TabsContent value="adjust" class="mt-2 space-y-3">
-        <!-- Grayscale Mode -->
-        <div class="space-y-1.5">
-          <Label class="text-[10px] text-muted-foreground">Grayscale</Label>
-          <div class="grid grid-cols-3 gap-1">
-            <Button
-              v-for="mode in ['average', 'luminosity', 'lightness']"
-              :key="mode"
-              variant="outline"
-              size="sm"
-              :class="['h-6 text-[10px] transition-all capitalize', elementGrayscale === mode ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
-              @click="changeGrayscaleMode(mode)"
-            >
-              {{ mode === 'lightness' ? 'Bright' : mode }}
-            </Button>
-          </div>
-        </div>
-
-        <Separator class="my-1" />
-
-        <!-- Quick Modes -->
-        <div class="space-y-1.5">
-          <Label class="text-[10px] text-muted-foreground">Mode</Label>
-          <div class="grid grid-cols-3 gap-1">
-            <Button
-              v-for="filter in ['Invert', 'Sharpen', 'Emboss']"
-              :key="filter"
-              variant="outline"
-              size="sm"
-              :class="['h-6 text-[10px] transition-all', elementFilters.includes(filter) ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground']"
-              @click="toggleFilter(filter)"
-            >
-              {{ filter }}
-            </Button>
-          </div>
-        </div>
-
-        <Separator class="my-1" />
-
-        <!-- Adjustment Sliders -->
-        <div class="space-y-2">
-          <Label class="text-[10px] text-muted-foreground">Adjustments</Label>
-          
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-muted-foreground">Brightness</span>
-              <span class="text-[10px] font-mono">{{ brightness.toFixed(2) }}</span>
-            </div>
-            <SliderWithTicks :model-value="[brightness]" @update:model-value="(val) => val && (brightness = val[0])" @value-commit="() => changeColorMode('Brightness', brightness)" :min="-1" :max="1" :step="0.01" />
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-muted-foreground">Contrast</span>
-              <span class="text-[10px] font-mono">{{ contrast.toFixed(2) }}</span>
-            </div>
-            <SliderWithTicks :model-value="[contrast]" @update:model-value="(val) => val && (contrast = val[0])" @value-commit="() => changeColorMode('Contrast', contrast)" :min="-1" :max="1" :step="0.01" />
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-muted-foreground">Saturation</span>
-              <span class="text-[10px] font-mono">{{ saturation.toFixed(2) }}</span>
-            </div>
-            <SliderWithTicks :model-value="[saturation]" @update:model-value="(val) => val && (saturation = val[0])" @value-commit="() => changeColorMode('Saturation', saturation)" :min="-1" :max="1" :step="0.01" />
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-muted-foreground">Vibrance</span>
-              <span class="text-[10px] font-mono">{{ vibrance.toFixed(2) }}</span>
-            </div>
-            <SliderWithTicks :model-value="[vibrance]" @update:model-value="(val) => val && (vibrance = val[0])" @value-commit="() => changeColorMode('Vibrance', vibrance)" :min="-1" :max="1" :step="0.01" />
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-muted-foreground">Hue</span>
-              <span class="text-[10px] font-mono">{{ hue.toFixed(2) }}</span>
-            </div>
-            <SliderWithTicks :model-value="[hue]" @update:model-value="(val) => val && (hue = val[0])" @value-commit="() => changeColorMode('Hue', hue)" :min="-2" :max="2" :step="0.002" />
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-muted-foreground">Noise</span>
-              <span class="text-[10px] font-mono">{{ noise }}</span>
-            </div>
-            <SliderWithTicks :model-value="[noise]" @update:model-value="(val) => val && (noise = val[0])" @value-commit="() => changeColorMode('Noise', noise)" :min="0" :max="1000" :step="100" />
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-muted-foreground">Pixelate</span>
-              <span class="text-[10px] font-mono">{{ pixelate }}</span>
-            </div>
-            <SliderWithTicks :model-value="[pixelate]" @update:model-value="(val) => val && (pixelate = val[0])" @value-commit="() => changeColorMode('Pixelate', pixelate)" :min="0" :max="20" :step="1" />
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] text-muted-foreground">Blur</span>
-              <span class="text-[10px] font-mono">{{ blur.toFixed(2) }}</span>
-            </div>
-            <SliderWithTicks :model-value="[blur]" @update:model-value="(val) => val && (blur = val[0])" @value-commit="() => changeColorMode('Blur', blur)" :min="0" :max="1" :step="0.01" />
-          </div>
-        </div>
-      </TabsContent>
-    </Tabs>
-
-  </div>
+    <div v-if="hasAdjustments" :class="POPOVER_SECTION_CLASS">
+      <button type="button" :class="TEXT_BUTTON_CLASS" class="w-full" @click="resetAdjustments">
+        <RotateCcw /><span>Reset adjustments</span>
+      </button>
+    </div>
+  </template>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useMainStore, useTemplatesStore } from '@/store'
+import { useMainStore } from '@/store'
 import { filters, Image } from 'fabric'
-import { ElementNames } from '@/types/elements'
 import { SharpenMatrix, EmbossMatrix, GrayscaleType } from '@/configs/images'
-import { propertiesToInclude } from '@/configs/canvas'
 import useCanvas from '@/views/Canvas/useCanvas'
-import useHistorySnapshot from '@/hooks/useHistorySnapshot'
+import { cn } from '@/lib/utils'
+import {
+  PropRow, PropSlider, TEXT_BUTTON_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, POPOVER_SECTION_CLASS, TILE_CLASS,
+  providePropInline,
+} from '@/components/PropertyPanel'
+import { Eclipse, RotateCcw, WandSparkles, X } from 'lucide-vue-next'
 
-import { 
-  IMAGE_EFFECTS, 
-  getEffectsByCategory, 
-  getEffectByType,
-  type ImageEffectConfig 
-} from '@/configs/imageEffects'
-import { ImageEffectsProcessor } from '@/extension/effects/imageEffectsProcessor'
-import type { 
-  ImageEffect, 
-  ImageEffectType,
-  PixelizeEffect,
-  RadialPixelEffect,
-  CrossCutEffect,
-  LiquidEffect,
-  OutlinerEffect,
-  DotPatternEffect,
-  PosterizeEffect,
-  TvGlitchEffect,
-  HalftoneEffect,
-  MirrorEffect,
-  VignetteEffect,
-  DuotoneEffect,
-  RgbShiftEffect,
-  MotionBlurEffect,
-  ScanlinesEffect
-} from '@/types/imageEffects'
+type GrayscaleMode = 'average' | 'luminosity' | 'lightness'
+const GRAYSCALE_MODES: { value: GrayscaleMode; label: string }[] = [
+  { value: 'average', label: 'Average' },
+  { value: 'luminosity', label: 'Luma' },
+  { value: 'lightness', label: 'Bright' },
+]
 
-import EffectCard from './EffectCard.vue'
-import ColorPicker from '@/components/ColorPicker/index.vue'
+type EffectName = 'Invert' | 'Sharpen' | 'Emboss'
+const EFFECTS: EffectName[] = ['Invert', 'Sharpen', 'Emboss']
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Filter, Sparkles, SlidersHorizontal } from 'lucide-vue-next'
+type AdjustmentType = 'Brightness' | 'Contrast' | 'Saturation' | 'Vibrance' | 'HueRotation' | 'Noise' | 'Pixelate' | 'Blur'
+
+/** One slider: the fabric filter it drives, and how its value reads (the filter's own range, shown scaled) */
+interface Adjustment {
+  label: string
+  type: AdjustmentType
+  /** The filter option that holds the value */
+  option: string
+  min: number
+  max: number
+  step: number
+  /** Shown scale: 100 reads the filter's -1–1 as -100–100 */
+  multiplier?: number
+  suffix?: string
+  tickStep?: number
+  create: (value: number) => unknown
+}
+
+const ADJUSTMENT_GROUPS: Adjustment[][] = [
+  [
+    { label: 'Brightness', type: 'Brightness', option: 'brightness', min: -1, max: 1, step: 0.01, multiplier: 100, create: (value) => new filters.Brightness({ brightness: value }) },
+    { label: 'Contrast', type: 'Contrast', option: 'contrast', min: -1, max: 1, step: 0.01, multiplier: 100, create: (value) => new filters.Contrast({ contrast: value }) },
+    { label: 'Saturation', type: 'Saturation', option: 'saturation', min: -1, max: 1, step: 0.01, multiplier: 100, create: (value) => new filters.Saturation({ saturation: value }) },
+    { label: 'Vibrance', type: 'Vibrance', option: 'vibrance', min: -1, max: 1, step: 0.01, multiplier: 100, create: (value) => new filters.Vibrance({ vibrance: value }) },
+    // fabric turns the hue by rotation × 180°, so -1–1 already covers every hue
+    { label: 'Hue', type: 'HueRotation', option: 'rotation', min: -1, max: 1, step: 1 / 180, multiplier: 180, suffix: '°', tickStep: 90, create: (value) => new filters.HueRotation({ rotation: value }) },
+  ],
+  [
+    { label: 'Noise', type: 'Noise', option: 'noise', min: 0, max: 1000, step: 10, multiplier: 0.1, create: (value) => new filters.Noise({ noise: value }) },
+    { label: 'Pixelate', type: 'Pixelate', option: 'blocksize', min: 0, max: 20, step: 1, suffix: 'px', create: (value) => new filters.Pixelate({ blocksize: value }) },
+    { label: 'Blur', type: 'Blur', option: 'blur', min: 0, max: 1, step: 0.01, multiplier: 100, create: (value) => new filters.Blur({ blur: value }) },
+  ],
+]
+const ADJUSTMENTS = ADJUSTMENT_GROUPS.flat()
+
+// The Adjust rows stack like the sidebar's, so each slider gets the panel's full width
+providePropInline(false)
 
 const props = withDefaults(defineProps<{
-  mode?: 'compact' | 'panel'
-  section?: 'filters' | 'effects' | 'adjust'
+  section?: 'filters' | 'adjust'
 }>(), {
-  mode: 'compact',
   section: 'filters',
-})
-
-const emit = defineEmits<{
-  (event: 'open', section: 'filters' | 'effects' | 'adjust'): void
-}>()
-
-const activeSection = ref(props.section)
-
-watch(() => props.section, (value) => {
-  activeSection.value = value
 })
 
 const [canvas] = useCanvas()
 const { canvasObject } = storeToRefs(useMainStore())
-const templatesStore = useTemplatesStore()
-const { addHistorySnapshot } = useHistorySnapshot()
 
-interface ImageWithEffectsState extends Image {
-  originSrc?: string
-  imageEffects?: ImageEffect[]
-  imageEffectsOriginalSrc?: string
-}
-
-const handleElement = computed(() => canvasObject.value as ImageWithEffectsState)
-const imageEffectsProcessor = new ImageEffectsProcessor()
+const handleElement = computed(() => canvasObject.value as Image)
 
 // ==================== COLOR PRESETS (FILTERS) ====================
 interface ColorPreset {
@@ -997,339 +303,88 @@ const clearColorPreset = () => {
   canvas.renderAll()
 }
 
-// ==================== ADJUSTMENTS (FROM ElementFilter) ====================
-const imageFilters = computed(() => {
-  const filterList: string[] = []
-  if (!handleElement.value || !handleElement.value.filters) return filterList
-  
-  handleElement.value.filters.forEach((item) => {
-    if (item.type === 'Convolute') {
-      const itemMatrix = (item as filters.Convolute).matrix
-      if (itemMatrix.length === SharpenMatrix.length && itemMatrix.every((v, i) => v === SharpenMatrix[i])) {
-        filterList.push('Sharpen')
-      }
-      if (itemMatrix.length === EmbossMatrix.length && itemMatrix.every((v, i) => v === EmbossMatrix[i])) {
-        filterList.push('Emboss')
-      }
-    } else {
-      if (!filterList.includes(item.type)) filterList.push(item.type)
-    }
-  })
-  return filterList
-})
+// ==================== ADJUSTMENTS ====================
+type AnyFilter = { type: string } & Record<string, unknown>
 
-const imageGrayscale = computed(() => {
-  let grayscale = ''
-  if (!handleElement.value || !handleElement.value.filters) return grayscale
-  
-  handleElement.value.filters.forEach((item) => {
-    if (item.type === GrayscaleType) {
-      grayscale = (item as filters.Grayscale).mode
-    }
-  })
-  return grayscale
-})
+const imageFilters = (): AnyFilter[] => (handleElement.value?.filters ?? []) as unknown as AnyFilter[]
 
-const elementGrayscale = ref<string>(imageGrayscale.value)
-const elementFilters = ref<string[]>(imageFilters.value)
+const sameMatrix = (filter: AnyFilter, matrix: number[]) => {
+  const own = filter.matrix as number[] | undefined
+  return filter.type === 'Convolute' && !!own && own.length === matrix.length && own.every((v, i) => v === matrix[i])
+}
 
-const brightness = ref(0)
-const contrast = ref(0)
-const saturation = ref(0)
-const vibrance = ref(0)
-const hue = ref(0)
-const noise = ref(0)
-const pixelate = ref(0)
-const blur = ref(0)
+/** Which of the one-click effects a filter is, if any */
+const effectOf = (filter: AnyFilter): EffectName | undefined =>
+  filter.type === 'Invert' ? 'Invert'
+    : sameMatrix(filter, SharpenMatrix) ? 'Sharpen'
+    : sameMatrix(filter, EmbossMatrix) ? 'Emboss'
+    : undefined
 
-const changeGrayscaleMode = (mode: string) => {
-  if (!handleElement.value) return
-  if (!handleElement.value.filters) handleElement.value.filters = []
-  
-  mode === elementGrayscale.value
-    ? (elementGrayscale.value = '')
-    : (elementGrayscale.value = mode)
-    
-  if (elementGrayscale.value) {
-    handleElement.value.filters.push(
-      new filters.Grayscale({ mode: elementGrayscale.value as any }) as any
-    )
-    elementFilters.value.push(GrayscaleType)
-  } else {
-    handleElement.value.filters = handleElement.value.filters.filter(
-      (obj) => obj.type !== GrayscaleType
-    )
-    elementFilters.value = elementFilters.value.filter((obj) => obj !== GrayscaleType)
+const createEffect = (name: EffectName) =>
+  name === 'Invert' ? new filters.Invert() : new filters.Convolute({ matrix: name === 'Sharpen' ? SharpenMatrix : EmbossMatrix })
+
+const grayscale = ref<GrayscaleMode | ''>('')
+const effects = ref<EffectName[]>([])
+const values = reactive(Object.fromEntries(ADJUSTMENTS.map((item) => [item.type, 0])) as Record<AdjustmentType, number>)
+
+/** A value that changes nothing, so its filter is left off (a 0px pixelate would also hang the 2D filter backend) */
+const isOff = (item: Adjustment, value: number) => (item.type === 'Pixelate' ? value <= 1 : Math.abs(value) < 1e-9)
+
+/** Hue turns wrap around: bring any stored rotation back into -1–1 */
+const wrapHue = (rotation: number) => ((((rotation + 1) % 2) + 2) % 2) - 1
+
+/** Read the selected image's filters back into the controls */
+const syncFromImage = () => {
+  const list = imageFilters()
+  const mode = list.find((filter) => filter.type === GrayscaleType)?.mode
+  grayscale.value = GRAYSCALE_MODES.some((item) => item.value === mode) ? (mode as GrayscaleMode) : ''
+  effects.value = EFFECTS.filter((name) => list.some((filter) => effectOf(filter) === name))
+  for (const item of ADJUSTMENTS) {
+    const value = Number(list.find((filter) => filter.type === item.type)?.[item.option])
+    values[item.type] = !Number.isFinite(value) ? 0 : item.type === 'HueRotation' ? wrapHue(value) : value
   }
-  
-  handleElement.value.applyFilters()
+}
+watch(handleElement, syncFromImage, { immediate: true })
+
+/** Swap the filters `owns` picks out for `next`, leaving every other filter (presets ...) alone */
+const replaceFilters = (owns: (filter: AnyFilter) => boolean, next: unknown[]) => {
+  const image = handleElement.value
+  if (!image) return
+  image.filters = [...imageFilters().filter((filter) => !owns(filter)), ...next] as unknown as Image['filters']
+  image.applyFilters()
   canvas.renderAll()
 }
 
-const toggleFilter = (filterName: string) => {
-  if (!handleElement.value) return
-  if (elementFilters.value.includes(filterName)) {
-    elementFilters.value = elementFilters.value.filter(f => f !== filterName)
-  } else {
-    elementFilters.value.push(filterName)
-  }
-  changeFilters()
-}
-
-const changeFilters = () => {
-  if (!handleElement.value) return
-  
-  elementFilters.value.forEach((item) => {
-    const itemFilter = handleElement.value.filters.filter((obj) => obj.type === item)[0]
-    if (!itemFilter) {
-      if (item === 'Invert') {
-        handleElement.value.filters.push(new filters.Invert() as any)
-      }
-    }
-  })
-  
-  handleElement.value.filters = handleElement.value.filters.filter((obj) =>
-    elementFilters.value.includes(obj.type)
+// Clicking the chosen mode again turns grayscale off
+const changeGrayscaleMode = (mode: GrayscaleMode) => {
+  grayscale.value = grayscale.value === mode ? '' : mode
+  replaceFilters(
+    (filter) => filter.type === GrayscaleType,
+    grayscale.value ? [new filters.Grayscale({ mode: grayscale.value })] : [],
   )
-
-  if (elementFilters.value.includes('Sharpen')) {
-    handleElement.value.filters.push(new filters.Convolute({ matrix: SharpenMatrix }) as any)
-  }
-  if (elementFilters.value.includes('Emboss')) {
-    handleElement.value.filters.push(new filters.Convolute({ matrix: EmbossMatrix }) as any)
-  }
-  
-  handleElement.value.applyFilters()
-  canvas.renderAll()
 }
 
-const changeColorMode = (type: string, value: number) => {
-  if (!handleElement.value) return
-  
-  if (type === 'Brightness') {
-    const brightnessFilter = new filters.Brightness({ brightness: value })
-    handleElement.value.filters = handleElement.value.filters.filter((obj) => obj.type !== type)
-    handleElement.value.filters.push(brightnessFilter as any)
-  } else if (type === 'Contrast') {
-    const contrastFilter = new filters.Contrast({ contrast: value })
-    handleElement.value.filters = handleElement.value.filters.filter((obj) => obj.type !== type)
-    handleElement.value.filters.push(contrastFilter as any)
-  } else if (type === 'Saturation') {
-    const saturationFilter = new filters.Saturation({ saturation: value })
-    handleElement.value.filters = handleElement.value.filters.filter((obj) => obj.type !== type)
-    handleElement.value.filters.push(saturationFilter as any)
-  } else if (type === 'Vibrance') {
-    const vibranceFilter = new filters.Vibrance({ vibrance: value })
-    handleElement.value.filters = handleElement.value.filters.filter((obj) => obj.type !== type)
-    handleElement.value.filters.push(vibranceFilter as any)
-  } else if (type === 'Hue') {
-    const hueFilter = new filters.HueRotation({ rotation: value })
-    handleElement.value.filters = handleElement.value.filters.filter((obj) => obj.type !== type)
-    handleElement.value.filters.push(hueFilter as any)
-  } else if (type === 'Noise') {
-    const noiseFilter = new filters.Noise({ noise: value })
-    handleElement.value.filters = handleElement.value.filters.filter((obj) => obj.type !== type)
-    handleElement.value.filters.push(noiseFilter as any)
-  } else if (type === 'Pixelate') {
-    const pixelateFilter = new filters.Pixelate({ blocksize: value })
-    handleElement.value.filters = handleElement.value.filters.filter((obj) => obj.type !== type)
-    handleElement.value.filters.push(pixelateFilter as any)
-  } else if (type === 'Blur') {
-    const blurFilter = new filters.Blur({ blur: value })
-    handleElement.value.filters = handleElement.value.filters.filter((obj) => obj.type !== type)
-    handleElement.value.filters.push(blurFilter as any)
-  }
-  
-  handleElement.value.applyFilters()
-  canvas.renderAll()
+const toggleEffect = (name: EffectName) => {
+  effects.value = effects.value.includes(name) ? effects.value.filter((item) => item !== name) : [...effects.value, name]
+  replaceFilters((filter) => !!effectOf(filter), EFFECTS.filter((item) => effects.value.includes(item)).map(createEffect))
 }
 
-// ==================== IMAGE EFFECTS ====================
-// All effects combined
-const allEffects = computed(() => [
-  ...getEffectsByCategory('stylize'),
-  ...getEffectsByCategory('distortion'),
-  ...getEffectsByCategory('pattern'),
-  ...getEffectsByCategory('color')
-])
-
-const activeEffects = ref<ImageEffect[]>([])
-const isProcessing = ref(false)
-const originalImageSrc = ref<string | null>(null)
-const supportedEffectTypes = new Set(IMAGE_EFFECTS.map((effect) => effect.type))
-
-const cloneImageEffects = (effects: ImageEffect[] = []) => {
-  return JSON.parse(JSON.stringify(effects)) as ImageEffect[]
+const applyAdjustment = (item: Adjustment, value: number) => {
+  values[item.type] = value
+  replaceFilters((filter) => filter.type === item.type, isOff(item, value) ? [] : [item.create(value)])
 }
 
-const normalizeEffects = (effects: ImageEffect[] = []) => {
-  return effects.filter((effect) => supportedEffectTypes.has(effect.type))
-}
-
-const syncEffectsStateFromElement = (element?: ImageWithEffectsState) => {
-  if (!element) {
-    activeEffects.value = []
-    originalImageSrc.value = null
-    return
-  }
-
-  const savedEffects = Array.isArray(element.imageEffects)
-    ? normalizeEffects(cloneImageEffects(element.imageEffects))
-    : []
-
-  activeEffects.value = savedEffects
-  originalImageSrc.value = element.imageEffectsOriginalSrc || element.originSrc || null
-}
-
-const persistEffectsState = (element: ImageWithEffectsState) => {
-  const clonedEffects = cloneImageEffects(activeEffects.value)
-  const baseSrc = originalImageSrc.value || undefined
-
-  element.set({
-    imageEffects: clonedEffects,
-    imageEffectsOriginalSrc: baseSrc,
-    originSrc: baseSrc,
-  } as any)
-
-  templatesStore.updateElement({
-    id: element.id,
-    props: element.toObject(propertiesToInclude as any[]) as any,
-  })
-}
-
-const isEffectActive = (type: ImageEffectType) => {
-  return activeEffects.value.some(e => e.type === type)
-}
-
-const getEffectName = (type: ImageEffectType) => {
-  const config = getEffectByType(type)
-  return config?.name || type
-}
-
-const toggleEffect = (effectConfig: ImageEffectConfig) => {
-  const existingIndex = activeEffects.value.findIndex(e => e.type === effectConfig.type)
-  
-  if (existingIndex >= 0) {
-    activeEffects.value.splice(existingIndex, 1)
-    applyAllEffects()
-  } else {
-    const newEffect = {
-      ...effectConfig.defaultSettings,
-      type: effectConfig.type,
-      enabled: true
-    } as ImageEffect
-    activeEffects.value.push(newEffect)
-    applyAllEffects()
-  }
-}
-
-const removeEffect = (type: ImageEffectType) => {
-  const index = activeEffects.value.findIndex(e => e.type === type)
-  if (index >= 0) {
-    activeEffects.value.splice(index, 1)
-    applyAllEffects()
-  }
-}
-
-const updateEffectIntensity = (type: ImageEffectType, intensity: number) => {
-  const effect = activeEffects.value.find(e => e.type === type)
-  if (effect) {
-    effect.intensity = intensity
-  }
-}
-
-const clearAllEffects = async () => {
-  const element = handleElement.value
-  if (!element) return
-
-  activeEffects.value = []
-
-  if (originalImageSrc.value) {
-    await element.setSrc(originalImageSrc.value)
-  }
-
-  originalImageSrc.value = null
-  persistEffectsState(element)
-  canvas.renderAll()
-  addHistorySnapshot()
-}
-
-const applyAllEffects = async () => {
-  const element = handleElement.value
-  if (!element) return
-
-  
-  // If no active effects, restore original image
-  if (activeEffects.value.length === 0) {
-    if (originalImageSrc.value) {
-      await element.setSrc(originalImageSrc.value)
-    }
-    originalImageSrc.value = null
-    persistEffectsState(element)
-    canvas.renderAll()
-    addHistorySnapshot()
-    return
-  }
-  
-  isProcessing.value = true
-  
-  try {
-    if (!originalImageSrc.value) {
-      originalImageSrc.value = element.imageEffectsOriginalSrc || element.originSrc || element.getSrc()
-    }
-    
-    const img = new window.Image()
-    img.crossOrigin = 'anonymous'
-    
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve()
-      img.onerror = () => reject(new Error('Failed to load image'))
-      img.src = originalImageSrc.value!
-    })
-    
-    const resultImageData = await imageEffectsProcessor.applyEffects(img, activeEffects.value)
-    const dataUrl = imageEffectsProcessor.toDataURL(resultImageData)
-    
-    await element.setSrc(dataUrl)
-    persistEffectsState(element)
-    canvas.renderAll()
-    addHistorySnapshot()
-    
-  } catch (error) {
-    console.error('Error applying effects:', error)
-  } finally {
-    isProcessing.value = false
-  }
-}
-
-watch(
-  () => canvasObject.value,
-  (element) => {
-    const activeImage = element as ImageWithEffectsState | undefined
-    if (!activeImage || activeImage.type?.toLowerCase() !== ElementNames.IMAGE) {
-      activeEffects.value = []
-      originalImageSrc.value = null
-      return
-    }
-    syncEffectsStateFromElement(activeImage)
-  },
-  { immediate: true }
+const hasAdjustments = computed(() =>
+  !!grayscale.value || effects.value.length > 0 || ADJUSTMENTS.some((item) => !isOff(item, values[item.type])),
 )
 
-// ==================== TOTAL COUNT ====================
-const totalActiveCount = computed(() => {
-  let count = activeEffects.value.length
-  if (activePreset.value) count++
-  count += elementFilters.value.filter(f => !['Vintage', 'Sepia', 'Kodachrome', 'Brownie', 'Technicolor', 'Polaroid', 'BlackWhite'].includes(f)).length
-  return count
-})
-</script>
-
-<style scoped>
-.active-effects-controls .flex.items-center.justify-between > span {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
+/** Everything on this tab back to the original (a preset from the Filters tab stays) */
+const resetAdjustments = () => {
+  grayscale.value = ''
+  effects.value = []
+  for (const item of ADJUSTMENTS) values[item.type] = 0
+  const types = new Set<string>([GrayscaleType, ...ADJUSTMENTS.map((item) => item.type)])
+  replaceFilters((filter) => types.has(filter.type) || !!effectOf(filter), [])
 }
-</style>
+</script>
 

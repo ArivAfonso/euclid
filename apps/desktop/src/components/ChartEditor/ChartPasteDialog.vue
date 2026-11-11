@@ -1,58 +1,68 @@
 <template>
   <Dialog :open="open" @update:open="(v) => emit('update:open', v)">
-    <CrispDialogContent class="flex flex-col gap-3 p-6" :max-width="768">
+    <CrispDialogContent class="flex flex-col gap-3 p-4" :max-width="768">
      <!-- Listeners on DialogContent itself don't attach (it renders a portal), so keys are caught here. -->
      <div class="flex min-h-0 flex-1 flex-col gap-3" @keydown="stopUnlessEscape">
-      <DialogHeader class="border-b pb-2">
-        <DialogTitle class="text-2xl text-foreground font-extralight flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-          <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+      <DialogHeader>
+        <DialogTitle>
           Paste data
         </DialogTitle>
-        <DialogDescription class="text-xs">
+        <DialogDescription>
           Paste cells from Excel, Google Sheets or Numbers, or any CSV / TSV text. It replaces the current table.
         </DialogDescription>
       </DialogHeader>
 
-      <Textarea
+      <textarea
         v-model="text"
         placeholder="Month,Revenue,Cost&#10;Jan,42,30&#10;Feb,58,35"
-        class="min-h-[140px] font-mono text-[11px]"
+        class="block min-h-[140px] w-full resize-y rounded-[5px] border border-transparent bg-prop-box px-2.5 py-2 font-mono text-[11px] leading-relaxed text-prop-value outline-none transition-colors placeholder:text-prop-dim hover:border-prop-border focus:border-prop-border-strong focus:bg-transparent"
         spellcheck="false"
-      />
+      ></textarea>
 
       <div class="flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-2 text-[11px] text-prop-value select-none">
+          <Switch :class="SMALL_SWITCH_CLASS" :checked="header" aria-label="First row is the header" @update:checked="(v: boolean) => { header = v; headerTouched = true }" />
+          First row is the header
+        </label>
         <div class="flex items-center gap-2">
-          <Switch :checked="header" @update:checked="(v: boolean) => { header = v; headerTouched = true }" />
-          <Label class="text-xs font-normal">First row is the header</Label>
-        </div>
-        <div class="flex items-center gap-2">
-          <Label class="text-xs text-muted-foreground">Separator</Label>
-          <ToggleGroup type="single" variant="outline" :model-value="delimiter" class="gap-1" @update:model-value="(v) => v && (delimiter = String(v))">
-            <ToggleGroupItem v-for="opt in DELIMITERS" :key="opt.value" :value="opt.value" class="h-7 px-2 text-[11px]">{{ opt.label }}</ToggleGroupItem>
-          </ToggleGroup>
+          <span class="text-[11px] text-prop-label select-none">Separator</span>
+          <div :class="SEGMENTED_CLASS" role="radiogroup" aria-label="Separator">
+            <button
+              v-for="opt in DELIMITERS"
+              :key="opt.value"
+              type="button"
+              role="radio"
+              :class="SEGMENT_CLASS"
+              class="px-2"
+              :aria-checked="delimiter === opt.value"
+              :data-active="delimiter === opt.value || undefined"
+              @click="delimiter = opt.value"
+            >{{ opt.label }}</button>
+          </div>
         </div>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-auto rounded-md border border-border">
-        <table v-if="preview.rows.length || preview.headers.some(Boolean)" class="w-full border-collapse text-[11px]">
+      <div class="min-h-0 flex-1 overflow-auto rounded-[5px] border border-prop-border">
+        <!-- glass-solid: rows scroll under the sticky header, which must stay opaque -->
+        <table v-if="preview.rows.length || preview.headers.some(Boolean)" class="glass-solid w-full border-collapse text-[11px]">
           <thead>
             <tr>
-              <th v-for="(h, c) in preview.headers" :key="c" class="sticky top-0 border-b border-r border-border bg-muted px-2 py-1 text-left font-semibold">{{ h || '—' }}</th>
+              <th v-for="(h, c) in preview.headers" :key="c" class="sticky top-0 border-b border-r border-prop-border bg-prop-box px-2 py-1 text-left font-semibold">{{ h || '—' }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(row, r) in preview.rows.slice(0, 12)" :key="r">
-              <td v-for="(v, c) in row" :key="c" class="border-b border-r border-border px-2 py-1 truncate max-w-[180px]">{{ v }}</td>
+              <td v-for="(v, c) in row" :key="c" class="border-b border-r border-prop-border px-2 py-1 truncate max-w-[180px]">{{ v }}</td>
             </tr>
           </tbody>
         </table>
-        <p v-else class="p-6 text-center text-xs text-muted-foreground">The table preview appears here.</p>
+        <p v-else class="p-6 text-center text-[11px] text-prop-label">The table preview appears here.</p>
       </div>
-      <p class="text-[10px] text-muted-foreground font-mono">{{ preview.rows.length }} rows × {{ preview.headers.length }} columns<template v-if="preview.rows.length > 12"> · showing the first 12</template></p>
+      <p class="text-[10px] text-prop-label font-mono">{{ preview.rows.length }} rows × {{ preview.headers.length }} columns<template v-if="preview.rows.length > 12"> · showing the first 12</template></p>
 
       <DialogFooter>
-        <Button variant="outline" size="sm" @click="emit('update:open', false)">Cancel</Button>
-        <Button size="sm" :disabled="!text.trim()" @click="confirm"><ClipboardPaste class="mr-1.5 h-3.5 w-3.5" />Use this data</Button>
+        <Button variant="outline" class="h-7 rounded-[5px] border-prop-border bg-transparent px-3 text-[11px] hover:bg-prop-hover" @click="emit('update:open', false)">Cancel</Button>
+        <Button :class="cn('h-7 rounded-[5px] px-3 text-[11px]', RED_FILL_CLASS)" :disabled="!text.trim()" @click="confirm"><ClipboardPaste class="mr-1.5 h-3.5 w-3.5 stroke-[1.5]" />Use this data</Button>
       </DialogFooter>
      </div>
     </CrispDialogContent>
@@ -65,10 +75,9 @@ import { ClipboardPaste } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import CrispDialogContent from './CrispDialogContent.vue'
-import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { RED_FILL_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, SMALL_SWITCH_CLASS } from '@/components/PropertyPanel'
+import { cn } from '@/lib/utils'
 import type { ChartData } from '@/utils/chart/types'
 import { detectDelimiter, looksLikeHeader, matrixToData, parseDelimited } from '@/utils/chart/data'
 

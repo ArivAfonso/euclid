@@ -1,11 +1,18 @@
 <template>
-  <div class="relative group" :class="props.class">
+  <div class="relative" :class="props.class">
+    <!-- Live swatch, over a checkerboard so translucent colors show as translucent -->
+    <span class="bg-checker pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 overflow-hidden rounded-[3px]">
+      <span class="block h-full w-full rounded-[inherit] ring-1 ring-inset ring-black/10 dark:ring-white/10" :style="{ background: swatch }"></span>
+    </span>
+    <span class="pointer-events-none absolute left-[26px] top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">#</span>
     <Input
       :model-value="val"
-      class="pl-5 pr-2 text-xs h-7 font-mono border-input"
+      maxlength="8"
+      spellcheck="false"
+      aria-label="Hex color"
+      class="h-7 border-transparent bg-muted pl-9 pr-2 font-mono text-xs uppercase"
       @update:model-value="handleInput"
     />
-    <div class="absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground group-hover:text-foreground pointer-events-none select-none">#</div>
   </div>
 </template>
 
@@ -35,6 +42,8 @@ const val = computed(() => {
   else _hex = tinycolor(props.value).toHexString().toUpperCase()
   return _hex.replace('#', '')
 })
+
+const swatch = computed(() => tinycolor(props.value).toRgbString())
 
 const handleInput = (value: string | number) => {
   const str = String(value)

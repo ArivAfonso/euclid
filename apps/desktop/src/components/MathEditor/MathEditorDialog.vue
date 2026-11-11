@@ -13,45 +13,54 @@
      <!-- Listeners on DialogContent itself don't attach (it renders a portal), so keys are caught here. -->
      <div class="flex h-full min-h-0 flex-col" @keydown="onKeydown">
       <!-- Header -->
-      <div class="flex items-end gap-4 border-b px-5 py-3 pr-14">
-        <div class="min-w-0">
-          <DialogTitle class="flex items-center gap-2 text-2xl font-extralight text-foreground" style="font-family: 'Editorial New', serif;">
-            <div class="h-2 w-2 rounded-sm bg-red-600"></div>
+      <div class="flex items-center gap-3 border-b border-prop-divider px-4 py-2.5 pr-12">
+        <div class="min-w-0 flex-1">
+          <DialogTitle>
             {{ state.mode === 'edit' ? 'Edit formula' : 'New formula' }}
           </DialogTitle>
-          <DialogDescription class="text-xs">
+          <DialogDescription>
             Write LaTeX or start from the library and symbols, then style it. The preview is exactly what goes on the page.
           </DialogDescription>
         </div>
-        <Badge :variant="error ? 'destructive' : 'secondary'" class="ml-auto shrink-0 text-[10px]">{{ statusLabel }}</Badge>
+        <span
+          role="status"
+          class="shrink-0 rounded-[5px] px-1.5 py-0.5 text-[11px] leading-4 select-none"
+          :class="error ? 'bg-red-500/10 text-red-500' : 'bg-prop-box text-prop-label'"
+        >{{ statusLabel }}</span>
       </div>
 
-      <!-- Body -->
+      <!-- Body: three panes, each under a 40px bar like the sidebars' panels -->
       <div class="grid min-h-0 flex-1 grid-cols-[264px_minmax(0,1fr)_minmax(360px,34%)]">
         <!-- Library -->
-        <div class="flex min-h-0 flex-col border-r p-3">
-          <h3 class="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-foreground">
-            <div class="h-1.5 w-1.5 rounded-sm bg-red-600"></div>Library
-          </h3>
-          <MathLibrary class="min-h-0 flex-1" :model-value="draft.expression" @pick="useTemplate" />
+        <div class="flex min-h-0 flex-col border-r border-prop-divider">
+          <div :class="PANEL_BAR_CLASS">
+            <h3 class="text-[11px] font-semibold text-prop-title select-none">Library</h3>
+          </div>
+          <MathLibrary class="min-h-0 flex-1 p-3" :model-value="draft.expression" @pick="useTemplate" />
         </div>
 
         <!-- Formula & style -->
-        <Tabs v-model="tab" class="flex min-h-0 min-w-0 flex-col">
-          <TabsList class="mx-4 mt-4 grid w-auto max-w-xs grid-cols-2">
-            <TabsTrigger value="formula" class="text-[11px]">Formula</TabsTrigger>
-            <TabsTrigger value="style" class="text-[11px]">Style</TabsTrigger>
-          </TabsList>
-          <div class="min-h-0 flex-1 overflow-y-auto p-4">
+        <div class="flex min-h-0 min-w-0 flex-col">
+          <div :class="PANEL_BAR_CLASS" role="tablist" aria-label="Formula editor">
+            <button
+              v-for="t in TABS"
+              :key="t.value"
+              type="button"
+              role="tab"
+              :class="TAB_CLASS"
+              :aria-selected="tab === t.value"
+              :data-active="tab === t.value || undefined"
+              @click="tab = t.value"
+            >{{ t.label }}</button>
+          </div>
+          <div class="min-h-0 flex-1 overflow-y-auto">
             <!-- v-show: the textarea keeps its caret and scroll while on the Style tab -->
-            <div v-show="tab === 'formula'" class="space-y-3">
+            <div v-show="tab === 'formula'">
               <SettingsCard title="LaTeX">
                 <template #action>
-                  <div class="flex items-center gap-0.5">
-                    <Button variant="ghost" size="sm" class="h-6 w-6 p-0" title="Undo (Ctrl+Z)" :disabled="!past.length" @click="undo"><Undo2 class="h-3.5 w-3.5" /></Button>
-                    <Button variant="ghost" size="sm" class="h-6 w-6 p-0" title="Redo (Ctrl+Shift+Z)" :disabled="!future.length" @click="redo"><Redo2 class="h-3.5 w-3.5" /></Button>
-                    <Button variant="ghost" size="sm" class="h-6 px-1.5 text-[10px]" :disabled="!draft.expression" @click="clearExpression"><Eraser class="mr-1 h-3 w-3" />Clear</Button>
-                  </div>
+                  <button type="button" :class="ICON_BUTTON_CLASS" title="Undo (Ctrl+Z)" aria-label="Undo" :disabled="!past.length" @click="undo"><Undo2 /></button>
+                  <button type="button" :class="ICON_BUTTON_CLASS" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" :disabled="!future.length" @click="redo"><Redo2 /></button>
+                  <button type="button" :class="ICON_BUTTON_CLASS" class="pr-1.5" title="Clear the LaTeX" :disabled="!draft.expression" @click="clearExpression"><Eraser />Clear</button>
                 </template>
                 <textarea
                   ref="input"
@@ -59,65 +68,75 @@
                   spellcheck="false"
                   autocomplete="off"
                   placeholder="e.g. x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"
-                  class="flex min-h-[132px] w-full resize-y rounded-md border bg-background px-3 py-2 font-mono text-[12px] leading-relaxed ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                  :class="error ? 'border-destructive focus-visible:ring-destructive' : 'border-input focus-visible:ring-ring'"
+                  class="block min-h-[132px] w-full resize-y rounded-[5px] border bg-prop-box px-2.5 py-2 font-mono text-[12px] leading-relaxed text-prop-value outline-none transition-colors placeholder:text-prop-dim focus:bg-transparent"
+                  :class="error ? 'border-red-500/60 focus:border-red-500' : 'border-transparent hover:border-prop-border focus:border-prop-border-strong'"
                   @input="onInput"
                 ></textarea>
-                <p v-if="error" class="flex items-start gap-1.5 text-[10px] text-destructive">
-                  <AlertCircle class="mt-px h-3 w-3 shrink-0" />{{ error }}
+                <p v-if="error" class="flex items-start gap-1.5 text-[11px] leading-4 text-red-500">
+                  <AlertCircle class="mt-0.5 h-3 w-3 shrink-0 stroke-[1.5]" />{{ error }}
                 </p>
-                <p v-else class="text-[10px] text-muted-foreground">
-                  Start a new line with <kbd class="kbd">\\</kbd>; put <kbd class="kbd">&amp;</kbd> where lines should line up.
-                  <kbd class="kbd">Ctrl</kbd>+<kbd class="kbd">Enter</kbd> applies.
+                <p v-else :class="HINT_CLASS">
+                  Start a new line with <kbd :class="KBD_CLASS">\\</kbd>; put <kbd :class="KBD_CLASS">&amp;</kbd> where lines should line up.
+                  <kbd :class="KBD_CLASS">Ctrl</kbd>+<kbd :class="KBD_CLASS">Enter</kbd> applies.
                 </p>
               </SettingsCard>
               <SettingsCard title="Symbols">
                 <MathSymbolPalette @insert="insert" />
               </SettingsCard>
             </div>
-            <MathSettings v-show="tab === 'style'" wide :math-style="draft.style" @update:style="setStyle" />
+            <MathSettings v-show="tab === 'style'" :math-style="draft.style" @update:style="setStyle" />
           </div>
-        </Tabs>
+        </div>
 
         <!-- Preview -->
-        <div class="flex min-h-0 flex-col gap-2 border-l p-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-foreground">
-              <div class="h-1.5 w-1.5 rounded-sm bg-red-600"></div>Preview
-            </h3>
-            <div class="flex items-center gap-1">
-              <button
-                v-for="b in BACKDROPS"
-                :key="b.value"
-                type="button"
-                class="h-5 w-5 rounded border transition-colors"
-                :class="[b.class, backdrop === b.value ? 'border-primary ring-1 ring-primary/40' : 'border-border hover:border-primary/50']"
-                :title="b.label"
-                @click="backdrop = b.value"
-              ></button>
-              <span class="mx-1 h-4 w-px bg-border"></span>
-              <button
-                v-for="z in ZOOMS"
-                :key="z.value"
-                type="button"
-                class="rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors"
-                :class="zoom === z.value ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'"
-                :title="z.title"
-                @click="zoom = z.value"
-              >{{ z.label }}</button>
+        <div class="flex min-h-0 flex-col border-l border-prop-divider">
+          <div :class="PANEL_BAR_CLASS" class="justify-between">
+            <h3 class="text-[11px] font-semibold text-prop-title select-none">Preview</h3>
+            <div class="flex items-center gap-1.5">
+              <div :class="SEGMENTED_CLASS" role="radiogroup" aria-label="Preview backdrop">
+                <button
+                  v-for="b in BACKDROPS"
+                  :key="b.value"
+                  type="button"
+                  role="radio"
+                  :class="SEGMENT_CLASS"
+                  class="w-7"
+                  :title="b.label"
+                  :aria-label="b.label"
+                  :aria-checked="backdrop === b.value"
+                  :data-active="backdrop === b.value || undefined"
+                  @click="backdrop = b.value"
+                >
+                  <span class="h-3 w-3 shrink-0 rounded-[3px] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2)]" :class="b.class" />
+                </button>
+              </div>
+              <div :class="SEGMENTED_CLASS" role="radiogroup" aria-label="Preview zoom">
+                <button
+                  v-for="z in ZOOMS"
+                  :key="z.value"
+                  type="button"
+                  role="radio"
+                  :class="SEGMENT_CLASS"
+                  class="px-2"
+                  :title="z.title"
+                  :aria-checked="zoom === z.value"
+                  :data-active="zoom === z.value || undefined"
+                  @click="zoom = z.value"
+                >{{ z.label }}</button>
+              </div>
             </div>
           </div>
-          <div class="min-h-0 flex-1">
+          <div class="min-h-0 flex-1 p-3">
             <MathPreview :layout="shownLayout" :math-style="draft.style" :frame="state.frame" :zoom="zoom" :backdrop="backdrop" :dimmed="!!error && shownLayout !== result.layout" />
           </div>
-          <p class="text-right font-mono text-[10px] text-muted-foreground">{{ boxSize.width }} × {{ boxSize.height }} px on the page</p>
+          <p class="px-3 pb-2.5 text-right font-mono text-[10px] tabular-nums text-prop-label">{{ boxSize.width }} × {{ boxSize.height }} px on the page</p>
         </div>
       </div>
 
       <!-- Footer -->
-      <div class="flex items-center justify-end gap-2 border-t px-5 py-2.5">
-        <Button variant="outline" class="h-7 text-xs px-3" @click="requestClose">Cancel</Button>
-        <Button class="h-7 text-xs px-3 bg-red-600 hover:bg-red-700 text-white" :disabled="!canApply" @click="apply">
+      <div class="flex items-center justify-end gap-2 border-t border-prop-divider px-4 py-2.5">
+        <Button variant="outline" class="h-7 rounded-[5px] border-prop-border bg-transparent px-3 text-[11px] hover:bg-prop-hover" @click="requestClose">Cancel</Button>
+        <Button :class="cn('h-7 rounded-[5px] px-3 text-[11px]', RED_FILL_CLASS)" :disabled="!canApply" @click="apply">
           {{ state.mode === 'edit' ? 'Update formula' : 'Add formula to page' }}
         </Button>
       </div>
@@ -139,11 +158,14 @@
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { AlertCircle, Eraser, Redo2, Undo2 } from 'lucide-vue-next'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
+import {
+  HINT_CLASS, ICON_BUTTON_CLASS, KBD_CLASS, PANEL_BAR_CLASS, RED_FILL_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, TAB_CLASS,
+  provideCompactPanel,
+} from '@/components/PropertyPanel'
+import { cn } from '@/lib/utils'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CrispDialogContent from '@/components/ChartEditor/CrispDialogContent.vue'
 import SettingsCard from '@/components/ChartEditor/SettingsCard.vue'
@@ -165,6 +187,14 @@ import MathSymbolPalette from './MathSymbolPalette.vue'
 const { state, close, openEdit } = useMathEditor()
 const { createMathElement } = useHandleCreate()
 const { deleteElement } = useHandleElement()
+
+// The cards, fields and dropdowns in here take the property sidebar's look (flat sections, filled fields)
+provideCompactPanel()
+
+const TABS = [
+  { value: 'formula', label: 'Formula' },
+  { value: 'style', label: 'Style' },
+] as const
 
 const BACKDROPS: { value: PreviewBackdrop; label: string; class: string }[] = [
   { value: 'checker', label: 'Transparent', class: 'math-backdrop-checker' },
@@ -400,10 +430,6 @@ const apply = async () => {
 </script>
 
 <style scoped>
-.kbd {
-  @apply rounded border border-border bg-muted px-1 font-mono text-[10px] text-foreground;
-}
-
 .math-backdrop-checker {
   background-color: #fff;
   background-image:

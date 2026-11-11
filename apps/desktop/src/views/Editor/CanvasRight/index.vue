@@ -1,6 +1,6 @@
 <template>
-  <div data-onboarding="right-panel" class="h-full flex flex-col justify-end">
-    <div class="flex items-center justify-between w-full pr-3 py-[3.2px] bg-white dark:bg-[hsl(0,0%,9%)] border-b border-gray-200 dark:border-gray-800 [&_button_svg]:text-gray-500 dark:[&_button_svg]:text-gray-400">
+  <div data-onboarding="right-panel" data-tip-scope class="prop-panel h-full flex flex-col justify-end">
+    <div class="flex h-10 shrink-0 items-center justify-between w-full pl-2 pr-2 bg-white dark:bg-[hsl(0,0%,9%)] border-b border-prop-divider [&_button_svg]:text-gray-500 dark:[&_button_svg]:text-gray-400">
       <!-- Left: Quick actions -->
       <div class="flex items-center gap-x-1">
         <TooltipProvider>
@@ -65,23 +65,23 @@
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger as-child>
-              <Button variant="outline" size="sm" class="select-none h-6 px-2 py-0 text-xs opacity-50 cursor-not-allowed" disabled>Share</Button>
+              <button type="button" :class="TEXT_BUTTON_CLASS" class="select-none cursor-not-allowed" disabled>Share</button>
             </TooltipTrigger>
             <TooltipContent side="bottom" class="text-xs">COMING SOON</TooltipContent>
           </Tooltip>
         </TooltipProvider>
         <Popover v-model:open="exportPopoverOpen">
           <PopoverTrigger as-child>
-            <Button variant="outline" size="sm" class="select-none h-6 px-2 py-0 text-xs">Download</Button>
+            <button type="button" :class="RED_BUTTON_CLASS" class="select-none">Download</button>
           </PopoverTrigger>
-          <PopoverContent side="bottom" align="end" :side-offset="6" class="w-auto border-none p-0 shadow-lg">
-            <FileExport @close="exportPopoverOpen = false" />
-          </PopoverContent>
+          <PropPopover title="Download" side="bottom" align="end" :side-offset="6" :width="308">
+            <FileExport />
+          </PropPopover>
         </Popover>
       </div>
     </div>
     <div class="flex-1 h-[calc(100%-40px)]">
-      <div class="p-[10px_5px_10px_10px] text-[13px] overflow-y-auto overflow-x-hidden h-full">
+      <div class="right-panel-scroll text-[11px] overflow-y-auto overflow-x-hidden h-full pb-6">
         <KeepAlive>
           <component :is="currentPanelComponent"></component>
         </KeepAlive>
@@ -99,12 +99,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Separator } from "@/components/ui/separator";
 import CanvasStylePanel from "./CanvasStylePanel/index.vue";
 import ElemnetStylePanel from "./ElementStylePanel/index.vue";
-import EffectStylePanel from "./EffectStylePanel/index.vue";
 import LayerStylePanel from "./LayerStylePanel/index.vue";
 import FileExport from "@/components/FileExport/index.vue";
+import { PropPopover, RED_BUTTON_CLASS, TEXT_BUTTON_CLASS, provideCompactPanel, provideLabelIcons } from "@/components/PropertyPanel";
 import useHandleElement from "@/hooks/useHandleElement";
+import useCanvas from "@/views/Canvas/useCanvas";
 import useCanvasScale from "@/hooks/useCanvasScale";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import {
   Download,
   Copy,
@@ -120,6 +121,12 @@ const { duplicateElement, deleteElement } = useHandleElement();
 const { resetCanvas } = useCanvasScale();
 
 const hasSelection = computed(() => !!canvasObject.value);
+
+// Shared editors (chart / formula settings) use their compact inline layout in here
+provideCompactPanel();
+provideLabelIcons();
+
+// Its title hints (it is a data-tip-scope) are drawn by the editor's sidebar tooltip
 
 const handleExportElement = async () => {
   const [canvas] = useCanvas()
@@ -204,7 +211,8 @@ const currentPanelComponent = computed(() => {
   const panelMap = {
     [RightStates.ELEMENT_CANVAS]: CanvasStylePanel,
     [RightStates.ELEMENT_STYLE]: ElemnetStylePanel,
-    [RightStates.ELEMENT_EFFECT]: EffectStylePanel,
+    // Effects are edited in place now (the Effects section); an old effect page state shows the style panel
+    [RightStates.ELEMENT_EFFECT]: ElemnetStylePanel,
     [RightStates.ELEMENT_LAYER]: LayerStylePanel,
   };
   return panelMap[rightState.value as RightStates.ELEMENT_STYLE];

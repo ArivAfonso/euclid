@@ -1,4 +1,5 @@
 import { Path, classRegistry, Circle as OriginCircle, CircleProps } from "fabric";
+import { withPaintLayers } from '@/extension/effects/paintLayers'
 
 export class Circle extends OriginCircle {
 
@@ -123,5 +124,8 @@ export const makeCurvePoint = (left: number, top: number, line1?: any, line2?: a
   return c;
 }
 
+
+// Stacked fill / stroke / shadow layers from the sidebar's + buttons
+withPaintLayers(Circle)
 
 classRegistry.setClass(Circle)

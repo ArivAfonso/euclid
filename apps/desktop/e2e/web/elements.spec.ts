@@ -31,10 +31,10 @@ test.describe('element creation & customization', () => {
 
     const panel = page.locator('.text-style-panel')
     await expect(panel).toBeVisible()
-    await expect(panel.getByText('Font', { exact: true })).toBeVisible()
+    await expect(panel.getByText('Typography', { exact: true })).toBeVisible()
 
-    // Customize: change the font size through the combobox input
-    const size = panel.getByPlaceholder('Size')
+    // Customize: change the font size through its number field
+    const size = panel.getByLabel('Font size', { exact: true })
     await size.fill('48')
     await size.blur()
     await expect(size).toHaveValue('48')
@@ -48,7 +48,7 @@ test.describe('element creation & customization', () => {
     await expect(panel).toBeVisible()
     await expect(page.locator('.line-style-panel')).toHaveCount(0)
 
-    for (const heading of ['Position', 'Fill', 'Opacity']) {
+    for (const heading of ['Position', 'Layout', 'Appearance', 'Fill', 'Stroke', 'Effects']) {
       await expect(panel.getByText(heading, { exact: true }).first()).toBeVisible()
     }
   })
@@ -59,15 +59,17 @@ test.describe('element creation & customization', () => {
 
     const panel = page.locator('.line-style-panel')
     await expect(panel).toBeVisible()
-    await expect(panel.getByText('Line Style', { exact: true })).toBeVisible()
+    await expect(panel.getByText('Stroke', { exact: true })).toBeVisible()
 
-    // Style select: Solid Line -> Dashed Line
-    await panel.getByRole('combobox').nth(0).click()
-    await page.getByRole('option', { name: 'Dashed Line', exact: true }).click()
-    await expect(panel.getByText('Dashed Line', { exact: true })).toBeVisible()
+    // Stroke settings popover: Solid -> Dashed
+    await panel.getByRole('button', { name: 'Stroke settings' }).click()
+    const dashed = page.getByRole('button', { name: 'Dashed', exact: true })
+    await dashed.click()
+    await expect(dashed).toHaveAttribute('data-active', 'true')
+    await page.keyboard.press('Escape')
 
-    // Endpoint select: End -> Arrow
-    await panel.getByRole('combobox').nth(2).click()
+    // Endpoint select: End point -> Arrow
+    await panel.getByRole('combobox', { name: 'End point' }).click()
     await page.getByRole('option', { name: 'Arrow', exact: true }).click()
   })
 
@@ -76,9 +78,9 @@ test.describe('element creation & customization', () => {
     await expectObjectCount(page, 1)
 
     const panel = rightPanel(page)
-    await expect(panel.getByText('QR Code Style', { exact: true })).toBeVisible()
+    await expect(panel.getByText('QR code', { exact: true })).toBeVisible()
 
-    const content = panel.getByPlaceholder('Enter QR code content')
+    const content = panel.getByLabel('QR code content')
     await content.fill('https://updated.test')
     await expect(content).toHaveValue('https://updated.test')
   })
@@ -162,10 +164,10 @@ test.describe('element creation & customization', () => {
 
     const panel = page.locator('.canvas-design-panel')
     await expect(panel).toBeVisible()
-    await expect(panel.getByText('Canvas Size', { exact: true })).toBeVisible()
+    await expect(panel.getByText('Canvas', { exact: true })).toBeVisible()
     await expect(panel.getByText('Background', { exact: true })).toBeVisible()
 
-    await panel.getByRole('combobox').first().click()
+    await panel.getByRole('combobox', { name: 'Units' }).click()
     await page.getByRole('option', { name: 'inch', exact: true }).click()
 
     await expect(page.locator('[data-onboarding="bottom-bar"]')).toContainText('inch')

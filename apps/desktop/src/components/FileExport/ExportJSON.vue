@@ -1,66 +1,66 @@
 <template>
   <div class="flex flex-col gap-6 p-6">
     <!-- Format Info Section -->
-    <div class="space-y-3 border border-border/50 rounded-lg p-4 bg-muted/20">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-foreground flex items-center gap-2 uppercase tracking-wide">
+        <h3 class="text-[11px] font-semibold text-prop-title select-none">
           <div class="w-2 h-2 bg-yellow-600 rounded-sm"></div>
           JSON Export
         </h3>
-        <Badge variant="outline" class="text-xs px-2 py-0.5">Data Format</Badge>
+        <Badge variant="outline" class="text-[11px] px-2 py-0.5">Data Format</Badge>
       </div>
-      <p class="text-xs text-muted-foreground leading-relaxed">
+      <p class="text-[11px] text-prop-label leading-relaxed">
         Export your complete design data as JSON format. This file contains all project information including layers, properties, and settings for backup and version control.
       </p>
     </div>
 
     <!-- Capabilities Section -->
-    <div class="space-y-3 border border-border/50 rounded-lg p-4 bg-muted/20">
-      <h3 class="text-sm font-bold text-foreground flex items-center gap-2 uppercase tracking-wide">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
+      <h3 class="text-[11px] font-semibold text-prop-title select-none">
         <div class="w-2 h-2 bg-teal-600 rounded-sm"></div>
         Capabilities
       </h3>
-      <div class="text-xs space-y-2 text-muted-foreground">
+      <div class="text-[11px] space-y-2 text-prop-label">
         <div class="flex items-start gap-2">
-          <span class="w-4 h-4 flex items-center justify-center bg-primary/10 rounded text-[10px] font-bold flex-shrink-0 mt-0.5">✓</span>
+          <span class="w-4 h-4 flex items-center justify-center bg-prop-box rounded text-[10px] font-bold flex-shrink-0 mt-0.5">✓</span>
           <span>Complete project structure with all layer data</span>
         </div>
         <div class="flex items-start gap-2">
-          <span class="w-4 h-4 flex items-center justify-center bg-primary/10 rounded text-[10px] font-bold flex-shrink-0 mt-0.5">✓</span>
+          <span class="w-4 h-4 flex items-center justify-center bg-prop-box rounded text-[10px] font-bold flex-shrink-0 mt-0.5">✓</span>
           <span>Import/export for backup and version control</span>
         </div>
         <div class="flex items-start gap-2">
-          <span class="w-4 h-4 flex items-center justify-center bg-primary/10 rounded text-[10px] font-bold flex-shrink-0 mt-0.5">✓</span>
+          <span class="w-4 h-4 flex items-center justify-center bg-prop-box rounded text-[10px] font-bold flex-shrink-0 mt-0.5">✓</span>
           <span>Compatible with external tools and scripts</span>
         </div>
         <div class="flex items-start gap-2">
-          <span class="w-4 h-4 flex items-center justify-center bg-primary/10 rounded text-[10px] font-bold flex-shrink-0 mt-0.5">✓</span>
+          <span class="w-4 h-4 flex items-center justify-center bg-prop-box rounded text-[10px] font-bold flex-shrink-0 mt-0.5">✓</span>
           <span>Full layer hierarchy and property information</span>
         </div>
       </div>
     </div>
 
     <!-- File Info Section -->
-    <div class="space-y-3 border border-border/50 rounded-lg p-4 bg-muted/20">
-      <h3 class="text-sm font-bold text-foreground flex items-center gap-2 uppercase tracking-wide">
+    <div class="space-y-2 border-t border-prop-divider pt-3 first:border-t-0 first:pt-0">
+      <h3 class="text-[11px] font-semibold text-prop-title select-none">
         <div class="w-2 h-2 bg-pink-600 rounded-sm"></div>
         File Information
       </h3>
-      <div class="grid grid-cols-2 gap-2 text-xs">
+      <div class="grid grid-cols-2 gap-2 text-[11px]">
         <div class="p-2 rounded bg-background/50 border border-border/30">
-          <div class="font-semibold text-foreground">Format</div>
-          <div class="text-muted-foreground">JSON (.json)</div>
+          <div class="font-semibold text-prop-value">Format</div>
+          <div class="text-prop-label">JSON (.json)</div>
         </div>
         <div class="p-2 rounded bg-background/50 border border-border/30">
-          <div class="font-semibold text-foreground">Compression</div>
-          <div class="text-muted-foreground">Standard</div>
+          <div class="font-semibold text-prop-value">Compression</div>
+          <div class="text-prop-label">Standard</div>
         </div>
       </div>
     </div>
 
     <!-- Warning Section -->
-    <div class="space-y-2 border border-amber-600/50 rounded-lg p-4 bg-amber-600/5">
-      <div class="text-xs space-y-1 text-amber-700 dark:text-amber-500">
+    <div class="space-y-2 rounded-[8px] bg-prop-box p-3">
+      <div class="text-[11px] space-y-1 text-prop-label">
         <div class="flex items-start gap-2">
           <span class="font-bold mt-0.5">⚠</span>
           <span>Large projects may create large JSON files. Live preview has been disabled to prevent performance issues with files larger than 25MB.</span>

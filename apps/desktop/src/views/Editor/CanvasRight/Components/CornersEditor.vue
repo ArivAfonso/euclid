@@ -1,134 +1,47 @@
 <template>
-  <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-    <div class="flex items-center justify-between">
-      <h3 class="text-xs font-bold uppercase tracking-wide text-foreground flex items-center gap-1.5">
-        <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-        Corners
-      </h3>
-      <div class="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-6 w-6 text-[10px] font-bold"
-          :class="{ 'text-primary bg-primary/10': !useIndividual, 'text-muted-foreground': useIndividual }"
-          @click="setUniform"
-          title="Uniform corners"
-        >
-          R
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-6 w-6 text-[10px] font-bold"
-          :class="{ 'text-primary bg-primary/10': useIndividual, 'text-muted-foreground': !useIndividual }"
-          @click="setIndividual"
-          title="Individual corners"
-        >
-          ⤢
-        </Button>
-      </div>
-    </div>
-
-    <!-- Uniform mode -->
+  <!-- Corner radius: one value, or each corner on its own -->
+  <PropRow label="Corners">
     <template v-if="!useIndividual">
-      <div class="space-y-1">
-        <div class="flex items-center justify-between text-[10px]">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Radius class="h-2.5 w-2.5" />Radius</Label>
-          <span class="text-[10px] font-mono text-muted-foreground">{{ uniformValue }}px</span>
-        </div>
-        <SliderWithTicks
-          :model-value="[uniformValue]"
-          @update:model-value="(val) => onUniformSlide(val)"
-          @value-commit="(val) => onUniformCommit(val)"
-          :min="0"
-          :max="maxRadius || 200"
-          :step="1"
-          :disabled="maxRadius === 0"
-        />
-      </div>
+      <PropNumber
+        :icon="SquareRoundCorner"
+        title="Corner radius"
+        :min="0"
+        :max="maxRadius || 200"
+        :disabled="maxRadius === 0"
+        :model-value="uniformValue"
+        @update:model-value="onUniformChange"
+      />
+      <span class="flex-1" />
     </template>
-
-    <!-- Individual mode -->
-    <template v-else>
-      <div class="space-y-3">
-        <!-- Top-Left -->
-        <div class="space-y-1">
-          <div class="flex items-center justify-between text-[10px]">
-            <Label class="text-[10px] text-muted-foreground">Top Left</Label>
-            <span class="text-[10px] font-mono text-muted-foreground">{{ corners.tl }}px</span>
-          </div>
-          <SliderWithTicks
-            :model-value="[corners.tl]"
-            @update:model-value="(val) => onCornerSlide('tl', val)"
-            @value-commit="onCornerCommit"
-            :min="0"
-            :max="maxRadius || 200"
-            :step="1"
-            :disabled="maxRadius === 0"
-          />
-        </div>
-
-        <!-- Top-Right -->
-        <div class="space-y-1">
-          <div class="flex items-center justify-between text-[10px]">
-            <Label class="text-[10px] text-muted-foreground">Top Right</Label>
-            <span class="text-[10px] font-mono text-muted-foreground">{{ corners.tr }}px</span>
-          </div>
-          <SliderWithTicks
-            :model-value="[corners.tr]"
-            @update:model-value="(val) => onCornerSlide('tr', val)"
-            @value-commit="onCornerCommit"
-            :min="0"
-            :max="maxRadius || 200"
-            :step="1"
-            :disabled="maxRadius === 0"
-          />
-        </div>
-
-        <!-- Bottom-Left -->
-        <div class="space-y-1">
-          <div class="flex items-center justify-between text-[10px]">
-            <Label class="text-[10px] text-muted-foreground">Bottom Left</Label>
-            <span class="text-[10px] font-mono text-muted-foreground">{{ corners.bl }}px</span>
-          </div>
-          <SliderWithTicks
-            :model-value="[corners.bl]"
-            @update:model-value="(val) => onCornerSlide('bl', val)"
-            @value-commit="onCornerCommit"
-            :min="0"
-            :max="maxRadius || 200"
-            :step="1"
-            :disabled="maxRadius === 0"
-          />
-        </div>
-
-        <!-- Bottom-Right -->
-        <div class="space-y-1">
-          <div class="flex items-center justify-between text-[10px]">
-            <Label class="text-[10px] text-muted-foreground">Bottom Right</Label>
-            <span class="text-[10px] font-mono text-muted-foreground">{{ corners.br }}px</span>
-          </div>
-          <SliderWithTicks
-            :model-value="[corners.br]"
-            @update:model-value="(val) => onCornerSlide('br', val)"
-            @value-commit="onCornerCommit"
-            :min="0"
-            :max="maxRadius || 200"
-            :step="1"
-            :disabled="maxRadius === 0"
-          />
-        </div>
-      </div>
+    <div v-else class="grid min-w-0 flex-1 grid-cols-2 gap-x-1 gap-y-0.5">
+      <PropNumber
+        v-for="corner in CORNERS"
+        :key="corner.key"
+        :prefix="corner.short"
+        :title="corner.label"
+        :min="0"
+        :max="maxRadius || 200"
+        :disabled="maxRadius === 0"
+        :model-value="corners[corner.key]"
+        @update:model-value="(value) => onCornerChange(corner.key, value)"
+      />
+    </div>
+    <template #trailing>
+      <PropIconButton
+        :label="useIndividual ? 'Same radius for all corners' : 'Set each corner separately'"
+        :active="useIndividual"
+        @click="useIndividual ? setUniform() : setIndividual()"
+      >
+        <Scan />
+      </PropIconButton>
     </template>
-  </div>
+  </PropRow>
 </template>
 
 <script lang="ts" setup>
 import { ref, watch } from 'vue'
-import { Button } from '@/components/ui/button'
-import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
-import { Label } from '@/components/ui/label'
-import { Radius } from 'lucide-vue-next'
+import { PropRow, PropNumber, PropIconButton } from '@/components/PropertyPanel'
+import { Scan, SquareRoundCorner } from 'lucide-vue-next'
 
 export interface CornerValues {
   tl: number
@@ -136,6 +49,13 @@ export interface CornerValues {
   bl: number
   br: number
 }
+
+const CORNERS: { key: keyof CornerValues; short: string; label: string }[] = [
+  { key: 'tl', short: '↖', label: 'Top left radius' },
+  { key: 'tr', short: '↗', label: 'Top right radius' },
+  { key: 'bl', short: '↙', label: 'Bottom left radius' },
+  { key: 'br', short: '↘', label: 'Bottom right radius' },
+]
 
 const props = defineProps<{
   maxRadius: number
@@ -170,25 +90,13 @@ const setIndividual = () => {
 
 const clamp = (v: number) => Math.max(0, Math.min(Math.round(v), props.maxRadius || 200))
 
-const onUniformSlide = (val?: number[]) => {
-  if (!val || val.length === 0) return
-  uniformValue.value = clamp(val[0])
+const onUniformChange = (value: number) => {
+  uniformValue.value = clamp(value)
   emitUpdate()
 }
 
-const onUniformCommit = (val?: number[]) => {
-  if (!val || val.length === 0) return
-  uniformValue.value = clamp(val[0])
-  emitUpdate()
-}
-
-const onCornerSlide = (key: keyof CornerValues, val?: number[]) => {
-  if (!val || val.length === 0) return
-  corners.value[key] = clamp(val[0])
-  emitUpdate()
-}
-
-const onCornerCommit = () => {
+const onCornerChange = (key: keyof CornerValues, value: number) => {
+  corners.value[key] = clamp(value)
   emitUpdate()
 }
 
@@ -200,4 +108,3 @@ const emitUpdate = () => {
   })
 }
 </script>
-

@@ -1,15 +1,15 @@
 <template>
   <div class="w-full">
     <div data-onboarding="canvas-affix"
-      class="fixed bottom-[25px] z-50 transition-all duration-500 ease-linear"
+      class="slide-sync fixed bottom-[25px] z-50 transition-transform"
       :style="affixPosition"
     >
-      <div class="flex items-center space-x-0.5 p-1.5 bg-background border border-border rounded-md shadow-sm">
+      <div class="flex items-center space-x-0.5 p-1 glass border rounded-lg shadow-md">
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger as-child>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 class="h-7 w-7 p-0"
                 :class="{ 'bg-primary text-primary-foreground border-primary': showClip }"
@@ -28,7 +28,7 @@
           <Tooltip>
             <TooltipTrigger as-child>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 class="h-7 w-7 p-0"
                 :class="{ 'bg-primary text-primary-foreground border-primary': isPanning }"
@@ -47,7 +47,7 @@
           <Tooltip>
             <TooltipTrigger as-child>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 class="h-7 w-7 p-0"
                 :class="{ 'bg-primary text-primary-foreground border-primary': showSafe }"
@@ -92,12 +92,12 @@ const mainStore = useMainStore()
 const { poolShow } = storeToRefs(mainStore)
 const { showClip, showSafe, isPanning, toggleBleedLine, toggleSafeLine, togglePan } = useCanvasControls()
 
-// Calculate dynamic position based on sidebar states
+// Stays centered over the canvas as the left panel opens and closes, moving with
+// the same timing as the panel (the .slide-sync class on the element above)
 const affixPosition = computed(() => {
   const leftSidebarWidth = poolShow.value ? 350 : 50 // 50px label + 300px menu when open
-  const rightSidebarWidth = 260
-  const centerOffset = (leftSidebarWidth + rightSidebarWidth) / 2
-  
+  const rightSidebarWidth = 280
+
   return {
     left: '50%',
     transform: `translateX(calc(-50% + ${(leftSidebarWidth - rightSidebarWidth) / 2}px))`

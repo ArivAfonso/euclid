@@ -1,285 +1,211 @@
 <template>
-  <div v-if="table" class="space-y-3 select-none">
+  <div v-if="table" class="table-style-panel select-none">
     <!-- v-show, not v-if: rebuilding these on every reselect was most of the selection lag -->
     <div v-show="isTableActive">
       <ElementPosition />
     </div>
 
-    <!-- Selection -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Selection
-        </h3>
-        <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{{ selectionLabel }}</Badge>
-      </div>
-      <div class="grid grid-cols-4 gap-1.5">
-        <IconButton label="Select all cells" @click="selectAll"><Grid3x3 class="h-3.5 w-3.5" /></IconButton>
-        <IconButton label="Select row" :disabled="!hasSelection" @click="selectRow"><Rows3 class="h-3.5 w-3.5" /></IconButton>
-        <IconButton label="Select column" :disabled="!hasSelection" @click="selectColumn"><Columns3 class="h-3.5 w-3.5" /></IconButton>
-        <IconButton label="Edit cell text" @click="editCell"><Pencil class="h-3.5 w-3.5" /></IconButton>
-      </div>
-      <div class="grid grid-cols-2 gap-1.5">
-        <Button variant="outline" size="sm" class="h-7 text-[11px]" :disabled="!hasSelection" @click="clearSelection">
-          <SquareDashed class="h-3 w-3 mr-1" />Deselect
-        </Button>
-        <Button variant="outline" size="sm" class="h-7 text-[11px]" @click="clearContent">
-          <Eraser class="h-3 w-3 mr-1" />Clear text
-        </Button>
-      </div>
-      <p class="text-[10px] text-muted-foreground">
-        {{ hasSelection ? 'Style changes apply to the selected cells.' : 'No cells selected — style changes apply to the whole table.' }}
-      </p>
-    </div>
-
-    <!-- Structure -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Structure
-        </h3>
-        <Badge variant="secondary" class="text-[10px] px-1.5 py-0 font-mono">{{ rows }} × {{ cols }}</Badge>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Rows3 class="h-2.5 w-2.5" />Rows</Label>
-          <Input :model-value="rows" type="number" min="1" max="200" class="h-8 text-xs" @change="(e: Event) => setGrid(numberFrom(e), cols)" @keydown.stop />
+    <!-- Selection & structure -->
+    <PanelSection title="Cells">
+      <template #actions>
+        <span
+          class="mr-1 max-w-[120px] truncate font-mono text-[11px] text-prop-dim"
+          :title="hasSelection ? 'Styles apply to the selected cells' : 'Styles apply to the whole table'"
+        >{{ selectionLabel }}</span>
+      </template>
+      <PropRow label="Select">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Select all cells" @click="selectAll"><Grid3x3 /></PropIconButton>
+          <PropIconButton label="Select row" :disabled="!hasSelection" @click="selectRow"><Rows3 /></PropIconButton>
+          <PropIconButton label="Select column" :disabled="!hasSelection" @click="selectColumn"><Columns3 /></PropIconButton>
+          <PropIconButton label="Deselect" :disabled="!hasSelection" @click="clearSelection"><SquareDashed /></PropIconButton>
+          <PropIconButton label="Edit cell text" @click="editCell"><Pencil /></PropIconButton>
+          <PropIconButton label="Clear text" @click="clearContent"><Eraser /></PropIconButton>
         </div>
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Columns3 class="h-2.5 w-2.5" />Columns</Label>
-          <Input :model-value="cols" type="number" min="1" max="50" class="h-8 text-xs" @change="(e: Event) => setGrid(rows, numberFrom(e))" @keydown.stop />
+      </PropRow>
+      <PropRow label="Insert">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Insert row above" @click="insertRow('above')"><BetweenHorizontalStart /></PropIconButton>
+          <PropIconButton label="Insert row below" @click="insertRow('below')"><BetweenHorizontalEnd /></PropIconButton>
+          <PropIconButton label="Insert column left" @click="insertColumn('left')"><BetweenVerticalStart /></PropIconButton>
+          <PropIconButton label="Insert column right" @click="insertColumn('right')"><BetweenVerticalEnd /></PropIconButton>
         </div>
-      </div>
-      <div class="grid grid-cols-4 gap-1.5">
-        <IconButton label="Insert row above" @click="insertRow('above')"><BetweenHorizontalStart class="h-3.5 w-3.5" /></IconButton>
-        <IconButton label="Insert row below" @click="insertRow('below')"><BetweenHorizontalEnd class="h-3.5 w-3.5" /></IconButton>
-        <IconButton label="Insert column left" @click="insertColumn('left')"><BetweenVerticalStart class="h-3.5 w-3.5" /></IconButton>
-        <IconButton label="Insert column right" @click="insertColumn('right')"><BetweenVerticalEnd class="h-3.5 w-3.5" /></IconButton>
-      </div>
-      <div class="grid grid-cols-2 gap-1.5">
-        <Button variant="outline" size="sm" class="h-7 text-[11px]" :disabled="!hasSelection || rows <= 1" @click="deleteRows">
-          <Trash2 class="h-3 w-3 mr-1" />Delete row
-        </Button>
-        <Button variant="outline" size="sm" class="h-7 text-[11px]" :disabled="!hasSelection || cols <= 1" @click="deleteColumns">
-          <Trash2 class="h-3 w-3 mr-1" />Delete column
-        </Button>
-        <Button variant="outline" size="sm" class="h-7 text-[11px]" :disabled="!canMerge" @click="mergeCells">
-          <TableCellsMerge class="h-3 w-3 mr-1" />Merge
-        </Button>
-        <Button variant="outline" size="sm" class="h-7 text-[11px]" :disabled="!canUnmerge" @click="unmergeCells">
-          <TableCellsSplit class="h-3 w-3 mr-1" />Unmerge
-        </Button>
-      </div>
-    </div>
+      </PropRow>
+      <PropRow label="Edit">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Delete row" :disabled="!hasSelection || rows <= 1" @click="deleteRows"><Rows2 /><Minus class="-ml-1 !h-2.5 !w-2.5" /></PropIconButton>
+          <PropIconButton label="Delete column" :disabled="!hasSelection || cols <= 1" @click="deleteColumns"><Columns2 /><Minus class="-ml-1 !h-2.5 !w-2.5" /></PropIconButton>
+          <PropIconButton label="Merge cells" :disabled="!canMerge" @click="mergeCells"><TableCellsMerge /></PropIconButton>
+          <PropIconButton label="Unmerge cells" :disabled="!canUnmerge" @click="unmergeCells"><TableCellsSplit /></PropIconButton>
+        </div>
+      </PropRow>
+      <PropRow label="Grid">
+        <PropNumber :icon="Rows3" title="Rows" :min="1" :max="200" :precision="0" :model-value="rows" @commit="(value) => setGrid(value, cols)" />
+        <PropNumber :icon="Columns3" title="Columns" :min="1" :max="50" :precision="0" :model-value="cols" @commit="(value) => setGrid(rows, value)" />
+      </PropRow>
+    </PanelSection>
 
     <!-- Text -->
-    <div v-if="style" class="space-y-3 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Text
-        </h3>
-      </div>
-
-      <!-- Font -->
-      <div class="grid grid-cols-2 gap-2">
-        <div class="space-y-1.5">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Type class="h-2.5 w-2.5" />Family</Label>
-          <VirtualizedFontSelect
-            :model-value="style.fontFamily"
-            @update:model-value="(val: string) => val && setFontFamily(val)"
-          />
+    <PanelSection v-if="style" title="Text">
+      <PropRow label="Font">
+        <VirtualizedFontSelect
+          class="min-w-0 flex-1"
+          :trigger-class="FIELD_TRIGGER_CLASS"
+          :model-value="style.fontFamily"
+          @update:model-value="(val: string) => val && setFontFamily(val)"
+        />
+        <PropNumber
+          class="w-[72px] flex-none"
+          :icon="ALargeSmall"
+          title="Font size"
+          :min="1"
+          :max="2000"
+          :precision="0"
+          :options="FONT_SIZES"
+          :model-value="round(style.fontSize)"
+          @update:model-value="(val) => setNumberStyle('fontSize', String(val), 1)"
+        />
+      </PropRow>
+      <PropRow label="Spacing">
+        <PropNumber
+          :icon="LineHeightIcon"
+          title="Line height"
+          :min="0.5"
+          :max="10"
+          :step="0.1"
+          :drag-step="0.02"
+          :precision="2"
+          :options="LINE_HEIGHTS"
+          :model-value="round(style.lineHeight, 2)"
+          @update:model-value="(val) => setNumberStyle('lineHeight', String(val), 0.5)"
+        />
+        <PropNumber
+          :icon="LetterSpacingIcon"
+          title="Letter spacing"
+          :min="-200"
+          :max="2000"
+          :precision="0"
+          :options="CHAR_SPACINGS"
+          :model-value="round(style.charSpacing)"
+          @update:model-value="(val) => setNumberStyle('charSpacing', String(val), -200)"
+        />
+      </PropRow>
+      <PropRow label="Format">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Bold" :active="isBold" @click="applyStyle({ fontWeight: isBold ? 'normal' : 'bold' })"><Bold /></PropIconButton>
+          <PropIconButton label="Italic" :active="style.fontStyle === 'italic'" @click="applyStyle({ fontStyle: style.fontStyle === 'italic' ? 'normal' : 'italic' })"><Italic /></PropIconButton>
+          <PropIconButton label="Underline" :active="style.underline" @click="applyStyle({ underline: !style.underline })"><Underline /></PropIconButton>
+          <PropIconButton label="Strikethrough" :active="style.linethrough" @click="applyStyle({ linethrough: !style.linethrough })"><Strikethrough /></PropIconButton>
         </div>
-        <div class="space-y-1.5">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Baseline class="h-2.5 w-2.5" />Size</Label>
-          <NumberComboBox
-            :model-value="round(style.fontSize)"
-            :options="FONT_SIZES"
-            @update:model-value="(val: string) => setNumberStyle('fontSize', val, 1)"
-          />
+      </PropRow>
+      <PropRow label="Align">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton v-for="opt in H_ALIGN" :key="opt.value" :label="opt.label" :active="style.textAlign === opt.value" @click="applyStyle({ textAlign: opt.value })">
+            <component :is="opt.icon" />
+          </PropIconButton>
         </div>
-      </div>
-
-      <!-- Color -->
-      <ColorField label="Color" :icon="Palette" :model-value="style.textFill" @update:model-value="(c) => applyStyle({ textFill: c }, true)" />
-
-      <!-- Style -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Paintbrush class="h-2.5 w-2.5" />Style</Label>
-        <div class="grid grid-cols-4 gap-1">
-          <IconButton label="Bold" :active="isBold" compact @click="applyStyle({ fontWeight: isBold ? 'normal' : 'bold' })"><Bold class="h-3.5 w-3.5" /></IconButton>
-          <IconButton label="Italic" :active="style.fontStyle === 'italic'" compact @click="applyStyle({ fontStyle: style.fontStyle === 'italic' ? 'normal' : 'italic' })"><Italic class="h-3.5 w-3.5" /></IconButton>
-          <IconButton label="Underline" :active="style.underline" compact @click="applyStyle({ underline: !style.underline })"><Underline class="h-3.5 w-3.5" /></IconButton>
-          <IconButton label="Strikethrough" :active="style.linethrough" compact @click="applyStyle({ linethrough: !style.linethrough })"><Strikethrough class="h-3.5 w-3.5" /></IconButton>
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton v-for="opt in V_ALIGN" :key="opt.value" :label="opt.label" :active="style.verticalAlign === opt.value" @click="applyStyle({ verticalAlign: opt.value })">
+            <component :is="opt.icon" />
+          </PropIconButton>
         </div>
-      </div>
-
-      <!-- Horizontal alignment -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><AlignLeft class="h-2.5 w-2.5" />Horizontal</Label>
-        <div class="grid grid-cols-4 gap-1">
-          <IconButton v-for="opt in H_ALIGN" :key="opt.value" :label="opt.label" :active="style.textAlign === opt.value" compact @click="applyStyle({ textAlign: opt.value })">
-            <component :is="opt.icon" class="h-3.5 w-3.5" />
-          </IconButton>
-        </div>
-      </div>
-
-      <!-- Vertical alignment -->
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><AlignVerticalJustifyCenter class="h-2.5 w-2.5" />Vertical</Label>
-        <div class="grid grid-cols-3 gap-1">
-          <IconButton v-for="opt in V_ALIGN" :key="opt.value" :label="opt.label" :active="style.verticalAlign === opt.value" compact @click="applyStyle({ verticalAlign: opt.value })">
-            <component :is="opt.icon" class="h-3.5 w-3.5" />
-          </IconButton>
-        </div>
-      </div>
-
-      <!-- Spacing -->
-      <div class="grid grid-cols-2 gap-2">
-        <div class="space-y-1.5">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveVertical class="h-2.5 w-2.5" />Line height</Label>
-          <NumberComboBox
-            :model-value="round(style.lineHeight, 2)"
-            :options="LINE_HEIGHTS"
-            @update:model-value="(val: string) => setNumberStyle('lineHeight', val, 0.5)"
-          />
-        </div>
-        <div class="space-y-1.5">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Letter spacing</Label>
-          <NumberComboBox
-            :model-value="round(style.charSpacing)"
-            :options="CHAR_SPACINGS"
-            @update:model-value="(val: string) => setNumberStyle('charSpacing', val, -200)"
-          />
-        </div>
-      </div>
-    </div>
+      </PropRow>
+      <PropRow label="Color">
+        <PropColor label="Text color" :model-value="style.textFill" @update:model-value="(c) => applyStyle({ textFill: c }, true)" />
+      </PropRow>
+    </PanelSection>
 
     <!-- Cell colors -->
-    <div v-if="style" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Cell
-        </h3>
-        <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{{ selectionLabel }}</Badge>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <ColorField label="Fill" :icon="PaintBucket" :model-value="style.fill" @update:model-value="(c) => applyStyle({ fill: c }, true)" />
-        <ColorField label="Border" :icon="Square" :model-value="style.stroke" @update:model-value="(c) => applyStyle({ stroke: c }, true)" />
-      </div>
-    </div>
+    <PanelSection v-if="style" title="Cell">
+      <PropRow label="Fill">
+        <PropColor label="Cell fill" alpha :model-value="style.fill" @update:model-value="(c) => applyStyle({ fill: c }, true)" />
+      </PropRow>
+      <PropRow label="Border">
+        <PropColor label="Cell border" alpha :model-value="style.stroke" @update:model-value="(c) => applyStyle({ stroke: c }, true)" />
+      </PropRow>
+    </PanelSection>
 
     <!-- Table appearance -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Table Style
-        </h3>
-      </div>
-      <div class="grid grid-cols-4 gap-1.5">
+    <PanelSection title="Table">
+      <template #actions>
+        <PropIconButton label="Reset cell colors" @click="resetColors"><RotateCcw /></PropIconButton>
+      </template>
+      <div class="grid grid-cols-4 gap-1 pb-1">
         <button
           v-for="preset in TablePresets"
           :key="preset.id"
           type="button"
-          class="flex flex-col items-center gap-1 rounded-md border border-border p-1 hover:border-primary/60 transition-colors cursor-pointer"
-          :title="`Apply ${preset.name}`"
+          class="cursor-pointer rounded-[4px] p-0.5 ring-1 ring-inset ring-black/10 transition-colors hover:ring-foreground/40 dark:ring-white/10"
+          :title="preset.name"
+          :aria-label="`Apply ${preset.name}`"
           @click="applyPreset(preset)"
         >
           <TablePresetPreview :preset="preset" class="w-full" />
-          <span class="text-[9px] font-medium text-muted-foreground truncate w-full text-center">{{ preset.name }}</span>
         </button>
       </div>
-      <div class="grid grid-cols-2 gap-2">
-        <ColorField label="Background" :icon="PaintBucket" :model-value="tableProps.cellFill" @update:model-value="setTableFill" />
-        <ColorField label="Borders" :icon="Square" :model-value="tableProps.cellStroke" @update:model-value="setTableStroke" />
-      </div>
-      <div class="grid grid-cols-3 gap-2">
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground">Border</Label>
-          <Input :model-value="round(tableProps.cellStrokeWidth, 1)" type="number" min="0" max="40" step="0.5" class="h-8 text-xs" @change="(e: Event) => setBorderWidth(numberFrom(e))" @keydown.stop />
-        </div>
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground">Padding</Label>
-          <Input :model-value="round(tableProps.cellPadding)" type="number" min="0" max="200" class="h-8 text-xs" @change="(e: Event) => setPadding(numberFrom(e))" @keydown.stop />
-        </div>
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground">Spacing</Label>
-          <Input :model-value="round(tableProps.cellSpacing)" type="number" min="0" max="200" class="h-8 text-xs" @change="(e: Event) => setSpacing(numberFrom(e))" @keydown.stop />
-        </div>
-      </div>
-      <Button variant="outline" size="sm" class="h-7 w-full text-[11px]" @click="resetColors">
-        <RotateCcw class="h-3 w-3 mr-1" />Reset cell colors
-      </Button>
-    </div>
+      <PropRow label="Fill">
+        <PropColor label="Table fill" alpha :model-value="tableProps.cellFill" @update:model-value="setTableFill" />
+      </PropRow>
+      <PropRow label="Borders">
+        <PropColor label="Table borders" alpha :model-value="tableProps.cellStroke" @update:model-value="setTableStroke" />
+      </PropRow>
+      <PropRow label="Spacing">
+        <PropNumber :icon="StrokeWeightIcon" title="Border width" :min="0" :max="40" :step="0.5" :precision="1" :model-value="round(tableProps.cellStrokeWidth, 1)" @commit="setBorderWidth" />
+        <PropNumber :icon="Scan" title="Cell padding" :min="0" :max="200" :precision="0" :model-value="round(tableProps.cellPadding)" @commit="setPadding" />
+        <PropNumber :icon="Grid2x2" title="Cell spacing" :min="0" :max="200" :precision="0" :model-value="round(tableProps.cellSpacing)" @commit="setSpacing" />
+      </PropRow>
+    </PanelSection>
 
     <!-- Dimensions -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Cell Size
-        </h3>
-      </div>
-      <div class="grid grid-cols-3 gap-2">
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveHorizontal class="h-2.5 w-2.5" />Col width</Label>
-          <Input :model-value="dimensions.colWidth" type="number" min="1" class="h-8 text-xs" @change="(e: Event) => setColumnWidth(numberFrom(e))" @keydown.stop />
+    <PanelSection title="Cell size">
+      <PropRow label="Size">
+        <PropNumber prefix="W" :title="hasSelection ? 'Width of the selected columns' : 'Width of every column'" :min="1" :model-value="dimensions.colWidth" @commit="setColumnWidth" />
+        <PropNumber prefix="H" :title="hasSelection ? 'Height of the selected rows' : 'Height of every row'" :min="1" :model-value="dimensions.rowHeight" @commit="setRowHeight" />
+      </PropRow>
+      <!-- Min height and distribute side by side, on one grid like the other two-column rows -->
+      <PropRow>
+        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+          <PropField label="Min height">
+            <PropNumber :icon="ArrowDownToLine" title="Minimum row height" :min="1" :model-value="dimensions.minHeight" @commit="setMinHeight" />
+          </PropField>
+          <PropField label="Distribute">
+            <div :class="ICON_GROUP_CLASS">
+              <PropIconButton label="Even column widths" @click="distributeColumns"><AlignHorizontalSpaceAround /></PropIconButton>
+              <PropIconButton label="Even row heights" @click="distributeRows"><AlignVerticalSpaceAround /></PropIconButton>
+              <PropIconButton label="Fit rows to text" @click="autoFitRows"><FoldVertical /></PropIconButton>
+            </div>
+          </PropField>
         </div>
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><MoveVertical class="h-2.5 w-2.5" />Row height</Label>
-          <Input :model-value="dimensions.rowHeight" type="number" min="1" class="h-8 text-xs" @change="(e: Event) => setRowHeight(numberFrom(e))" @keydown.stop />
-        </div>
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground">Min height</Label>
-          <Input :model-value="dimensions.minHeight" type="number" min="1" class="h-8 text-xs" @change="(e: Event) => setMinHeight(numberFrom(e))" @keydown.stop />
-        </div>
-      </div>
-      <p class="text-[10px] text-muted-foreground">
-        {{ hasSelection ? 'Width/height apply to the selected columns/rows.' : 'Width/height apply to every column/row.' }}
-      </p>
-      <div class="grid grid-cols-3 gap-1.5">
-        <Button variant="outline" size="sm" class="h-7 text-[10px] px-1" @click="distributeColumns">Even cols</Button>
-        <Button variant="outline" size="sm" class="h-7 text-[10px] px-1" @click="distributeRows">Even rows</Button>
-        <Button variant="outline" size="sm" class="h-7 text-[10px] px-1" @click="autoFitRows">Fit rows</Button>
-      </div>
-    </div>
+      </PropRow>
+    </PanelSection>
 
     <!-- Behaviour -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Behaviour
-        </h3>
-      </div>
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground">Side handles resize</Label>
-        <ToggleGroup :model-value="tableProps.edgeResizeMode" type="single" variant="outline" class="grid grid-cols-2 gap-1.5" @update:model-value="setEdgeMode">
-          <ToggleGroupItem value="single" class="h-7 text-[11px]">Outer cell</ToggleGroupItem>
-          <ToggleGroupItem value="proportional" class="h-7 text-[11px]">All cells</ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-      <div class="space-y-1.5">
-        <Label class="text-[10px] text-muted-foreground">New columns</Label>
-        <ToggleGroup :model-value="tableProps.columnInsertMode" type="single" variant="outline" class="grid grid-cols-2 gap-1.5" @update:model-value="setInsertMode">
-          <ToggleGroupItem value="redistribute" class="h-7 text-[11px]">Keep width</ToggleGroupItem>
-          <ToggleGroupItem value="expand" class="h-7 text-[11px]">Grow table</ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-      <div class="flex items-center justify-between pt-1">
-        <Label class="text-[11px] text-foreground">Show + / − handles</Label>
-        <Switch :checked="tableProps.showIndicators" @update:checked="setIndicators" />
-      </div>
-    </div>
+    <PanelSection title="Behaviour" collapsible :default-open="false">
+      <PropRow label="Side drag">
+        <PropSelect
+          aria-label="Side handles resize"
+          :model-value="tableProps.edgeResizeMode"
+          :options="[{ label: 'Outer cell', value: 'single' }, { label: 'All cells', value: 'proportional' }]"
+          @update:model-value="setEdgeMode"
+        />
+      </PropRow>
+      <PropRow label="New cols">
+        <PropSelect
+          aria-label="New columns"
+          :model-value="tableProps.columnInsertMode"
+          :options="[{ label: 'Keep width', value: 'redistribute' }, { label: 'Grow table', value: 'expand' }]"
+          @update:model-value="setInsertMode"
+        />
+      </PropRow>
+      <PropRow label="+/− handles">
+        <Switch :class="SMALL_SWITCH_CLASS" :checked="tableProps.showIndicators" aria-label="Show + / − handles" @update:checked="setIndicators" />
+      </PropRow>
+    </PanelSection>
 
-    <div v-show="isTableActive" class="space-y-3">
+    <div v-show="isTableActive">
       <!-- Keyed by table: they read their initial values once, on creation. -->
-      <ElementShadow :key="`shadow-${tableKey}`" :hasShadow="!!table.shadow" />
       <ElementOpacity :key="`opacity-${tableKey}`" />
+      <ElementShadow :key="`shadow-${tableKey}`" :hasShadow="!!table.shadow" />
     </div>
   </div>
 </template>
@@ -304,23 +230,20 @@ import { TablePresets, applyTablePreset, cellLabel, type TablePreset } from '@/c
 import ElementPosition from '../Components/ElementPosition.vue'
 import ElementOpacity from '../Components/ElementOpacity.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
-import ColorField from '../Components/ColorField.vue'
-import IconButton from '../Components/IconButton.vue'
 import TablePresetPreview from '@/views/Editor/CanvasLeft/Menu/components/TableComponents/TablePresetPreview.vue'
 import VirtualizedFontSelect from '@/components/VirtualizedFontSelect.vue'
-import NumberComboBox from '@/components/NumberComboBox.vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight,
+  PanelSection, PropRow, PropField, PropNumber, PropColor, PropSelect, PropIconButton,
+  ICON_GROUP_CLASS, FIELD_TRIGGER_CLASS, SMALL_SWITCH_CLASS,
+  StrokeWeightIcon, LineHeightIcon, LetterSpacingIcon,
+} from '@/components/PropertyPanel'
+import {
+  AlignCenter, AlignHorizontalSpaceAround, AlignJustify, AlignLeft, AlignRight, AlignVerticalSpaceAround,
   AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart,
-  Baseline, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart,
-  Bold, Columns3, Eraser, Grid3x3, Italic, MoveHorizontal, MoveVertical, PaintBucket, Paintbrush, Palette, Pencil,
-  RotateCcw, Rows3, Square, SquareDashed, Strikethrough, TableCellsMerge, TableCellsSplit, Trash2, Type, Underline,
+  ALargeSmall, ArrowDownToLine, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart,
+  Bold, Columns2, Columns3, Eraser, FoldVertical, Grid2x2, Grid3x3, Italic, Minus,
+  Pencil, RotateCcw, Rows2, Rows3, Scan, SquareDashed, Strikethrough, TableCellsMerge, TableCellsSplit, Underline,
 } from 'lucide-vue-next'
 
 const FONT_SIZES = [8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96]

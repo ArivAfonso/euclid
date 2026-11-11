@@ -5,20 +5,20 @@
         <SheetTitle>Keyboard Shortcuts</SheetTitle>
         <SheetDescription>Quick reference for all available shortcuts</SheetDescription>
       </SheetHeader>
-      <div class="mt-6 space-y-6 overflow-y-auto max-h-[calc(100vh-140px)] pr-2">
+      <div class="mt-4 max-h-[calc(100vh-110px)] space-y-4 overflow-y-auto pr-1">
         <template v-for="item in HOTKEY_DOC" :key="item.type">
-          <div class="space-y-2">
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100 pb-2 border-b border-gray-200 dark:border-gray-800">
+          <div class="space-y-1">
+            <h3 class="border-b border-prop-divider pb-1.5 text-[11px] font-semibold text-prop-title select-none">
               {{ item.type }}
             </h3>
-            <div class="space-y-1">
-              <div 
-                v-for="hotkey in item.children" 
+            <div>
+              <div
+                v-for="hotkey in item.children"
                 :key="hotkey.label"
-                class="flex items-center justify-between py-2 px-2 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                class="flex h-7 items-center justify-between gap-2 rounded-[5px] px-2 transition-colors hover:bg-prop-hover"
               >
-                <span class="text-xs text-gray-700 dark:text-gray-300 truncate max-w-[160px]">{{ hotkey.label }}</span>
-                <kbd class="px-2 py-1 text-xs font-mono bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-700 rounded shadow-sm">
+                <span class="max-w-[160px] truncate text-[11px] text-prop-label">{{ hotkey.label }}</span>
+                <kbd :class="KBD_CLASS">
                   {{ hotkey.value }}
                 </kbd>
               </div>
@@ -34,6 +34,7 @@
 import { computed } from 'vue'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { HOTKEY_DOC } from '@/configs/hotkey'
+import { KBD_CLASS } from '@/components/PropertyPanel'
 
 const props = defineProps({
   hasHotkey: {

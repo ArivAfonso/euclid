@@ -1,98 +1,74 @@
 <template>
-  <div class="w-full overflow-y-auto rounded-lg select-none
-              [&::-webkit-scrollbar]:w-1.5 
-              [&::-webkit-scrollbar-track]:bg-transparent
-              [&::-webkit-scrollbar-thumb]:bg-gray-300/50 dark:[&::-webkit-scrollbar-thumb]:bg-gray-600/50
-              [&::-webkit-scrollbar-thumb]:rounded-full
-              [&::-webkit-scrollbar-thumb]:hover:bg-gray-400/70 dark:[&::-webkit-scrollbar-thumb]:hover:bg-gray-500/70">
-    <div class="w-full pb-[45%] relative overflow-hidden rounded-t-lg">
-      <Saturation :value="color" :hue="hue" @colorChange="value => changeColor(value)" />
-    </div>
-    <div class="flex p-2.5 gap-2.5">
-      <div class="w-6 h-6 relative flex-shrink-0 rounded border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div class="absolute inset-0 z-10 rounded" :style="{ background: currentColor }"></div>
-        <Checkboard />
+  <div class="w-full select-none">
+    <div class="space-y-2.5 p-2">
+      <div class="relative h-36 rounded-md">
+        <Saturation :value="color" :hue="hue" @colorChange="value => changeColor(value)" />
       </div>
-      <div class="flex-1 space-y-1.5">
-        <div class="h-3 relative">
+
+      <div class="flex items-center gap-1.5">
+        <Button
+          variant="ghost"
+          size="sm"
+          class="h-7 w-7 shrink-0 p-0 text-muted-foreground hover:text-foreground"
+          title="Pick a color from the screen"
+          aria-label="Pick a color from the screen"
+          @click="openEyeDropper()"
+        >
+          <Pipette class="!size-3.5" />
+        </Button>
+        <div class="min-w-0 flex-1 space-y-1">
           <Hue :value="color" :hue="hue" @colorChange="value => changeColor(value)" />
-        </div>
-        <div class="h-3 relative overflow-hidden rounded">
           <Alpha :value="color" @colorChange="value => changeColor(value)" />
         </div>
       </div>
-    </div>
 
-    <div class="flex items-center gap-2 px-2.5 pb-2">
-      <EditableInput class="flex-1" :value="color" @colorChange="value => changeColor(value)" />
-    </div>
+      <div class="flex gap-1">
+        <EditableInput class="min-w-0 flex-1" :value="color" @colorChange="value => changeColor(value)" />
+        <div class="relative w-[58px] shrink-0">
+          <Input
+            type="number"
+            :model-value="alphaPercent"
+            min="0"
+            max="100"
+            aria-label="Opacity"
+            :class="[NUMBER_FIELD, 'pl-2 pr-5']"
+            @update:model-value="setAlpha"
+          />
+          <span class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">%</span>
+        </div>
+      </div>
 
-    <div class="flex items-center justify-between px-2.5 pb-2.5">
-      <div class="flex items-center gap-1.5">
-        <div class="flex items-center gap-1">
-          <Label class="text-[10px] font-medium text-muted-foreground px-1">R</Label>
+      <div class="grid grid-cols-3 gap-1">
+        <div v-for="channel in RGB_CHANNELS" :key="channel" class="relative">
+          <span class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-medium uppercase text-muted-foreground">{{ channel }}</span>
           <Input
             type="number"
-            :model-value="color.r"
-            @update:model-value="(v) => v !== undefined && (color = { ...color, r: Math.min(255, Math.max(0, Number(v))) })"
-            min="0" max="255"
-            class="w-8 h-5 text-[10px] font-mono px-0.5 text-center border-input [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-moz-appearance:textfield]"
-          />
-        </div>
-        <div class="flex items-center gap-1">
-          <Label class="text-[10px] font-medium text-muted-foreground px-1">G</Label>
-          <Input
-            type="number"
-            :model-value="color.g"
-            @update:model-value="(v) => v !== undefined && (color = { ...color, g: Math.min(255, Math.max(0, Number(v))) })"
-            min="0" max="255"
-            class="w-8 h-5 text-[10px] font-mono px-0.5 text-center border-input [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-moz-appearance:textfield]"
-          />
-        </div>
-        <div class="flex items-center gap-1">
-          <Label class="text-[10px] font-medium text-muted-foreground px-1">B</Label>
-          <Input
-            type="number"
-            :model-value="color.b"
-            @update:model-value="(v) => v !== undefined && (color = { ...color, b: Math.min(255, Math.max(0, Number(v))) })"
-            min="0" max="255"
-            class="w-8 h-5 text-[10px] font-mono px-0.5 text-center border-input [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-moz-appearance:textfield]"
+            :model-value="color[channel]"
+            min="0"
+            max="255"
+            :aria-label="CHANNEL_LABELS[channel]"
+            :class="[NUMBER_FIELD, 'pl-6 pr-1.5']"
+            @update:model-value="v => setChannel(channel, v)"
           />
         </div>
       </div>
-      <button 
-        @click="openEyeDropper()"
-        class="w-6 h-6 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded transition-colors cursor-pointer"
-      >
-        <Pipette class="w-4 h-4" />
-      </button>
     </div>
 
-    <div v-if="recentColors.length" class="px-2.5 pb-1 text-[11px] text-gray-600 dark:text-gray-400 font-medium">
-      Recent:
-    </div>
-    <div v-if="recentColors.length" class="flex items-center gap-1.5 px-2.5 pb-2.5">
-      <div
-        v-for="c in recentColors.slice(0, 8)"
-        :key="c"
-        class="w-5 h-5 rounded cursor-pointer hover:scale-110 transition-transform relative bg-[length:8px_8px] bg-[image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAADBJREFUOE9jfPbs2X8GPEBSUhKfNAPjqAHDIgz+//+PNx08f/4cfzoYNYCBceiHAQC5flV5JzgrxQAAAABJRU5ErkJggg==)]"
-        @click="selectPresetColor(c)"
-      >
-        <div class="absolute inset-0 rounded" :style="{ background: c }"></div>
-      </div>
-    </div>
-
-    <div v-if="canvasColors.length" class="px-2.5 pb-1 text-[11px] text-gray-600 dark:text-gray-400 font-medium">
-      Used on Canvas:
-    </div>
-    <div v-if="canvasColors.length" class="flex items-center gap-1.5 px-2.5 pb-2.5">
-      <div
-        v-for="c in canvasColors"
-        :key="c"
-        class="w-5 h-5 rounded cursor-pointer hover:scale-110 transition-transform relative bg-[length:8px_8px] bg-[image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAADBJREFUOE9jfPbs2X8GPEBSUhKfNAPjqAHDIgz+//+PNx08f/4cfzoYNYCBceiHAQC5flV5JzgrxQAAAABJRU5ErkJggg==)]"
-        @click="selectPresetColor(c)"
-      >
-        <div class="absolute inset-0 rounded" :style="{ background: c }"></div>
+    <div v-for="section in swatchSections" :key="section.label" class="space-y-1.5 border-t p-2">
+      <div class="text-[10px] font-medium text-muted-foreground">{{ section.label }}</div>
+      <div class="grid grid-cols-10 gap-1">
+        <button
+          v-for="c in section.colors"
+          :key="c"
+          type="button"
+          :title="c"
+          :aria-label="`Use ${c}`"
+          class="bg-checker relative aspect-square overflow-hidden rounded-[4px] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :class="{ 'ring-2 ring-foreground/70 ring-offset-1 ring-offset-background': isCurrentColor(c) }"
+          @click="selectPresetColor(c)"
+        >
+          <span class="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/10 dark:ring-white/10" :style="{ background: c }"></span>
+        </button>
       </div>
     </div>
   </div>
@@ -108,12 +84,11 @@ import { WorkSpaceThumbType } from '@/configs/canvas'
 import { FabricObject } from 'fabric'
 
 import Alpha from './Alpha.vue'
-import Checkboard from './Checkboard.vue'
 import Hue from './Hue.vue'
 import Saturation from './Saturation.vue'
 import EditableInput from './EditableInput.vue'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Pipette } from 'lucide-vue-next'
 
 import { toast } from '@/components/ui/toast/use-toast'
@@ -304,6 +279,37 @@ const changeColor = (value: ColorFormats.RGBA | ColorFormats.HSLA | ColorFormats
 
   updateRecentColorsCache()
 }
+
+// Numeric fields share the filled, borderless look of the font dropdown's search box
+const NUMBER_FIELD = 'h-7 border-transparent bg-muted font-mono text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
+const RGB_CHANNELS = ['r', 'g', 'b'] as const
+const CHANNEL_LABELS = { r: 'Red', g: 'Green', b: 'Blue' }
+
+const alphaPercent = computed(() => Math.round(color.value.a * 100))
+
+// Ignores the empty / partial states a number field passes through while typing
+const parseField = (value: string | number, max: number) => {
+  if (value === '' || value === null || value === undefined) return null
+  const n = Number(value)
+  return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : null
+}
+
+const setAlpha = (value: string | number) => {
+  const percent = parseField(value, 100)
+  if (percent !== null) changeColor({ ...color.value, a: percent / 100 })
+}
+
+const setChannel = (channel: typeof RGB_CHANNELS[number], value: string | number) => {
+  const n = parseField(value, 255)
+  if (n !== null) changeColor({ ...color.value, [channel]: n })
+}
+
+const isCurrentColor = (c: string) => tinycolor.equals(c, currentColor.value)
+
+const swatchSections = computed(() => [
+  { label: 'Recent', colors: recentColors.value },
+  { label: 'Used on canvas', colors: canvasColors.value },
+].filter(section => section.colors.length))
 
 // Open eyedropper
 // Check if the environment supports native eyedropper, use native if available, otherwise use custom one

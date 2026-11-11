@@ -53,6 +53,13 @@ export interface ElectronAPI {
   onPrepareClose: (callback: () => void) => void;
   /** Confirm the renderer is ready to close — main process will destroy the window. */
   confirmClose: () => void;
+  /** Printing (desktop app only) */
+  print: {
+    /** Printers the OS knows about */
+    getPrinters: () => Promise<PrinterSummary[]>;
+    /** Prints an HTML document whose images are named page-1.png, page-2.png, … in `images` order */
+    printDocument: (payload: { html: string; images: ArrayBuffer[]; settings: PrintSettings }) => Promise<PrintResult>;
+  };
   /** Auto-updater API */
   updater: {
     getStatus: () => Promise<UpdateStatus>;
@@ -61,6 +68,34 @@ export interface ElectronAPI {
     install: () => Promise<{ success: boolean }>;
     onStatus: (callback: (status: UpdateStatus) => void) => () => void;
   };
+}
+
+export interface PrinterSummary {
+  name: string;
+  displayName: string;
+  isDefault: boolean;
+}
+
+export type PrintDuplexMode = 'simplex' | 'longEdge' | 'shortEdge';
+
+export interface PrintSettings {
+  /** Printer name; empty for the system default */
+  printer: string;
+  copies: number;
+  collate: boolean;
+  duplex: PrintDuplexMode;
+  color: boolean;
+  /** A named paper size, or a custom one in microns (portrait) */
+  pageSize: 'A3' | 'A4' | 'A5' | 'Legal' | 'Letter' | 'Tabloid' | { width: number; height: number };
+  landscape: boolean;
+  /** true prints straight to `printer`; false opens the system print dialog with these as defaults */
+  silent: boolean;
+}
+
+export interface PrintResult {
+  success: boolean;
+  canceled?: boolean;
+  error?: string;
 }
 
 export interface UpdateStatus {

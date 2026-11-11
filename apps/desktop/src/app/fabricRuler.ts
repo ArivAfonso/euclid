@@ -53,13 +53,23 @@ export interface RulerOptions {
   highlightSelection?: boolean
 
   /**
-   * Background color, used outside the shaded spans
+   * Translucent glass tint, laid over the frosted canvas content
    */
   backgroundColor?: string
 
   /**
-   * Background color of the shaded spans: the selected objects, or the
-   * artboard while `highlightSelection` is on
+   * CSS filter frosting the canvas content seen through the rulers
+   */
+  backdropFilter?: string
+
+  /**
+   * Light catch along the top edge of the glass
+   */
+  edgeColor?: string
+
+  /**
+   * Tint laid over the shaded spans: the selected objects, or the artboard
+   * while `highlightSelection` is on
    */
   pageColor?: string
 
@@ -132,6 +142,23 @@ const LABEL_GAP = 6
 // Thickness of the bar marking the selection along the canvas edge
 const SELECTION_BAR = 3
 
+/**
+ * The glass tokens from tailwindcss.scss (`.glass`), so the rulers frost
+ * exactly like the menus, popovers and toolbars. Read when the theme changes;
+ * the fallbacks are the same values, for when the stylesheet isn't there.
+ */
+const readGlassStyle = (dark: boolean) => {
+  const style = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement)
+  const token = (name: string, light: string, darkValue: string) =>
+    style?.getPropertyValue(name).trim() || (dark ? darkValue : light)
+  return {
+    fill: `hsl(${token('--glass', '0 0% 100% / 0.78', '0 0% 11% / 0.78')})`,
+    backdrop: token('--glass-backdrop', 'blur(20px) saturate(160%) brightness(1.1)', 'blur(20px) saturate(160%) brightness(0.5)'),
+    border: `hsl(${token('--glass-border', '0 0% 0% / 0.08', '0 0% 100% / 0.09')})`,
+    highlight: `hsl(${token('--glass-highlight', '0 0% 100% / 0.75', '0 0% 100% / 0.07')})`,
+  }
+}
+
 export class FabricRuler extends Disposable {
   private canvasEvents
   private renderEvents
@@ -142,7 +169,9 @@ export class FabricRuler extends Disposable {
   public options: Required<RulerOptions>
   public tempReferenceLine?: ReferenceLine
   private activeOn: string = "up"
-  private objectRect: undefined | { 
+  /** Scratch copies of what lies under each ruler strip, reused every frame */
+  private backdropBuffers: HTMLCanvasElement[] = []
+  private objectRect: undefined | {
     x: HighlightRect[],
     y: HighlightRect[]
   }
@@ -165,13 +194,18 @@ export class FabricRuler extends Disposable {
     
     watchEffect(() => {
       const unitName = DesignUnitMode.filter(ele => ele.id === unitMode.value)[0].name
+      // The theme class is already on <html> here, so these are the current theme's
+      const glass = readGlassStyle(isDarkMode.value)
       this.options = {
         ...this.options,
-        ...(isDarkMode.value 
+        backgroundColor: glass.fill,
+        backdropFilter: glass.backdrop,
+        edgeColor: glass.highlight,
+        borderColor: glass.border,
+        ...(isDarkMode.value
           ? {
-              backgroundColor: 'hsl(0, 0%, 6%)',
-              pageColor: 'hsl(0, 0%, 11%)',
-              borderColor: 'hsl(0, 0%, 18%)',
+              // Same contrast as before: shaded spans lighter in dark mode, darker in light mode
+              pageColor: 'hsla(0, 0%, 100%, 0.05)',
               tickColor: 'hsl(0, 0%, 40%)',
               highlightColor: 'hsla(0, 0%, 80%, 0.10)',
               accentColor: 'hsl(0, 0%, 44%)',
@@ -181,9 +215,7 @@ export class FabricRuler extends Disposable {
               unitName: unitName,
             }
           : {
-              backgroundColor: '#ffffff',
-              pageColor: 'hsl(0, 0%, 96%)',
-              borderColor: 'hsl(0, 0%, 88%)',
+              pageColor: 'hsla(0, 0%, 0%, 0.04)',
               tickColor: 'hsl(0, 0%, 62%)',
               highlightColor: 'hsla(0, 0%, 20%, 0.07)',
               accentColor: 'hsl(0, 0%, 42%)',
@@ -477,6 +509,9 @@ export class FabricRuler extends Disposable {
       return this.objectRect?.[axis].filter((rect) => rect.skip !== axis) ?? []
     }
 
+    // Frost what lies under the rulers, then lay the glass tint over it
+    this.drawBackdrop(ctx)
+
     // Draw ruler
     this.draw({
       ctx,
@@ -494,11 +529,14 @@ export class FabricRuler extends Disposable {
     })
 
     // Corner where both rulers meet, showing the active unit
-    const { borderColor, backgroundColor, textColor, ruleSize, unitName } = this.options
+    const { borderColor, backgroundColor, edgeColor, textColor, ruleSize, unitName } = this.options
     const cornerFontSize = 9
     ctx.save()
     ctx.fillStyle = backgroundColor
     ctx.fillRect(0, 0, ruleSize, ruleSize)
+    // The glass's top-edge light catch, continuing the horizontal ruler's
+    ctx.fillStyle = edgeColor
+    ctx.fillRect(0, 0, ruleSize, 1)
     ctx.fillStyle = borderColor
     ctx.fillRect(ruleSize - 1, 0, 1, ruleSize)
     ctx.fillRect(0, ruleSize - 1, ruleSize, 1)
@@ -509,6 +547,72 @@ export class FabricRuler extends Disposable {
     // Center the cap height (all-caps text has no descenders)
     ctx.fillText(unitName === 'inch' ? 'IN' : unitName.toUpperCase(), (ruleSize - 1) / 2, (ruleSize - 1 + cornerFontSize * 0.72) / 2)
     ctx.restore()
+  }
+
+  /**
+   * Frosts the canvas content under both ruler strips the way CSS
+   * backdrop-filter does for the other glass surfaces. Each strip's region is
+   * copied out first (both before either is drawn back, so the left strip
+   * never samples the already frosted top one), with its edges extended so
+   * the blur doesn't fade out at the canvas border, then drawn back through
+   * the glass filter. Works in device pixels.
+   */
+  private drawBackdrop(ctx: CanvasRenderingContext2D) {
+    const { backdropFilter, ruleSize } = this.options
+    const element = ctx.canvas
+    const { width } = this.getSize()
+    if (!backdropFilter || !width || !element.width || !element.height) return
+
+    const scale = element.width / width
+    // Filter lengths are CSS px, but the backdrop is drawn without the retina transform
+    const filter = backdropFilter.replace(/(\d*\.?\d+)px/g, (_, value) => `${Number(value) * scale}px`)
+    const blur = Number(/blur\((\d*\.?\d+)px\)/.exec(backdropFilter)?.[1] ?? 0) * scale
+    const pad = Math.ceil(blur * 2)
+    const size = Math.round(ruleSize * scale)
+    // Reaches past the inner edge, so what is about to slide under a ruler shows through
+    const reach = size + pad
+
+    const strips = [
+      { clip: [0, 0, element.width, size], width: element.width, height: Math.min(element.height, reach) },
+      { clip: [0, size, size, element.height - size], width: Math.min(element.width, reach), height: element.height },
+    ] as const
+    const buffers = strips.map((strip, index) => this.copyBackdrop(element, index, strip.width, strip.height, pad))
+
+    strips.forEach(({ clip }, index) => {
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.beginPath()
+      ctx.rect(clip[0], clip[1], clip[2], clip[3])
+      ctx.clip()
+      ctx.filter = filter
+      ctx.drawImage(buffers[index], -pad, -pad)
+      ctx.restore()
+    })
+  }
+
+  /**
+   * Copies the top-left `width` × `height` device pixels of the canvas into a
+   * reused buffer, inset by `pad` on every side, and smears the outermost rows
+   * and columns into that padding.
+   */
+  private copyBackdrop(source: CanvasImageSource, index: number, width: number, height: number, pad: number) {
+    const buffer = (this.backdropBuffers[index] ??= document.createElement('canvas'))
+    const bufferWidth = width + pad * 2
+    const bufferHeight = height + pad * 2
+    if (buffer.width !== bufferWidth) buffer.width = bufferWidth
+    if (buffer.height !== bufferHeight) buffer.height = bufferHeight
+    const bufferCtx = buffer.getContext('2d')!
+    bufferCtx.imageSmoothingEnabled = false
+    bufferCtx.clearRect(0, 0, bufferWidth, bufferHeight)
+    bufferCtx.drawImage(source, 0, 0, width, height, pad, pad, width, height)
+    if (pad) {
+      bufferCtx.drawImage(buffer, pad, pad, width, 1, pad, 0, width, pad)
+      bufferCtx.drawImage(buffer, pad, pad + height - 1, width, 1, pad, pad + height, width, pad)
+      // Columns last, so they also fill the corners from the rows just added
+      bufferCtx.drawImage(buffer, pad, 0, 1, bufferHeight, 0, 0, pad, bufferHeight)
+      bufferCtx.drawImage(buffer, pad + width - 1, 0, 1, bufferHeight, pad + width, 0, pad, bufferHeight)
+    }
+    return buffer
   }
 
   /**
@@ -609,7 +713,7 @@ export class FabricRuler extends Disposable {
     const canvasSize = this.getSize()
     const length = isHorizontal ? canvasSize.width : canvasSize.height
 
-    const { backgroundColor, pageColor, borderColor, tickColor, textColor, highlightColor, accentColor, accentTextColor, ruleSize, fontSize } = this.options
+    const { backgroundColor, edgeColor, pageColor, borderColor, tickColor, textColor, highlightColor, accentColor, accentTextColor, ruleSize, fontSize } = this.options
 
     // Adds a rectangle to the current path in ruler space: `along` runs with
     // the axis, `across` is measured from the outer edge of the ruler.
@@ -620,8 +724,14 @@ export class FabricRuler extends Disposable {
 
     ctx.save()
 
-    // Recessed background, with the shaded spans raised to the page color
-    // and a single hairline on the side facing the canvas
+    // The corner square draws its own glass: keep the translucent layers
+    // from stacking up under it (it covered this part of the strip anyway)
+    ctx.beginPath()
+    axisRect(ruleSize, 0, length - ruleSize, ruleSize)
+    ctx.clip()
+
+    // Glass tint, with the shaded spans tinted further and a single hairline
+    // on the side facing the canvas
     ctx.fillStyle = backgroundColor
     ctx.beginPath()
     axisRect(0, 0, length, ruleSize)
@@ -637,6 +747,11 @@ export class FabricRuler extends Disposable {
         axisRect(start, 0, end - start, ruleSize)
       })
       ctx.fill()
+    }
+    // The glass's top-edge light catch (the vertical ruler's top is the corner)
+    if (isHorizontal) {
+      ctx.fillStyle = edgeColor
+      ctx.fillRect(0, 0, length, 1)
     }
     ctx.fillStyle = borderColor
     ctx.beginPath()
@@ -915,5 +1030,6 @@ export class FabricRuler extends Disposable {
     super.dispose()
     this.showGrid = false
     this.enabled = false
+    this.backdropBuffers = []
   }
 }

@@ -1,12 +1,12 @@
 <template>
   <Dialog v-model:open="dialogVisible">
-    <DialogContent class="sm:max-w-[600px] p-6 max-h-[90vh] overflow-y-auto">
-      <div class="space-y-6">
-        <!-- Header -->
-        <div class="space-y-2">
-          <h2 class="text-xl font-bold tracking-tight">Export Your Design</h2>
-          <p class="text-sm text-muted-foreground">Choose an export format and configure your options below</p>
-        </div>
+    <DialogContent class="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>Export Your Design</DialogTitle>
+        <DialogDescription>Choose an export format and configure your options below</DialogDescription>
+      </DialogHeader>
+
+      <div class="space-y-4">
 
         <!-- Format Selection Grid -->
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -17,15 +17,15 @@
             class="relative group"
           >
             <div 
-              class="p-3 rounded-lg border-2 transition-all duration-200"
+              class="rounded-[8px] p-3 transition-colors"
               :class="[
                 selectedTab === tab.key
-                  ? 'border-primary bg-primary/5'
-                  : 'border-border/50 bg-muted/40 hover:border-border hover:bg-muted/60'
+                  ? 'bg-prop-active shadow-[0_0_0_2px_hsl(var(--prop-value))]'
+                  : 'bg-prop-box hover:bg-prop-box-hover'
               ]"
             >
-              <div class="text-sm font-semibold text-center">{{ tab.label.split(' ')[1] }}</div>
-              <div class="text-xs text-muted-foreground text-center mt-1">{{ getFormatDescription(tab.key) }}</div>
+              <div class="text-[12px] font-semibold text-center">{{ tab.label.split(' ')[1] }}</div>
+              <div class="text-[11px] text-prop-label text-center mt-1">{{ getFormatDescription(tab.key) }}</div>
               
               <!-- Active indicator -->
               <div 
@@ -41,7 +41,7 @@
         </div>
 
         <!-- Content -->
-        <div class="border-t border-border/50 pt-6">
+        <div class="border-t border-prop-divider pt-4">
           <component :is="currentDialogComponent" @close="closeExport"></component>
         </div>
       </div>
@@ -54,7 +54,7 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import { ExportTypes } from '@/types/common'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 import ExportImage from './ExportImage.vue'
 import ExportSVG from './ExportSVG.vue'

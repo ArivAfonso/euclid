@@ -1,331 +1,253 @@
 <template>
-  <div class="text-style-panel space-y-3">
+  <div class="text-style-panel">
     <ElementPosition/>
-    
-    <Separator class="my-2" />
-    
-    <!-- Font Selection Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Font
-        </h3>
-        
-      </div>
-      
-      <div class="grid grid-cols-2 gap-2">
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-            <Type class="h-2.5 w-2.5" />
-            Family
-          </Label>
-          <VirtualizedFontSelect
-            v-model="elementFontFamily"
-            :variant="currentFontVariant"
-            @update:model-value="(val) => val && handleElementFontFamily(val)"
-          />
-        </div>
-        
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-            <Palette class="h-2.5 w-2.5" />
-            Size
-          </Label>
-          <NumberComboBox
-            :model-value="String(handleElement.fontSize)"
-            @update:model-value="(val) => val && handleElementFontSize(val)"
-            :options="FontSizeLibs"
-            placeholder="Size"
-          />
-        </div>
-      </div>
-
-      <div class="space-y-1" v-if="availableFontWeights.length > 1">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-          <Weight class="h-2.5 w-2.5" />
-          Weight
-        </Label>
-        <Select 
-          :model-value="getCurrentFontWeight()" 
-          @update:model-value="(val) => val && handleElementFontWeight(val as string)"
-        >
-          <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-            <SelectValue placeholder="Select weight" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem 
-              v-for="item in availableFontWeights" 
-              :key="item.value" 
-              :value="item.value"
-              class="text-xs py-1"
-            >
-              {{ item.label }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
-
-    <Separator /> 
-    
-    <!-- Color & Size Controls -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Colors
-        </h3>
-      </div>
-      
-      <div class="grid grid-cols-2 gap-2">
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
-            <Type class="h-2.5 w-2.5" />
-            Text</Label>
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button
-                variant="outline"
-                class="h-7 w-full px-2 justify-start transition-all border-border/60 bg-background hover:bg-accent hover:text-accent-foreground"
-              >
-                <div class="flex items-center gap-2">
-                  <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: handleElement.color || '#000000' }"></div>
-                  <span class="text-xs font-mono">{{ toHex(handleElement.color || '#000000') }}</span>
-                </div>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-[256px]" align="end">
-              <ColorPicker :modelValue="handleElement.color" @update:modelValue="(color: string) => updateFontColor(color)"/>
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
-            <Square class="h-2.5 w-2.5" />
-            Background</Label>
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button
-                variant="outline"
-                class="h-7 w-full px-2 justify-start transition-all border-border/60 bg-background hover:bg-accent hover:text-accent-foreground"
-              >
-                <div class="flex items-center gap-2">
-                  <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: elementBackgrounColor }"></div>
-                  <span class="text-xs font-mono">{{ toHex(elementBackgrounColor) }}</span>
-                </div>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-[256px]" align="end">
-              <ColorPicker :modelValue="elementBackgrounColor" @update:modelValue="(color: string) => updateBackgroundColor(color)"/>
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
-    </div>
-
-    <Separator />
-
-    <!-- Text Style -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          TEXT STYLE
-        </h3>
-      </div>
-
-      <div class="space-y-3">
-        <!-- Style -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
-              <Paintbrush class="h-2.5 w-2.5" />
-              Style</Label>
-          </div>
-
-          <div class="grid grid-cols-5 gap-1">
-            <Popover v-model:open="isEmojiPickerOpen">
-              <PopoverTrigger as-child>
-                <Button variant="outline" size="sm" class="h-7 w-full px-0 text-muted-foreground" title="Insert emoji">
-                  <Smile class="h-3.5 w-3.5" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent class="w-[340px] p-0" align="end" side="left">
-                <EmojiPicker @select="onEmojiSelect" />
-              </PopoverContent>
-            </Popover>
-            <IconButton label="Bold" :active="!!hasFontWeight" compact @click="handleElementBlod()"><Bold class="h-3.5 w-3.5" /></IconButton>
-            <IconButton label="Italic" :active="!!hasFontStyle" compact @click="handleElementItalic()"><Italic class="h-3.5 w-3.5" /></IconButton>
-            <IconButton label="Underline" :active="!!hasUnderline" compact @click="handleElementUnderline()"><Underline class="h-3.5 w-3.5" /></IconButton>
-            <IconButton label="Strikethrough" :active="!!hasLinethrough" compact @click="handleElementLinethrough()"><Strikethrough class="h-3.5 w-3.5" /></IconButton>
-          </div>
-        </div>
-
-        <!-- Layout -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-              <Layout class="h-2.5 w-2.5" />
-              Layout</Label>
-          </div>
-
-          <div class="grid grid-cols-2 gap-1">
-            <IconButton label="Decrease indent" compact @click="handleElementCharSpacing('-')"><IndentDecrease class="h-3.5 w-3.5" /></IconButton>
-            <IconButton label="Increase indent" compact @click="handleElementCharSpacing('+')"><IndentIncrease class="h-3.5 w-3.5" /></IconButton>
-          </div>
-        </div>
-
-        <!-- Align -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
-              <AlignLeft class="h-2.5 w-2.5" />
-              Align</Label>
-          </div>
-
-          <div class="grid grid-cols-4 gap-1">
-            <IconButton label="Align left" :active="isAlign('justify-left')" compact @click="handleTextAlign('justify-left')"><AlignLeft class="h-3.5 w-3.5" /></IconButton>
-            <IconButton label="Align center" :active="isAlign('justify-center')" compact @click="handleTextAlign('justify-center')"><AlignCenter class="h-3.5 w-3.5" /></IconButton>
-            <IconButton label="Align right" :active="isAlign('justify-right')" compact @click="handleTextAlign('justify-right')"><AlignRight class="h-3.5 w-3.5" /></IconButton>
-            <IconButton label="Justify" :active="isAlign('justify')" compact @click="handleTextAlign('justify')"><AlignJustify class="h-3.5 w-3.5" /></IconButton>
-          </div>
-        </div>
-
-        <!-- Advanced -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
-              <Settings class="h-2.5 w-2.5" />
-              Advanced</Label>
-          </div>
-
-          <div class="grid grid-cols-2 gap-1.5">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    class="h-7 text-[11px] font-semibold transition-all [&_svg]:text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                    @click="handleElementVector"
-                  >
-                    <Spline class="h-3.5 w-3.5 mr-1.5" />
-                    To Vector
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Convert to Vector</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="outline"
-                    :class="[
-                      'h-7 text-[11px] font-semibold transition-all',
-                      handleElement.type.toLowerCase() === ElementNames.ARCTEXT ? 'bg-secondary text-foreground ring-1 ring-primary/40' : '[&_svg]:text-muted-foreground hover:bg-muted'
-                    ]"
-                    @click="handleElementDeformation"
-                  >
-                    <WavesLadder class="h-3.5 w-3.5 mr-1.5" />
-                    Arc Text
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Transform to Arc</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-
-          <div v-show="handleElement.type.toLowerCase() === ElementNames.ARCTEXT" class="space-y-2 pt-2 border-t border-border/50">
-            <div class="flex items-center gap-1.5">
-              <SliderWithTicks
-                :min="-1000"
-                :max="1000"
-                :step="1"
-                :model-value="[(handleElement as ArcText).radius]"
-                @update:model-value="(val) => {
-                  if (!val) return;
-                  let r = val[0];
-                  // Avoid the zero deadzone where curvature becomes infinite
-                  if (Math.abs(r) < 66) r = r >= 0 ? 66 : -66;
-                  (handleElement as ArcText).radius = r;
-                  changeArcTextRadius(r);
-                }"
-                class="flex-1"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- Spacing -->
-        <div class="space-y-1.5">
-
-          <div class="grid grid-cols-2 gap-2">
-            <div class="space-y-1">
-              <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-                <ArrowUpDown class="h-2.5 w-2.5" />
-                Line height</Label>
-              <NumberComboBox
-                :model-value="handleElement.lineHeight?.toString() ?? ''"
-                @update:model-value="(val) => { if (val) { const num = parseFloat(val); handleElement.lineHeight = num; changeLineHeight(num); } }"
-                :options="LineHeightLibs"
-                placeholder="Line height"
-              />
-            </div>
-
-            <div class="space-y-1">
-              <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-                <IndentIncrease class="h-2.5 w-2.5" />
-                Letter spacing</Label>
-              <NumberComboBox
-                :model-value="handleElement.charSpacing?.toString() ?? ''"
-                @update:model-value="(val) => { if (val) { const num = parseInt(val); handleElement.charSpacing = num; changeCharSpacing(num); } }"
-                :options="CharSpaceLibs"
-                placeholder="Char spacing"
-                integer
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- Fill -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground select-none flex items-center gap-1">
-              <PaintBucket class="h-2.5 w-2.5" />
-              Fill</Label>
-          </div>
-
-          <ElementFill embedded />
-        </div>
-      </div>
-    </div>
-    
-    <Separator class="my-2" />
-
-    <ElementWarp />
-
-    <Separator class="my-2" />
-
-    <ElementEffects />
-
-    <Separator class="my-2" />
-    
-    <ElementBorder :hasStroke="hasStroke" />
-    
-    <Separator class="my-2" />
-    
-    <ElementShadow :hasShadow="hasShadow" />
-    
-    <Separator class="my-2" />
-    
     <ElementOpacity />
+
+    <!-- Typography, like Figma's: font, weight and size, spacing, alignment; the rest in "Type details" -->
+    <PanelSection title="Typography">
+      <template #actions>
+        <Popover v-model:open="isEmojiPickerOpen">
+          <PopoverTrigger as-child>
+            <button type="button" :class="ICON_BUTTON_CLASS" title="Insert emoji" aria-label="Insert emoji">
+              <Smile />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent class="w-[340px] p-0" align="end" side="left">
+            <EmojiPicker @select="onEmojiSelect" />
+          </PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger as-child>
+            <button type="button" :class="ICON_BUTTON_CLASS" title="Type details" aria-label="Type details"><SlidersHorizontal /></button>
+          </PopoverTrigger>
+          <PropPopover title="Type details" :width="264">
+            <!-- Character -->
+            <div :class="POPOVER_SECTION_CLASS">
+              <PropRow v-if="richTextbox" label="Case">
+                <div :class="SEGMENTED_CLASS" class="flex-1">
+                  <button type="button" :class="SEGMENT_CLASS" title="UPPERCASE" @click="rich.changeCase('upper')">AG</button>
+                  <button type="button" :class="SEGMENT_CLASS" title="lowercase" @click="rich.changeCase('lower')">ag</button>
+                  <button type="button" :class="SEGMENT_CLASS" title="Title Case" @click="rich.changeCase('title')">Ag</button>
+                  <button type="button" :class="SEGMENT_CLASS" title="Sentence case" @click="rich.changeCase('sentence')">Aa.</button>
+                </div>
+              </PropRow>
+              <PropRow v-if="richTextbox" label="Position">
+                <div :class="SEGMENTED_CLASS" class="flex-1">
+                  <button type="button" :class="SEGMENT_CLASS" title="Normal" :data-active="!richState?.script || undefined" @click="richState?.script && rich.toggleScript(richState.script)"><Minus /></button>
+                  <button type="button" :class="SEGMENT_CLASS" title="Superscript (Ctrl+.)" :data-active="richState?.script === 'super' || undefined" @click="rich.toggleScript('super')"><Superscript /></button>
+                  <button type="button" :class="SEGMENT_CLASS" title="Subscript (Ctrl+,)" :data-active="richState?.script === 'sub' || undefined" @click="rich.toggleScript('sub')"><Subscript /></button>
+                </div>
+              </PropRow>
+              <PropRow v-if="richTextbox" label="Overline">
+                <span class="flex-1" />
+                <Switch :class="SMALL_SWITCH_CLASS" :checked="!!richState?.overline" aria-label="Overline" @update:checked="rich.toggleOverline()" />
+              </PropRow>
+              <PropRow label="Highlight">
+                <PropColor label="Highlight color" alpha :model-value="elementBackgrounColor" @update:model-value="updateBackgroundColor" />
+              </PropRow>
+            </div>
+
+            <!-- Paragraph and frame (rich text boxes) -->
+            <div v-if="richTextbox" :class="POPOVER_SECTION_CLASS">
+              <PropRow label="List style">
+                <div :class="SEGMENTED_CLASS" class="flex-1">
+                  <button type="button" :class="SEGMENT_CLASS" title="No list" :data-active="!richState?.list || undefined" @click="richState?.list && rich.toggleList(richState.list.type)"><Minus /></button>
+                  <button type="button" :class="SEGMENT_CLASS" title="Bulleted list (Ctrl+Shift+8)" :data-active="richState?.list?.type === 'bullet' || undefined" @click="rich.toggleList('bullet')"><List /></button>
+                  <button type="button" :class="SEGMENT_CLASS" title="Numbered list (Ctrl+Shift+7)" :data-active="richState?.list?.type === 'number' || undefined" @click="rich.toggleList('number')"><ListOrdered /></button>
+                </div>
+              </PropRow>
+              <PropRow v-if="richState?.list" label="Marker">
+                <PropSelect
+                  aria-label="List marker"
+                  :model-value="richState.list.style"
+                  :options="listStyleOptions"
+                  @update:model-value="(style) => style && rich.toggleList(richState!.list!.type, style as any)"
+                />
+              </PropRow>
+              <PropRow label="Indent">
+                <div :class="SEGMENTED_CLASS" class="flex-1">
+                  <button type="button" :class="SEGMENT_CLASS" title="Decrease indent (Shift+Tab in a list)" @click="rich.indent(-1)"><IndentDecrease /></button>
+                  <button type="button" :class="SEGMENT_CLASS" title="Increase indent (Tab in a list)" @click="rich.indent(1)"><IndentIncrease /></button>
+                </div>
+              </PropRow>
+              <PropRow label="Resizing">
+                <PropSelect
+                  aria-label="Resizing"
+                  :model-value="frame.autoFit"
+                  :options="AUTO_FIT_OPTIONS"
+                  @update:model-value="(value) => rich.setAutoFit(value as AutoFitMode)"
+                />
+              </PropRow>
+              <PropRow label="Columns">
+                <PropNumber title="Columns" :min="1" :max="MAX_COLUMNS" :precision="0" :model-value="frame.columns" @commit="(value) => rich.setColumns(Math.round(value))" />
+              </PropRow>
+              <PropRow v-if="frame.columns > 1" label="Column gap">
+                <PropNumber title="Column gap" :min="0" :max="500" :precision="0" :model-value="frame.columnGap" @commit="(value) => rich.setColumnGap(Math.round(value))" />
+              </PropRow>
+            </div>
+
+            <!-- Shape of the text -->
+            <div :class="POPOVER_SECTION_CLASS">
+              <PropRow label="Text path">
+                <div :class="SEGMENTED_CLASS" class="flex-1">
+                  <button type="button" :class="SEGMENT_CLASS" :data-active="!isArcText || undefined" @click="isArcText && handleElementDeformation()">Straight</button>
+                  <button type="button" :class="SEGMENT_CLASS" title="Set the text along an arc" :data-active="isArcText || undefined" @click="!isArcText && handleElementDeformation()">Arc</button>
+                </div>
+              </PropRow>
+              <button type="button" :class="TEXT_BUTTON_CLASS" class="w-full" title="Convert the text to a vector shape" @click="handleElementVector">
+                <Spline /><span>Convert to vector</span>
+              </button>
+            </div>
+          </PropPopover>
+        </Popover>
+      </template>
+
+      <PropRow>
+        <VirtualizedFontSelect
+          v-model="elementFontFamily"
+          class="min-w-0 flex-1"
+          :trigger-class="FIELD_TRIGGER_CLASS"
+          :variant="currentFontVariant"
+          @update:model-value="(val) => val && handleElementFontFamily(val)"
+        />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+      <!-- Both Typography rows share one grid, so their middle gap lines up -->
+      <PropRow>
+        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        <PropSelect
+          v-if="availableFontWeights.length > 1"
+          aria-label="Font weight"
+          :model-value="getCurrentFontWeight()"
+          :options="availableFontWeights"
+          @update:model-value="(val) => val && handleElementFontWeight(String(val))"
+        />
+        <span v-else class="flex h-6 min-w-0 flex-1 items-center rounded-[5px] border border-prop-border px-2 text-[11px] text-prop-label">Regular</span>
+        <PropNumber
+          :icon="ALargeSmall"
+          title="Font size"
+          :min="1"
+          :max="2000"
+          :precision="0"
+          :options="FontSizeLibs"
+          :model-value="handleElement.fontSize"
+          @update:model-value="(val) => handleElementFontSize(String(Math.round(val)))"
+        />
+        </div>
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+      <PropRow>
+        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        <PropField label="Line height">
+          <PropNumber
+            :icon="LineHeightIcon"
+            title="Line height"
+            :min="0.1"
+            :max="10"
+            :step="0.1"
+            :drag-step="0.02"
+            :precision="2"
+            :options="LineHeightLibs"
+            :model-value="handleElement.lineHeight"
+            @update:model-value="(num) => { if (!richTextbox) handleElement.lineHeight = num; changeLineHeight(num) }"
+          />
+        </PropField>
+        <PropField label="Letter spacing">
+          <PropNumber
+            :icon="LetterSpacingIcon"
+            title="Letter spacing"
+            :min="-500"
+            :max="2000"
+            :precision="0"
+            :options="CharSpaceLibs"
+            :model-value="handleElement.charSpacing"
+            @update:model-value="(num) => { handleElement.charSpacing = Math.round(num); changeCharSpacing(Math.round(num)) }"
+          />
+        </PropField>
+        </div>
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+
+      <PropRow label="Alignment">
+        <div v-if="richTextbox && richState" :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Align left (Ctrl+Shift+L)" :active="richState.align === 'left'" @click="rich.setAlign('left')"><AlignLeft /></PropIconButton>
+          <PropIconButton label="Center (Ctrl+Shift+E)" :active="richState.align === 'center'" @click="rich.setAlign('center')"><AlignCenter /></PropIconButton>
+          <PropIconButton label="Align right (Ctrl+Shift+R)" :active="richState.align === 'right'" @click="rich.setAlign('right')"><AlignRight /></PropIconButton>
+          <PropIconButton label="Justify (Ctrl+Shift+J)" :active="richState.align === 'justify'" @click="rich.setAlign('justify')"><AlignJustify /></PropIconButton>
+        </div>
+        <div v-else :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Align left" :active="isAlign('justify-left')" @click="handleTextAlign('justify-left')"><AlignLeft /></PropIconButton>
+          <PropIconButton label="Align center" :active="isAlign('justify-center')" @click="handleTextAlign('justify-center')"><AlignCenter /></PropIconButton>
+          <PropIconButton label="Align right" :active="isAlign('justify-right')" @click="handleTextAlign('justify-right')"><AlignRight /></PropIconButton>
+          <PropIconButton label="Justify" :active="isAlign('justify')" @click="handleTextAlign('justify')"><AlignJustify /></PropIconButton>
+        </div>
+        <div v-if="richTextbox" :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Align top" :active="frame.verticalAlign === 'top'" @click="rich.setVerticalAlign('top')"><AlignVerticalJustifyStart /></PropIconButton>
+          <PropIconButton label="Align middle" :active="frame.verticalAlign === 'middle'" @click="rich.setVerticalAlign('middle')"><AlignVerticalJustifyCenter /></PropIconButton>
+          <PropIconButton label="Align bottom" :active="frame.verticalAlign === 'bottom'" @click="rich.setVerticalAlign('bottom')"><AlignVerticalJustifyEnd /></PropIconButton>
+        </div>
+        <span v-else class="flex-1" />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+
+      <PropRow label="Style">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Bold (Ctrl+B)" :active="!!hasFontWeight" @click="handleElementBlod()"><Bold /></PropIconButton>
+          <PropIconButton label="Italic (Ctrl+I)" :active="!!hasFontStyle" @click="handleElementItalic()"><Italic /></PropIconButton>
+          <PropIconButton label="Underline (Ctrl+U)" :active="!!hasUnderline" @click="handleElementUnderline()"><Underline /></PropIconButton>
+          <PropIconButton label="Strikethrough (Ctrl+Shift+X)" :active="!!hasLinethrough" @click="handleElementLinethrough()"><Strikethrough /></PropIconButton>
+        </div>
+        <div v-if="richTextbox" :class="ICON_GROUP_CLASS">
+          <Popover v-model:open="linkEditorOpen">
+            <PopoverTrigger as-child>
+              <button
+                type="button"
+                :class="ICON_BUTTON_CLASS"
+                :data-active="richState?.link ? true : undefined"
+                title="Link (Ctrl+K)"
+                aria-label="Link"
+              >
+                <Link2 />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="left" align="start" class="w-72 p-3">
+              <TextLinkEditor
+                :current="richState?.link ?? null"
+                @apply="(url) => { rich.applyLink(url); linkEditorOpen = false }"
+                @remove="() => { rich.removeLink(); linkEditorOpen = false }"
+                @open="rich.openCurrentLink()"
+              />
+            </PopoverContent>
+          </Popover>
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <button type="button" :class="ICON_BUTTON_CLASS" title="Insert field (page number, date…)" aria-label="Insert field">
+                <Braces />
+              </button>
+            </DropdownMenuTrigger>
+            <TextFieldMenu align="end" @insert="(type, format) => rich.insertField(type, format)" />
+          </DropdownMenu>
+          <PropIconButton label="Clear formatting (Ctrl+Backslash)" @click="rich.clearFormatting()"><RemoveFormatting /></PropIconButton>
+        </div>
+        <span v-else class="flex-1" />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+
+      <PropRow v-if="isArcText" label="Arc radius">
+        <PropSlider
+          :model-value="(handleElement as ArcText).radius"
+          :min="-1000"
+          :max="1000"
+          @update:model-value="changeArcRadiusFromPanel"
+        />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+    </PanelSection>
+
+    <ElementFill />
+    <ElementStroke />
+    <ElementShadow />
+    <ElementWarp />
   </div>
 </template>
 
@@ -347,78 +269,65 @@ import { ArcText } from '@/extension/object/ArcText'
 import { CurvedText } from '@/extension/object/CurvedText'
 import opentype from "opentype.js"
 import ElementPosition from '../Components/ElementPosition.vue'
-import ElementBorder from '../Components/ElementBorder.vue'
+import ElementStroke from '../Components/ElementStroke.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
 import ElementOpacity from '../Components/ElementOpacity.vue'
-import ElementEffects from '../Components/ElementEffects.vue'
 import ElementWarp from '../Components/ElementWarp.vue'
 import ElementFill from '../Backgrounds/ElementFill.vue'
-import IconButton from '../Components/IconButton.vue'
-import ColorPicker from '@/components/ColorPicker/index.vue'
+import TextLinkEditor from '@/components/RichText/TextLinkEditor.vue'
+import TextFieldMenu from '@/components/RichText/TextFieldMenu.vue'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import useRichText from '@/hooks/useRichText'
 import EmojiPicker from '@/components/EmojiPicker/EmojiPicker.vue'
 import useEmojiInsert from '@/hooks/useEmojiInsert'
-import { toHex } from '@/utils/color'
 import VirtualizedFontSelect from '@/components/VirtualizedFontSelect.vue'
 import { throttledRender } from '@/utils/canvasRender'
 import useHandleCreate from "@/hooks/useHandleCreate"
 import useCanvas from '@/views/Canvas/useCanvas'
 
-// shadcn/ui components
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue,
-  SelectGroup,
-  SelectLabel 
-} from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
-import { Badge } from '@/components/ui/badge'
-import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
-import { 
-  Tooltip, 
-  TooltipContent, 
-  TooltipProvider, 
-  TooltipTrigger 
-} from '@/components/ui/tooltip'
-import { 
-  Popover, 
-  PopoverContent, 
-  PopoverTrigger 
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
 } from '@/components/ui/popover'
+import {
+  PanelSection, PropRow, PropField, PropNumber, PropSlider, PropColor, PropSelect, PropIconButton, PropPopover,
+  ICON_BUTTON_CLASS, ICON_GROUP_CLASS, TEXT_BUTTON_CLASS, FIELD_TRIGGER_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS,
+  POPOVER_SECTION_CLASS, SMALL_SWITCH_CLASS, LineHeightIcon, LetterSpacingIcon,
+} from '@/components/PropertyPanel'
+import { Switch } from '@/components/ui/switch'
+import { BULLET_STYLES, NUMBER_STYLES, formatNumber } from '@/extension/text/listMarkers'
+import { MAX_COLUMNS, type AutoFitMode, type NumberStyle } from '@/extension/text/richTextTypes'
 
 // lucide-vue-next icons
-import { 
-  Type,
-  Palette,
-  Plus,
-  Minus,
+import {
   Bold,
   Italic,
   Underline,
   Strikethrough,
-  Highlighter,
   AlignLeft,
   AlignCenter,
   AlignRight,
   AlignJustify,
+  ALargeSmall,
+  AlignVerticalJustifyStart,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  Spline,
+  Smile,
+  Braces,
+  Link2,
+  List,
+  ListOrdered,
   IndentDecrease,
   IndentIncrease,
-  Spline,
-  WavesLadder,
-  Weight,
-  Smile,
-  PaintBucket,
-  Layout,
-  Settings,
-  ArrowUpDown,
-  Paintbrush,
-  Square
+  Minus,
+  RemoveFormatting,
+  SlidersHorizontal,
+  Subscript,
+  Superscript,
 } from 'lucide-vue-next'
+
 
 
 
@@ -444,22 +353,52 @@ const elementBackgrounColor = computed(() => {
   }
   return (element as Textbox).textBackgroundColor || element.backgroundColor
 })
+// Rich text boxes format the selection (or the word / next typing) while being edited
+const rich = useRichText()
+const { textbox: richTextbox, state: richState } = rich
+const linkEditorOpen = ref(false)
+
+const AUTO_FIT_OPTIONS = [
+  { label: 'Auto height', value: 'grow' },
+  { label: 'Fixed size', value: 'fixed' },
+  { label: 'Shrink to fit', value: 'shrink' },
+]
+
+/** The rich text box's frame (alignment in the box, resizing, columns) */
+const frame = computed(() => {
+  void rich.version.value
+  const tb = richTextbox.value
+  return {
+    verticalAlign: tb?.verticalAlign ?? 'top',
+    autoFit: tb?.autoFit ?? 'grow',
+    columns: tb?.columns ?? 1,
+    columnGap: tb?.columnGap ?? 0,
+  }
+})
+
+const listStyleOptions = computed(() => richState.value?.list?.type === 'number'
+  ? NUMBER_STYLES.map((style) => ({ value: style, label: `${[1, 2, 3].map((n) => formatNumber(n, style as NumberStyle)).join('. ')}.` }))
+  : BULLET_STYLES.map((style) => ({ value: style, label: `${style}  ${style}  ${style}` })))
+watch(rich.linkRequest, () => {
+  if (richTextbox.value && !richTextbox.value.isEditing) linkEditorOpen.value = true
+})
+
 const hasFontFamily = computed(() => handleElement.value.fontFamily)
 const hasFontWeight = computed(() => {
+  if (richState.value) return richState.value.bold
   const weight = handleElement.value.fontWeight
   return weight !== 'normal' && weight !== '400'
 })
-const hasFontStyle = computed(() => handleElement.value.fontStyle !== 'normal')
-const hasUnderline = computed(() => handleElement.value.underline)
-const hasLinethrough = computed(() => handleElement.value.linethrough)
+const hasFontStyle = computed(() => richState.value ? richState.value.italic : handleElement.value.fontStyle !== 'normal')
+const hasUnderline = computed(() => richState.value ? richState.value.underline : handleElement.value.underline)
+const hasLinethrough = computed(() => richState.value ? richState.value.strikethrough : handleElement.value.linethrough)
 const textAlign = computed(() => handleElement.value.textAlign)
 const isAlign = (value: string) => {
   // Align buttons store "justify-*" values, but new text starts as "left" / "center" / "right".
   const current = textAlign.value
   return current === value || current === value.replace('justify-', '')
 }
-const hasStroke = computed(() => handleElement.value.stroke ? true : false)
-const hasShadow = computed(() => handleElement.value.shadow ? true : false)
+const isArcText = computed(() => handleElement.value?.type?.toLowerCase() === ElementNames.ARCTEXT)
 const elementFontFamily = ref<string>(hasFontFamily.value)
 const currentFontVariant = computed(() => toFontVariant(handleElement.value.fontWeight, handleElement.value.fontStyle))
 const currentCustomFont = computed(() => mainStore.customFontByFamily(handleElement.value.fontFamily))
@@ -504,6 +443,7 @@ watch(hasFontFamily, (font) => {
 
 // Modify font family. The select has already loaded the font at this point.
 const handleElementFontFamily = (fontFamily: string) => {
+  if (richTextbox.value) return rich.setFontFamily(fontFamily)
   if (handleElement.value.isEditing) {
     handleElement.value.setSelectionStyles({fontFamily})
   }
@@ -526,6 +466,7 @@ const handleElementInputSize = (val: string) => {
 const handleElementFontSize = (fontSize: string) => {
   fontSize = fontSize.replace(/[^\d]/g, '')
   if (!fontSize) return
+  if (richTextbox.value) return rich.setFontSize(Number(fontSize))
   if (handleElement.value.isEditing) {
     handleElement.value.setSelectionStyles({fontSize})
   }
@@ -535,19 +476,9 @@ const handleElementFontSize = (fontSize: string) => {
   throttledRender(canvas)
 }
 
-// Modify font color
-const updateFontColor = (fill: string) => {
-  
-  if (handleElement.value.isEditing) {
-    handleElement.value.setSelectionStyles({fill})
-  }
-  else {
-    templatesStore.modifedElement(handleElement.value, {fill, color: fill})
-  }
-}
-
 // Modify background color
 const updateBackgroundColor = (backgroundColor: string) => {
+  if (richTextbox.value) return rich.setHighlight(backgroundColor)
   const element = handleElement.value
   const changeData: Record<string, any> = {}
 
@@ -585,6 +516,7 @@ const handleElementFontsize = (mode: string) => {
 
 // Update font bold
 const handleElementBlod = async () => {
+  if (richTextbox.value) return rich.toggleBold()
   const element = handleElement.value
   const fontBold = '700'
   const fontNormal = '400'
@@ -608,6 +540,7 @@ const handleElementBlod = async () => {
 
 // Update italic
 const handleElementItalic = () => {
+  if (richTextbox.value) return void rich.toggleItalic()
   const fontStyle = handleElement.value.fontStyle === 'italic' ? 'normal' : 'italic'
   const currentWeight = getCurrentFontWeight()
   const variantKey = fontStyle === 'italic'
@@ -627,14 +560,16 @@ const handleElementItalic = () => {
 
 // Get current font weight for display
 const getCurrentFontWeight = () => {
-  const weight = handleElement.value.fontWeight
-  // Return current weight, defaulting to '400' for normal
-  if (weight === 'normal') return '400'
-  return weight || '400'
+  // Weights can be stored as 'normal', 'regular', 400 or '400'; the select's options use the string ids
+  const weight = String(handleElement.value.fontWeight ?? '').toLowerCase()
+  if (!weight || weight === 'normal' || weight === 'regular') return '400'
+  if (weight === 'bold') return '700'
+  return weight
 }
 
 // Update font weight
 const handleElementFontWeight = async (weight: string) => {
+  if (richTextbox.value) return rich.setFontWeight(weight)
   const element = handleElement.value
   if (!element) return
 
@@ -687,6 +622,7 @@ const handleElementFontWeight = async (weight: string) => {
 
 // Modify strikethrough
 const handleElementLinethrough = () => {
+  if (richTextbox.value) return rich.toggleStrikethrough()
   if (handleElement.value.isEditing) {
     handleElement.value.setSelectionStyles({linethrough: !handleElement.value.linethrough})
   }
@@ -697,6 +633,7 @@ const handleElementLinethrough = () => {
 
 // Modify underline
 const handleElementUnderline = () => {
+  if (richTextbox.value) return rich.toggleUnderline()
   if (handleElement.value.isEditing) {
     handleElement.value.setSelectionStyles({underline: !handleElement.value.underline})
   }
@@ -715,14 +652,8 @@ const handleTextAlign = (textAlign: string) => {
   }
 }
 
-// Modify char spacing
-const handleElementCharSpacing = (mode: '+' | '-') => {
-  const handleCharSpacing = handleElement.value.charSpacing
-  const charSpacing = mode === '+' ? handleCharSpacing + 10 : handleCharSpacing - 10
-  templatesStore.modifedElement(handleElement.value, { charSpacing })
-}
-
 const changeLineHeight = (lineHeight: number) => {
+  if (richTextbox.value) return rich.setLineSpacing(lineHeight)
   if (handleElement.value.isEditing) {
     handleElement.value.setSelectionStyles({lineHeight})
   }
@@ -784,6 +715,14 @@ const handleElementDeformation = () => {
   templatesStore.addElement(text)
   canvas.setActiveObject(text)
   canvas.renderAll()
+}
+
+// Avoid the zero deadzone where curvature becomes infinite
+const changeArcRadiusFromPanel = (value: number) => {
+  let radius = value
+  if (Math.abs(radius) < 66) radius = radius >= 0 ? 66 : -66
+  ;(handleElement.value as ArcText).radius = radius
+  changeArcTextRadius(radius)
 }
 
 const changeArcTextRadius = (val: number) => {

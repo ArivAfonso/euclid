@@ -2,9 +2,7 @@
   <AlertDialog :open="isOpen">
     <AlertDialogContent>
       <AlertDialogHeader>
-        <!-- Same serif title as the editor dialogs -->
-        <AlertDialogTitle class="flex items-center gap-2 font-serif text-2xl font-extralight text-foreground">
-          <div class="h-2 w-2 shrink-0 rounded-sm bg-red-600"></div>
+        <AlertDialogTitle>
           {{ title }}
         </AlertDialogTitle>
         <AlertDialogDescription v-if="description">
@@ -12,10 +10,10 @@
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel class="h-7 px-3 text-xs" @click="handleCancel">
+        <AlertDialogCancel class="h-7 px-3 text-[11px]" @click="handleCancel">
           {{ cancelText }}
         </AlertDialogCancel>
-        <Button class="h-7 px-3 text-xs" @click="handleConfirm" :variant="variant">
+        <Button class="h-7 px-3 text-[11px]" @click="handleConfirm" :variant="variant">
           {{ confirmText }}
         </Button>
       </AlertDialogFooter>

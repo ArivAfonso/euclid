@@ -12,35 +12,42 @@
      <!-- Listeners on DialogContent itself don't attach (it renders a portal), so keys are caught here. -->
      <div class="flex h-full min-h-0 flex-col" @keydown="stopUnlessEscape">
       <!-- Header -->
-      <div class="flex items-end gap-4 border-b px-5 py-3 pr-14">
-        <div class="min-w-0">
-          <DialogTitle class="flex items-center gap-2 text-2xl font-extralight text-foreground" style="font-family: 'Editorial New', serif;">
-            <div class="h-2 w-2 rounded-sm bg-red-600"></div>
+      <div class="flex items-center gap-3 border-b border-prop-divider px-4 py-2.5 pr-12">
+        <div class="min-w-0 flex-1">
+          <DialogTitle>
             {{ state.mode === 'edit' ? 'Edit chart' : 'New chart' }}
           </DialogTitle>
-          <DialogDescription class="text-xs">
+          <DialogDescription>
             Pick a chart type, type / paste / upload your data, then style it. The preview is exactly what goes on the page.
           </DialogDescription>
         </div>
-        <Badge variant="secondary" class="ml-auto shrink-0 text-[10px]">{{ presetName }}</Badge>
+        <span class="shrink-0 rounded-[5px] bg-prop-box px-1.5 py-0.5 text-[11px] leading-4 text-prop-label select-none">{{ presetName }}</span>
       </div>
 
-      <!-- Body -->
+      <!-- Body: three panes, each under a 40px bar like the sidebars' panels -->
       <div class="grid min-h-0 flex-1 grid-cols-[252px_minmax(0,1fr)_minmax(380px,32%)]">
         <!-- Types -->
-        <div class="flex min-h-0 flex-col border-r p-3">
-          <h3 class="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-foreground">
-            <div class="h-1.5 w-1.5 rounded-sm bg-red-600"></div>Chart type
-          </h3>
-          <ChartTypePicker class="min-h-0 flex-1" :model-value="draft.preset" :palette="draft.options.palette" @update:model-value="switchType" />
+        <div class="flex min-h-0 flex-col border-r border-prop-divider">
+          <div :class="PANEL_BAR_CLASS">
+            <h3 class="text-[11px] font-semibold text-prop-title select-none">Chart type</h3>
+          </div>
+          <ChartTypePicker class="min-h-0 flex-1 p-3" :model-value="draft.preset" :palette="draft.options.palette" @update:model-value="switchType" />
         </div>
 
         <!-- Data & settings. The data table leads the Data tab and its options follow it. -->
-        <Tabs v-model="tab" class="flex min-h-0 min-w-0 flex-col">
-          <TabsList class="mx-4 mt-4 grid w-auto max-w-2xl grid-cols-5">
-            <TabsTrigger value="data" class="text-[11px]">Data</TabsTrigger>
-            <TabsTrigger v-for="t in SETTINGS_TABS" :key="t.id" :value="t.id" class="text-[11px]">{{ t.label }}</TabsTrigger>
-          </TabsList>
+        <div class="flex min-h-0 min-w-0 flex-col">
+          <div :class="PANEL_BAR_CLASS" role="tablist" aria-label="Chart editor">
+            <button
+              v-for="t in TABS"
+              :key="t.id"
+              type="button"
+              role="tab"
+              :class="TAB_CLASS"
+              :aria-selected="tab === t.id"
+              :data-active="tab === t.id || undefined"
+              @click="tab = t.id"
+            >{{ t.label }}</button>
+          </div>
           <div
             class="relative min-h-0 flex-1"
             @dragenter.prevent="dropActive = true"
@@ -48,8 +55,9 @@
             @dragleave.self="dropActive = false"
             @drop.prevent="onDrop"
           >
-            <div class="h-full overflow-y-auto p-4">
-              <div v-if="tab === 'data'" class="space-y-4">
+            <div class="h-full overflow-y-auto">
+              <div v-if="tab === 'data'">
+                <div class="border-b border-prop-divider p-4">
                 <ChartDataGrid
                   max-height="min(520px, 56vh)"
                   min-height="240px"
@@ -67,17 +75,17 @@
                   @redo="redo"
                 >
                   <template #toolbar-start>
-                    <Button size="sm" class="h-7 px-2.5 text-[11px]" @click="pickFile"><Upload class="mr-1 h-3.5 w-3.5" />Upload CSV</Button>
-                    <Button variant="outline" size="sm" class="h-7 px-2.5 text-[11px]" @click="pasteOpen = true"><ClipboardPaste class="mr-1 h-3.5 w-3.5" />Paste data</Button>
+                    <Button size="sm" :class="cn('h-7 rounded-[5px] px-2.5 text-[11px]', RED_FILL_CLASS)" @click="pickFile"><Upload class="mr-1 h-3.5 w-3.5 stroke-[1.5]" />Upload CSV</Button>
+                    <Button variant="outline" size="sm" :class="OUTLINE_BUTTON" @click="pasteOpen = true"><ClipboardPaste class="mr-1 h-3.5 w-3.5 stroke-[1.5] text-prop-icon" />Paste data</Button>
                   </template>
                   <template #toolbar-end>
                     <span class="flex-1"></span>
-                    <Button variant="ghost" size="sm" class="h-7 px-2 text-[11px]" @click="loadExample">
-                      <Sparkles class="mr-1 h-3.5 w-3.5" />Example data
+                    <Button variant="ghost" size="sm" class="h-7 rounded-[5px] px-2 text-[11px] text-prop-value hover:bg-prop-hover" @click="loadExample">
+                      <Sparkles class="mr-1 h-3.5 w-3.5 stroke-[1.5] text-prop-icon" />Example data
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger as-child>
-                        <Button variant="outline" size="sm" class="h-7 px-2 text-[11px]"><MoreHorizontal class="h-3.5 w-3.5" /></Button>
+                        <Button variant="outline" size="sm" :class="cn(OUTLINE_BUTTON, 'px-2')" aria-label="More data actions"><MoreHorizontal class="h-3.5 w-3.5 stroke-[1.5]" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" class="w-56 p-1 [&_[role=menuitem]]:py-1 [&_[role=menuitem]]:text-xs">
                         <DropdownMenuItem @select="downloadCSV"><Download class="mr-2 h-3.5 w-3.5" />Download as CSV</DropdownMenuItem>
@@ -89,6 +97,7 @@
                     </DropdownMenu>
                   </template>
                 </ChartDataGrid>
+                </div>
                 <ChartDataSelection wide :spec="draft" @update:spec="(s) => update(s)" />
               </div>
               <ChartSettings v-else wide :spec="draft" :sections="[tab as SettingsSection]" @update:spec="update" />
@@ -96,46 +105,59 @@
 
             <div
               v-if="dropActive"
-              class="pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-background/90 text-sm font-medium text-foreground"
+              class="glass-solid pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center gap-2 rounded-[5px] border-2 border-dashed border-prop-border-strong bg-background/90 text-[11px] font-medium text-prop-value"
             >
-              <FileSpreadsheet class="h-8 w-8 text-primary" />
+              <FileSpreadsheet class="h-8 w-8 stroke-[1.5] text-prop-icon" />
               Drop a CSV or TSV file to use its data
             </div>
           </div>
           <input ref="fileInput" type="file" class="hidden" :accept="DATA_FILE_ACCEPT" @change="onFile" />
-        </Tabs>
+        </div>
 
         <!-- Preview -->
-        <div class="flex min-h-0 flex-col gap-2 border-l p-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-foreground">
-              <div class="h-1.5 w-1.5 rounded-sm bg-red-600"></div>Preview
-            </h3>
-            <div class="flex items-center gap-1">
+        <div class="flex min-h-0 flex-col border-l border-prop-divider">
+          <div :class="PANEL_BAR_CLASS" class="justify-between">
+            <h3 class="text-[11px] font-semibold text-prop-title select-none">Preview</h3>
+            <div :class="SEGMENTED_CLASS" role="radiogroup" aria-label="Aspect ratio">
               <button
                 v-for="ratio in RATIOS"
                 :key="ratio.label"
                 type="button"
-                class="rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors"
-                :class="activeRatio === ratio.label ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'"
+                role="radio"
+                :class="SEGMENT_CLASS"
+                class="px-2"
                 :title="`${ratio.label} aspect ratio`"
+                :aria-checked="activeRatio === ratio.label"
+                :data-active="activeRatio === ratio.label || undefined"
                 @click="setRatio(ratio.value)"
               >{{ ratio.label }}</button>
-              <Input :model-value="size.width" type="number" min="40" class="h-6 w-16 px-1.5 text-[10px]" title="Width (px)" @keydown.stop @change="(e: Event) => setSize('width', e)" />
-              <span class="text-[10px] text-muted-foreground">×</span>
-              <Input :model-value="size.height" type="number" min="40" class="h-6 w-16 px-1.5 text-[10px]" title="Height (px)" @keydown.stop @change="(e: Event) => setSize('height', e)" />
             </div>
           </div>
-          <div class="min-h-0 flex-1 rounded-md bg-muted/40 p-2">
-            <ChartPreview :spec="draft" :width="size.width" :height="size.height" />
+          <div class="min-h-0 flex-1 p-3">
+            <div class="h-full rounded-[5px] bg-prop-box p-2">
+              <ChartPreview :spec="draft" :width="size.width" :height="size.height" />
+            </div>
+          </div>
+          <!-- Size on the page -->
+          <div class="flex items-center justify-end gap-1.5 px-3 pb-2.5">
+            <label class="relative" title="Width (px)">
+              <span class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-prop-dim">W</span>
+              <input :value="size.width" type="number" min="40" aria-label="Width (px)" :class="SIZE_INPUT" @keydown.stop @change="(e: Event) => setSize('width', e)" />
+            </label>
+            <span class="text-[11px] text-prop-label">×</span>
+            <label class="relative" title="Height (px)">
+              <span class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-prop-dim">H</span>
+              <input :value="size.height" type="number" min="40" aria-label="Height (px)" :class="SIZE_INPUT" @keydown.stop @change="(e: Event) => setSize('height', e)" />
+            </label>
+            <span class="text-[10px] text-prop-label">px on the page</span>
           </div>
         </div>
       </div>
 
       <!-- Footer -->
-      <div class="flex items-center justify-end gap-2 border-t px-5 py-2.5">
-        <Button variant="outline" class="h-7 text-xs px-3" @click="requestClose">Cancel</Button>
-        <Button class="h-7 text-xs px-3 bg-red-600 hover:bg-red-700 text-white" :disabled="applying" @click="apply">
+      <div class="flex items-center justify-end gap-2 border-t border-prop-divider px-4 py-2.5">
+        <Button variant="outline" class="h-7 rounded-[5px] border-prop-border bg-transparent px-3 text-[11px] hover:bg-prop-hover" @click="requestClose">Cancel</Button>
+        <Button :class="cn('h-7 rounded-[5px] px-3 text-[11px]', RED_FILL_CLASS)" :disabled="applying" @click="apply">
           {{ state.mode === 'edit' ? 'Update chart' : 'Add chart to page' }}
         </Button>
       </div>
@@ -161,12 +183,14 @@ import { saveAs } from 'file-saver'
 import {
   ClipboardPaste, Download, Eraser, FileSpreadsheet, MoreHorizontal, Sparkles, Trash2, Upload,
 } from 'lucide-vue-next'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import {
+  PANEL_BAR_CLASS, RED_FILL_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, TAB_CLASS, TEXT_INPUT_CLASS,
+  provideCompactPanel,
+} from '@/components/PropertyPanel'
+import { cn } from '@/lib/utils'
 import CrispDialogContent from './CrispDialogContent.vue'
-import { Input } from '@/components/ui/input'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -194,6 +218,16 @@ import { SETTINGS_TABS, type SettingsSection } from './sections'
 
 const { state, close, openEdit } = useChartEditor()
 const { createChartElement } = useHandleCreate()
+
+// The cards, fields, switches and dropdowns in here take the property sidebar's look (flat sections, small switches)
+provideCompactPanel()
+
+const TABS: { id: 'data' | SettingsSection; label: string }[] = [{ id: 'data', label: 'Data' }, ...SETTINGS_TABS]
+
+/** A neutral outlined button at the data grid's toolbar height */
+const OUTLINE_BUTTON = 'h-7 rounded-[5px] border-prop-border bg-transparent px-2.5 text-[11px] text-prop-value hover:bg-prop-hover'
+/** The preview's width / height boxes: filled, a letter in front */
+const SIZE_INPUT = cn(TEXT_INPUT_CLASS, 'w-[72px] pl-5 font-mono tabular-nums')
 
 const RATIOS = [
   { label: '4:3', value: 3 / 4 },

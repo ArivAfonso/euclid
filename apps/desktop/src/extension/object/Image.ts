@@ -352,7 +352,7 @@ export class Image extends OriginImage {
           if (item.visible === false) continue
           if (item.type === 1) {
             await shadowImage(item, this)
-          } else {
+          } else if (item.type === 0) {
             await strokeImage(item, this, type)
           }
         }
@@ -452,6 +452,9 @@ Object.assign(Image.prototype, {
   ...imageDefaultValues,
   ...addCropImageInteractions()
 })
+
+// Images stack outline and shadow layers (baked into the pixels by renderEffects)
+;(Image.prototype as any).paintLayerKinds = ['stroke', 'shadow']
 
 classRegistry.setClass(Image)
 classRegistry.setSVGClass(Image)

@@ -1,16 +1,15 @@
 <template>
-  <div class="alpha">
-    <div class="alpha-checkboard-wrap">
-      <Checkboard />
+  <!-- Same geometry as the hue slider: drag on the row, handle positioned on an inset strip -->
+  <div class="relative cursor-pointer py-0.5" @mousedown="$event => handleMouseDown($event)">
+    <div class="bg-checker h-2.5 overflow-hidden rounded-full">
+      <div class="h-full w-full rounded-[inherit] ring-1 ring-inset ring-black/10 dark:ring-white/10" :style="{ background: gradientColor }"></div>
     </div>
-    <div class="alpha-gradient" :style="{ background: gradientColor }"></div>
-    <div 
-      class="alpha-container" 
-      ref="alphaRef"
-      @mousedown="$event => handleMouseDown($event)"
-    >
-      <div class="alpha-pointer" :style="{ left: color.a * 100 + '%' }">
-        <div class="alpha-picker"></div>
+    <div ref="alphaRef" class="pointer-events-none absolute inset-y-0 inset-x-[7px]">
+      <div
+        class="bg-checker absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.2),0_1px_3px_rgba(0,0,0,0.35)]"
+        :style="{ left: color.a * 100 + '%' }"
+      >
+        <div class="h-full w-full" :style="{ background: thumbColor }"></div>
       </div>
     </div>
   </div>
@@ -19,7 +18,6 @@
 <script lang="ts" setup>
 import { computed, onUnmounted, PropType, ref } from 'vue'
 
-import Checkboard from './Checkboard.vue'
 import { ColorFormats } from 'tinycolor2'
 
 const props = defineProps({
@@ -39,6 +37,8 @@ const gradientColor = computed(() => {
   const rgbaStr = [color.value.r, color.value.g, color.value.b].join(',')
   return `linear-gradient(to right, rgba(${rgbaStr}, 0) 0%, rgba(${rgbaStr}, 1) 100%)`
 })
+
+const thumbColor = computed(() => `rgba(${color.value.r}, ${color.value.g}, ${color.value.b}, ${color.value.a})`)
 
 const alphaRef = ref<HTMLElement>()
 const handleChange = (e: MouseEvent) => {
@@ -74,39 +74,3 @@ const handleMouseDown = (e: MouseEvent) => {
 }
 onUnmounted(unbindEventListeners)
 </script>
-
-<style lang="scss" scoped>
-.alpha {
-  @include absolute-0();
-}
-.alpha-checkboard-wrap {
-  overflow: hidden;
-
-  @include absolute-0();
-}
-.alpha-gradient {
-  @include absolute-0();
-}
-.alpha-container {
-  cursor: pointer;
-  position: relative;
-  z-index: 2;
-  height: 100%;
-  margin: 0 4px;
-}
-.alpha-pointer {
-  z-index: 2;
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.alpha-picker {
-  cursor: pointer;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px rgba(0, 0, 0, 0.4);
-  background: #fff;
-  transform: translateX(-5px);
-}
-</style>

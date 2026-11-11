@@ -3,8 +3,7 @@
   <Dialog :open="dialogVisible" @update:open="(val) => !val && closeColor()">
     <DialogContent class="sm:max-w-[500px]">
       <DialogHeader>
-        <DialogTitle class="text-2xl text-foreground font-extralight flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+        <DialogTitle>
             Custom Grid Colors
           </DialogTitle>
         <DialogDescription>
@@ -12,7 +11,7 @@
         </DialogDescription>
       </DialogHeader>
       
-      <div class="p-[30px] bg-[hsl(var(--muted))] rounded-lg">
+      <div class="p-[30px] bg-[hsl(var(--muted))] rounded-[8px]">
         <div class="mx-auto w-[300px]">
           <canvas ref="gridBackground" class="max-w-full w-[300px] max-h-full h-[200px] object-contain [filter:drop-shadow(2px_2px_8px_rgba(0,0,0,.2))] rounded"></canvas>
         </div>
@@ -26,14 +25,14 @@
                 <PopoverTrigger as-child>
                   <Button variant="outline" class="h-7 px-2 justify-start transition-all hover:bg-accent hover:text-accent-foreground">
                     <div class="flex items-center gap-2">
-                      <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: item.color }"></div>
+                      <div class="w-4 h-4 rounded border border-prop-border" :style="{ backgroundColor: item.color }"></div>
                       <span class="text-[10px] font-mono">{{ toHex(item.color) }}</span>
                     </div>
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent class="w-[256px]" align="end">
+                <ColorPickerPopoverContent>
                   <ColorPicker :modelValue="item.color" @update:modelValue="(value: string) => updateColor(value, item.index)"/>
-                </PopoverContent>
+                </ColorPickerPopoverContent>
               </Popover>
             </div>
             <Button size="icon" variant="outline" class="ml-2 h-8 w-8" @click="addColor" v-if="gridColorSelf.length < 11">
@@ -59,8 +58,9 @@ import trianglify from '@/plugins/trianglify/trianglify'
 import { GridColorSelf } from '@/configs/colorGrid'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import ColorPicker from '@/components/ColorPicker/index.vue'
+import ColorPickerPopoverContent from '@/components/ColorPicker/ColorPickerPopoverContent.vue'
 import { toHex } from '@/utils/color'
 
 const props = defineProps({

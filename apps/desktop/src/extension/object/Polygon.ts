@@ -4,6 +4,7 @@ import type {  Group , Canvas , StaticCanvas , ActiveSelection, TSVGReviver } fr
 import { Object as FabricObject, Point, TransformActionHandler, Control, Polygon as OriginPolygon, classRegistry, XY, util, CanvasEvents } from 'fabric'
 import { ElementNames, LinePoint } from '@/types/elements'
 import { check } from '@/utils/check'
+import { withPaintLayers } from '@/extension/effects/paintLayers'
 
 
 type VerticalLineCoords = {
@@ -505,5 +506,8 @@ export class Polygon extends OriginPolygon {
     this.off(this.canvasEvents)
   }
 }
+
+// Stacked fill / stroke / shadow layers from the sidebar's + buttons
+withPaintLayers(Polygon)
 
 classRegistry.setClass(Polygon)

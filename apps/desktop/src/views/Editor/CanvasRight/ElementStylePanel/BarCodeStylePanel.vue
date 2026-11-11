@@ -1,148 +1,54 @@
 <template>
-  <div class="space-y-3">
+  <div class="barcode-style-panel">
     <ElementPosition />
-    
-    <!-- Barcode Format -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Format
-        </h3>
-      </div>
-      
-      <Select v-model="handleElement.codeOption.format" @update:model-value="generateBarCode">
-        <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-          <SelectValue placeholder="Select format" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem
-            v-for="item in BarCodeStyleLibs"
-            :key="item.index"
-            :value="item.name"
-            class="text-xs py-1"
-          >
-            {{ item.name }}
-          </SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
 
-    <!-- Barcode Content -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Content
-        </h3>
-      </div>
-      
-      <Input 
-        v-model="handleElement.codeContent" 
-        @change="generateBarCode"
-        @keydown.stop
-        placeholder="Enter barcode value"
-        class="h-8 text-xs"
-      />
-    </div>
+    <PanelSection title="Barcode">
+      <PropRow label="Value">
+        <input
+          v-model="handleElement.codeContent"
+          :class="TEXT_INPUT_CLASS"
+          placeholder="Value"
+          aria-label="Barcode value"
+          @change="generateBarCode"
+          @keydown.stop
+        />
+      </PropRow>
+      <PropRow label="Format">
+        <PropSelect
+          aria-label="Barcode format"
+          :model-value="handleElement.codeOption.format"
+          :options="BarCodeStyleLibs.map((item) => ({ label: item.name, value: item.name }))"
+          @update:model-value="(value) => { handleElement.codeOption.format = String(value); generateBarCode() }"
+        />
+      </PropRow>
+      <PropRow label="Bars">
+        <PropNumber
+          prefix="W"
+          title="Bar width"
+          :min="1"
+          :max="10"
+          :model-value="handleElement.codeOption.width"
+          @commit="(value) => { handleElement.codeOption.width = value; generateBarCode() }"
+        />
+        <PropNumber
+          prefix="H"
+          title="Bar height"
+          :min="10"
+          :max="500"
+          :model-value="handleElement.codeOption.height"
+          @commit="(value) => { handleElement.codeOption.height = value; generateBarCode() }"
+        />
+      </PropRow>
+      <PropRow label="Bar color">
+        <PropColor label="Bar color" :model-value="handleElement.codeOption.lineColor || '#000000'" @update:model-value="updateLineColor" />
+      </PropRow>
+      <PropRow label="Background">
+        <PropColor label="Background color" :model-value="handleElement.codeOption.background || '#ffffff'" @update:model-value="updateBackgroundColor" />
+      </PropRow>
+    </PanelSection>
 
-    <!-- Dimensions -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Dimensions
-        </h3>
-      </div>
-      
-      <div class="grid grid-cols-2 gap-2">
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Minus class="h-2.5 w-2.5" />Width</Label>
-          <Input 
-            v-model="handleElement.codeOption.width" 
-            @change="generateBarCode"
-            @keydown.stop
-            type="number"
-            class="h-8 text-xs"
-          />
-        </div>
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><ArrowUpDown class="h-2.5 w-2.5" />Height</Label>
-          <Input 
-            v-model="handleElement.codeOption.height" 
-            @change="generateBarCode"
-            @keydown.stop
-            type="number"
-            class="h-8 text-xs"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- Colors -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Colors
-        </h3>
-      </div>
-      
-      <div class="grid grid-cols-2 gap-2">
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Square class="h-2.5 w-2.5" />Background</Label>
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button
-                variant="outline"
-                class="h-8 w-full justify-start text-xs font-normal px-2"
-              >
-                <div class="flex items-center gap-2">
-                  <div 
-                    class="w-4 h-4 rounded border border-border"
-                    :style="{ backgroundColor: handleElement.codeOption.background || '#fff' }"
-                  ></div>
-                  <span class="text-xs font-mono">{{ toHex(handleElement.codeOption.background || '#fff') }}</span>
-                </div>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-[256px]" align="end">
-              <ColorPicker
-                :modelValue="handleElement.codeOption.background"
-                @update:modelValue="(value: string) => updateBackgroundColor(value)"
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Palette class="h-2.5 w-2.5" />Bar Color</Label>
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button
-                variant="outline"
-                class="h-8 w-full justify-start text-xs font-normal px-2"
-              >
-                <div class="flex items-center gap-2">
-                  <div 
-                    class="w-4 h-4 rounded border border-border"
-                    :style="{ backgroundColor: handleElement.codeOption.lineColor || '#000' }"
-                  ></div>
-                  <span class="text-xs font-mono">{{ toHex(handleElement.codeOption.lineColor || '#000') }}</span>
-                </div>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-[256px]" align="end">
-              <ColorPicker
-                :modelValue="handleElement.codeOption.lineColor"
-                @update:modelValue="(value: string) => updateLineColor(value)"
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
-    </div>
-
-    <ElementOutline />
+    <ElementOpacity />
+    <ElementStroke />
     <ElementShadow :hasShadow="hasShadow" />
   </div>
 </template>
@@ -156,27 +62,10 @@ import { BarCodeElement } from "@/types/canvas";
 import JsBarCode from "jsbarcode";
 import useCanvas from "@/views/Canvas/useCanvas";
 import ElementPosition from "../Components/ElementPosition.vue";
-import ElementOutline from "../Components/ElementOutline.vue";
+import ElementStroke from "../Components/ElementStroke.vue";
 import ElementShadow from "../Components/ElementShadow.vue";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import ColorPicker from "@/components/ColorPicker/index.vue";
-import { toHex } from "@/utils/color";
-import { Minus, ArrowUpDown, Square, Palette } from 'lucide-vue-next';
+import ElementOpacity from "../Components/ElementOpacity.vue";
+import { PanelSection, PropRow, PropNumber, PropColor, PropSelect, TEXT_INPUT_CLASS } from "@/components/PropertyPanel";
 
 const mainStore = useMainStore();
 const templatesStore = useTemplatesStore();

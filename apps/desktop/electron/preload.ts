@@ -58,6 +58,13 @@ contextBridge.exposeInMainWorld('electron', {
   },
   confirmClose: () => ipcRenderer.send('confirm-close'),
 
+  // ─── Printing ────────────────────────────────────────
+  print: {
+    getPrinters: () => ipcRenderer.invoke('print:get-printers'),
+    printDocument: (payload: { html: string; images: ArrayBuffer[]; settings: unknown }) =>
+      ipcRenderer.invoke('print:document', payload),
+  },
+
   // ─── Auto-updater ────────────────────────────────────
   updater: {
     /** Get the current update status (version, progress, state, etc.) */

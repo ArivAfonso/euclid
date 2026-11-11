@@ -6,7 +6,7 @@
           variant="outline"
           role="combobox"
           :aria-expanded="isOpen"
-          class="h-7 w-full justify-between text-xs border-input"
+          :class="cn('h-7 w-full justify-between text-xs border-input', triggerClass)"
         >
           <span class="truncate" :style="triggerStyle">
             {{ pendingFamily ?? modelValue }}
@@ -238,6 +238,7 @@ import { collectTemplateFonts } from '@/store/modules/template'
 import { buildFontRows, DEFAULT_FONT_FILTERS, type FontSource } from '@/utils/fontLibrary'
 import { getFontPreview, requestFontPreviews } from '@/utils/fontPreview'
 import { quoteFontFamily } from '@/utils/googleFonts'
+import { cn } from '@/lib/utils'
 
 const CATEGORIES = [
   { value: 'all', label: 'All Categories' },
@@ -289,6 +290,8 @@ const props = defineProps<{
   modelValue: string
   // Variant to have ready before the font is applied, e.g. "700italic"
   variant?: string
+  // Extra classes for the trigger button (the right sidebar's compact look)
+  triggerClass?: string
 }>()
 
 const emit = defineEmits<{

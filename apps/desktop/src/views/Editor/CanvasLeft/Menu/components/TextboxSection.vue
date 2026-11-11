@@ -1,146 +1,86 @@
 <template>
-  <div class="flex h-full flex-col  bg-white dark:bg-[hsl(0,0%,9%)]">
-    <div class="border-b border-border px-3 py-2.5">
-      <div class="relative">
-        <Search class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          v-model="searchTerm"
-          placeholder="Search text styles"
-          class="h-8 pl-9 text-xs"
-        />
-      </div>
+  <div class="flex h-full flex-col">
+    <div :class="PANEL_BAR_CLASS">
+      <PropSearch v-model="searchTerm" placeholder="Search text styles" />
     </div>
 
-    <div class="flex-1 overflow-y-auto px-3 py-3">
-      <div class="space-y-2.5">
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Quick Add
-            </h3>
-          </div>
-          
-          <div class="space-y-1.5">
-            <Button
-              variant="outline"
-              class="h-auto w-full justify-start px-3 py-2 hover:bg-primary/10"
-              @click="drawText(80)"
-            >
-              <span class="text-left text-lg font-semibold leading-tight text-foreground">
-                Title Text
-              </span>
-            </Button>
-            <Button
-              variant="outline"
-              class="h-auto w-full justify-start px-3 py-2 hover:bg-primary/10"
-              @click="drawText(60)"
-            >
-              <span class="text-left text-base font-semibold leading-snug text-foreground">
-                Subtitle Text
-              </span>
-            </Button>
-            <Button
-              variant="outline"
-              class="h-auto w-full justify-start px-3 py-2 hover:bg-primary/10"
-              @click="drawText(36)"
-            >
-              <span class="text-left text-sm leading-snug text-foreground">
-                Body Text
-              </span>
-            </Button>
-          </div>
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <PanelSection title="Add text">
+        <div class="space-y-1">
+          <button type="button" :class="ADD_TEXT_CLASS" @click="drawText(80)">
+            <span class="text-[18px] font-semibold leading-6">Title Text</span>
+          </button>
+          <button type="button" :class="ADD_TEXT_CLASS" @click="drawText(60)">
+            <span class="text-[14px] font-semibold leading-5">Subtitle Text</span>
+          </button>
+          <button type="button" :class="ADD_TEXT_CLASS" @click="drawText(36)">
+            <span class="text-[12px] leading-4">Body Text</span>
+          </button>
         </div>
+      </PanelSection>
 
-        <Separator />
-
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Text Styles
-            </h3>
-            <Badge variant="secondary" class="text-[10px] px-1.5 py-0 select-none">{{ textPresets.length }}</Badge>
-          </div>
-          
-          <div class="grid grid-cols-2 gap-1.5 max-h-[400px] overflow-y-auto pr-1
-                      [&::-webkit-scrollbar]:w-1 
-                      [&::-webkit-scrollbar-track]:bg-transparent
-                      [&::-webkit-scrollbar-thumb]:bg-gray-300/50 dark:[&::-webkit-scrollbar-thumb]:bg-gray-600/50
-                      [&::-webkit-scrollbar-thumb]:rounded-full">
-            <Button
-              v-for="preset in textPresets"
-              :key="preset.id"
-              variant="outline"
-              class="h-auto w-full justify-center px-2 py-2.5 hover:bg-primary/10 flex flex-col items-center"
-              @click="applyTextPreset(preset)"
+      <!-- Applies to everything added from this panel -->
+      <PanelSection title="Text options">
+        <PropRow label="Direction">
+          <div :class="SEGMENTED_CLASS" class="flex-1" role="radiogroup" aria-label="Text direction">
+            <button
+              v-for="option in DIRECTIONS"
+              :key="option.value"
+              type="button"
+              role="radio"
+              :aria-checked="textStyle === option.value"
+              :data-active="textStyle === option.value || undefined"
+              :class="SEGMENT_CLASS"
+              class="gap-1.5"
+              @click="textStyle = option.value"
             >
-              <span 
-                :class="preset.className"
-                :style="{ fontFamily: preset.fontFamily }"
-                class="leading-tight text-foreground select-none text-xs"
-              >
-                {{ preset.label }}
-              </span>
-            </Button>
+              <component :is="option.icon" />
+              <span class="truncate">{{ option.label }}</span>
+            </button>
           </div>
+        </PropRow>
+        <label class="flex h-6 cursor-pointer items-center justify-between gap-2">
+          <span class="text-[11px] text-prop-value select-none">Hollow text</span>
+          <Switch v-model:checked="textHollow" :class="SMALL_SWITCH_CLASS" aria-label="Hollow text" />
+        </label>
+      </PanelSection>
+
+      <PanelSection title="Text styles">
+        <template #title>
+          Text styles<span class="ml-1.5 font-normal tabular-nums text-prop-label" aria-hidden="true">{{ filteredPresets.length }}</span>
+        </template>
+        <div v-if="filteredPresets.length" class="grid grid-cols-2 gap-2">
+          <button
+            v-for="preset in filteredPresets"
+            :key="preset.id"
+            type="button"
+            :class="TILE_CLASS"
+            class="h-12 px-2"
+            :title="`${preset.fontFamily}, ${preset.fontSize}px`"
+            @click="applyTextPreset(preset)"
+          >
+            <span
+              :class="preset.className"
+              :style="{ fontFamily: preset.fontFamily }"
+              class="text-[13px] leading-tight text-prop-value select-none"
+            >{{ preset.label }}</span>
+          </button>
         </div>
-
-        <Separator />
-
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Options
-            </h3>
-          </div>
-
-          <div class="space-y-2.5">
-            <div class="space-y-1.5">
-              <Label class="text-xs font-medium text-muted-foreground">Direction</Label>
-              <ToggleGroup
-                v-model="textStyle"
-                type="single"
-                variant="outline"
-                class="grid grid-cols-2 gap-1.5"
-              >
-                <ToggleGroupItem value="transverse" class="flex h-8 items-center justify-center gap-1.5 text-xs">
-                  <IconTextRotationNone class="size-3.5" />
-                  <span class="font-medium">Horizontal</span>
-                </ToggleGroupItem>
-                <ToggleGroupItem value="direction" class="flex h-8 items-center justify-center gap-1.5 text-xs">
-                  <IconTextRotationDown class="size-3.5" />
-                  <span class="font-medium">Vertical</span>
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-            
-            <div class="flex items-center gap-2 rounded-md border border-border/50 bg-background px-2.5 py-2">
-              <Checkbox id="text-hollow" v-model:checked="textHollow" />
-              <Label class="flex items-center gap-1.5 text-xs font-medium cursor-pointer" for="text-hollow">
-                <IconText class="size-3.5" />
-                Hollow Text
-              </Label>
-            </div>
-          </div>
-        </div>
-      </div>
+        <p v-else :class="HINT_CLASS">No text styles match your search.</p>
+      </PanelSection>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue'
-import { Search } from 'lucide-vue-next'
+import { computed, ref, onMounted } from 'vue'
+import { MoveDown, MoveRight } from 'lucide-vue-next'
 
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Switch } from '@/components/ui/switch'
+import {
+  HINT_CLASS, PANEL_BAR_CLASS, PanelSection, PropRow, PropSearch,
+  SEGMENTED_CLASS, SEGMENT_CLASS, SMALL_SWITCH_CLASS, TILE_CLASS,
+} from '@/components/PropertyPanel'
 import useHandleCreate from '@/hooks/useHandleCreate'
 import { useMainStore } from '@/store/modules/main'
 
@@ -312,6 +252,25 @@ const mainStore = useMainStore()
 const searchTerm = ref('')
 const textStyle = ref<'transverse' | 'direction'>('transverse')
 const textHollow = ref(false)
+
+/** A quick-add button: the sample text in its own size, on a grey box */
+const ADD_TEXT_CLASS = [
+  'flex w-full min-w-0 items-center rounded-[5px] bg-prop-box px-3 py-2 text-left text-prop-value transition-colors',
+  'hover:bg-prop-box-hover',
+  'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-prop-border-strong',
+].join(' ')
+
+const DIRECTIONS = [
+  { value: 'transverse' as const, label: 'Horizontal', icon: MoveRight },
+  { value: 'direction' as const, label: 'Vertical', icon: MoveDown },
+]
+
+/** The styles whose name or font match the search */
+const filteredPresets = computed(() => {
+  const term = searchTerm.value.trim().toLowerCase()
+  if (!term) return textPresets
+  return textPresets.filter((preset) => `${preset.label} ${preset.fontFamily}`.toLowerCase().includes(term))
+})
 
 const drawText = async (fontSize: number) => {
   await createTextElement(fontSize, textStyle.value, textHollow.value)

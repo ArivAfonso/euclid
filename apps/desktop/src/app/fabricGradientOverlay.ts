@@ -363,9 +363,6 @@ export class GradientOverlay {
     ctx.roundRect(x - width / 2, y - height / 2, width, height, 5)
     ctx.fillStyle = isDark ? 'rgba(0, 0, 0, 0.92)' : 'rgba(255, 255, 255, 0.96)'
     ctx.fill()
-    ctx.lineWidth = 1
-    ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.42)'
-    ctx.stroke()
     ctx.fillStyle = isDark ? '#d4d4d8' : '#000000'
     ctx.fillText(text, x, y + 0.5)
     ctx.restore()

@@ -1,28 +1,27 @@
 <template>
-  <div class="text-xs" :class="wide ? 'columns-1 gap-3 lg:columns-2 [&>*]:mb-3 [&>*]:break-inside-avoid' : 'space-y-3'">
+  <div class="text-xs" :class="wide ? 'columns-1 gap-3 lg:columns-2 [&>*]:mb-3 [&>*]:break-inside-avoid' : inPanel ? '' : 'space-y-3'">
     <SettingsCard title="Text">
       <div class="grid grid-cols-2 gap-2">
         <Field label="Size (px)" :icon="ALargeSmall">
-          <NumberComboBox :model-value="round(s.fontSize)" :options="FONT_SIZES" @update:model-value="setSize" />
+          <!-- Figma's number field: scrub sideways, type, or pick a preset -->
+          <PropNumber
+            :model-value="round(s.fontSize)"
+            :options="FONT_SIZES"
+            :min="MATH_FONT_SIZE.min"
+            :max="MATH_FONT_SIZE.max"
+            :precision="1"
+            aria-label="Font size"
+            @update:model-value="setSize"
+          />
         </Field>
         <ColorField label="Color" :icon="Palette" :model-value="s.color" @update:model-value="(c) => set('color', c, true)" />
       </div>
       <div class="grid grid-cols-2 gap-2">
         <Field label="Weight" :icon="Bold">
-          <Select :model-value="String(s.weight)" @update:model-value="(v) => v && set('weight', Number(v) as MathWeight)">
-            <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem v-for="opt in WEIGHTS" :key="opt.value" :value="opt.value" class="text-xs py-1">{{ opt.label }}</SelectItem>
-            </SelectContent>
-          </Select>
+          <Dropdown :model-value="String(s.weight)" :options="WEIGHTS" @update="(v: string) => set('weight', Number(v) as MathWeight)" />
         </Field>
         <Field label="Style" :icon="Sigma">
-          <Select :model-value="s.display ? 'display' : 'inline'" @update:model-value="(v) => v && set('display', v === 'display')">
-            <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem v-for="opt in MODES" :key="opt.value" :value="opt.value" class="text-xs py-1">{{ opt.label }}</SelectItem>
-            </SelectContent>
-          </Select>
+          <Dropdown :model-value="s.display ? 'display' : 'inline'" :options="MODES" @update="(v: string) => set('display', v === 'display')" />
         </Field>
       </div>
       <SliderField label="Line spacing" :icon="ArrowUpDown" :model-value="Math.round(s.lineSpacing * 100)" :min="50" :max="300" :step="5" suffix="%" @update="(v) => set('lineSpacing', v / 100, true)" />
@@ -31,7 +30,7 @@
     <SettingsCard title="Background">
       <div class="flex items-end gap-2">
         <ColorField class="flex-1" label="Fill" :icon="PaintBucket" :model-value="s.background" @update:model-value="(c) => set('background', c, true)" />
-        <Button variant="outline" size="sm" class="h-8 px-2 text-[11px]" :disabled="!s.background" @click="set('background', '')">None</Button>
+        <button type="button" :class="TEXT_BUTTON_CLASS" :disabled="!s.background" @click="set('background', '')"><span>None</span></button>
       </div>
       <SliderField label="Corner radius" :icon="SquareRoundCorner" :model-value="s.radius" :min="0" :max="80" suffix="px" @update="(v) => set('radius', v, true)" />
       <SliderField label="Padding" :icon="SquareDashed" :model-value="s.padding" :min="0" :max="120" suffix="px" @update="(v) => set('padding', v, true)" />
@@ -42,12 +41,10 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { ALargeSmall, ArrowUpDown, Bold, PaintBucket, Palette, Sigma, SquareDashed, SquareRoundCorner } from 'lucide-vue-next'
-import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import NumberComboBox from '@/components/NumberComboBox.vue'
 import ColorField from '@/views/Editor/CanvasRight/Components/ColorField.vue'
 import SettingsCard from '@/components/ChartEditor/SettingsCard.vue'
-import { Field, SliderField } from '@/components/ChartEditor/fields'
+import { PropNumber, TEXT_BUTTON_CLASS, useCompactPanel } from '@/components/PropertyPanel'
+import { Dropdown, Field, SliderField } from '@/components/ChartEditor/fields'
 import type { MathStyle, MathWeight } from '@/utils/math/types'
 import { MATH_FONT_SIZE } from '@/utils/math/style'
 
@@ -82,8 +79,11 @@ const set = <K extends keyof MathStyle>(key: K, value: MathStyle[K], live = fals
 
 const round = (v: number) => Math.round(v * 10) / 10
 
-const setSize = (value: string) => {
+const setSize = (value: number | string) => {
   const n = Number(value)
   if (Number.isFinite(n) && n > 0) set('fontSize', Math.min(MATH_FONT_SIZE.max, Math.max(MATH_FONT_SIZE.min, n)), true)
 }
+
+// Flat sections in the right sidebar sit flush, without gaps between them
+const inPanel = useCompactPanel()
 </script>

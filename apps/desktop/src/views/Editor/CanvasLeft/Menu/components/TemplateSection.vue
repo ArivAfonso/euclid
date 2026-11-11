@@ -1,162 +1,54 @@
 <template>
-  <div class="flex h-full flex-col  bg-white dark:bg-[hsl(0,0%,9%)]">
-    <div class="border-b border-border px-3 py-2.5">
-      <div class="relative">
-        <Search class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          v-model="searchTerm"
-          placeholder="Search templates"
-          class="h-8 pl-9 text-xs"
-        />
-      </div>
+  <div class="flex h-full flex-col">
+    <div :class="PANEL_BAR_CLASS">
+      <PropSearch v-model="searchTerm" placeholder="Search templates" />
     </div>
 
-    <div
-      ref="templateRef"
-      class="flex-1 overflow-y-auto px-3 py-3"
-    >
-      <div class="space-y-4">
-        <p v-if="isLoading" class="text-center text-[10px] text-muted-foreground py-2">
-          Loading templates…
-        </p>
-        <p v-else-if="!filteredTemplates.length" class="text-center text-[10px] text-muted-foreground py-2">
-          No templates match your search.
-        </p>
+    <div ref="templateRef" class="min-h-0 flex-1 overflow-y-auto">
+      <p v-if="isLoading" class="px-4 py-6 text-center" :class="HINT_CLASS">Loading templates…</p>
+      <p v-else-if="!filteredTemplates.length" class="px-4 py-6 text-center" :class="HINT_CLASS">No templates match your search.</p>
 
-        <!-- Landscape Templates (16:9) -->
-        <div v-if="landscapeTemplates.length" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Landscape
-            </h3>
-            <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">{{ landscapeTemplates.length }}</Badge>
-          </div>
-          
-          <div class="grid grid-cols-1 gap-2">
-            <button
-              v-for="item in landscapeTemplates"
-              :key="item.id"
-              type="button"
-              class="group relative overflow-hidden rounded-md border border-border bg-muted/30 transition-all hover:border-primary hover:bg-background hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-              :style="{ aspectRatio: `${item.width} / ${item.height}` }"
-              @click="requestTemplateChange(item)"
-            >
-              <img
-                :src="item.preview"
-                :alt="item.title"
-                class="h-full w-full object-contain"
-                loading="lazy"
-                @error="(event) => handleImageError(event)">
-            </button>
-          </div>
+      <!-- One section per format: Landscape (16:9), Square (1:1), Classic (1080 × 1440), Portrait -->
+      <PanelSection v-for="group in templateGroups" :key="group.key" :title="group.title" collapsible>
+        <template #title>
+          {{ group.title }}<span class="ml-1.5 font-normal tabular-nums text-prop-label" aria-hidden="true">{{ group.items.length }}</span>
+        </template>
+        <div class="grid gap-2" :class="group.columns === 1 ? 'grid-cols-1' : 'grid-cols-2'">
+          <button
+            v-for="item in group.items"
+            :key="item.id"
+            type="button"
+            :class="THUMB_CLASS"
+            :style="{ aspectRatio: `${item.width} / ${item.height}` }"
+            :title="item.title"
+            @click="requestTemplateChange(item)"
+          >
+            <img
+              :src="item.preview"
+              :alt="item.title"
+              class="h-full w-full object-contain"
+              loading="lazy"
+              @error="(event) => handleImageError(event)">
+          </button>
         </div>
-
-        <!-- Square Templates (1:1) -->
-        <div v-if="squareTemplates.length" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Square
-            </h3>
-            <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">{{ squareTemplates.length }}</Badge>
-          </div>
-          
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              v-for="item in squareTemplates"
-              :key="item.id"
-              type="button"
-              class="group relative overflow-hidden rounded-md border border-border bg-muted/30 transition-all hover:border-primary hover:bg-background hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-              :style="{ aspectRatio: `${item.width} / ${item.height}` }"
-              @click="requestTemplateChange(item)"
-            >
-              <img
-                :src="item.preview"
-                :alt="item.title"
-                class="h-full w-full object-contain"
-                loading="lazy"
-                @error="(event) => handleImageError(event)">
-            </button>
-          </div>
-        </div>
-
-        <!-- Classic Templates (1080 × 1440, 3:4 portrait) -->
-        <div v-if="portrait1080Templates.length" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Classic
-            </h3>
-            <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">{{ portrait1080Templates.length }}</Badge>
-          </div>
-          
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              v-for="item in portrait1080Templates"
-              :key="item.id"
-              type="button"
-              class="group relative overflow-hidden rounded-md border border-border bg-muted/30 transition-all hover:border-primary hover:bg-background hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-              :style="{ aspectRatio: `${item.width} / ${item.height}` }"
-              @click="requestTemplateChange(item)"
-            >
-              <img
-                :src="item.preview"
-                :alt="item.title"
-                class="h-full w-full object-contain"
-                loading="lazy"
-                @error="(event) => handleImageError(event)">
-            </button>
-          </div>
-        </div>
-
-        <!-- Portrait Templates (vertical) -->
-        <div v-if="portraitTemplates.length" class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Portrait
-            </h3>
-            <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none">{{ portraitTemplates.length }}</Badge>
-          </div>
-          
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              v-for="item in portraitTemplates"
-              :key="item.id"
-              type="button"
-              class="group relative overflow-hidden rounded-md border border-border bg-muted/30 transition-all hover:border-primary hover:bg-background hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-              :style="{ aspectRatio: `${item.width} / ${item.height}` }"
-              @click="requestTemplateChange(item)"
-            >
-              <img
-                :src="item.preview"
-                :alt="item.title"
-                class="h-full w-full object-contain"
-                loading="lazy"
-                @error="(event) => handleImageError(event)">
-            </button>
-          </div>
-        </div>
-      </div>
+      </PanelSection>
     </div>
 
     <Dialog v-model:open="confirmOpen">
-      <DialogContent class="border-border/50 bg-background max-w-md">
-        <DialogHeader class="space-y-1">
-          <DialogTitle class="text-xl text-foreground font-extralight flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+      <DialogContent class="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
             Switch Template
           </DialogTitle>
-          <DialogDescription class="text-xs text-muted-foreground">
+          <DialogDescription>
             Applying a new template will replace the current design. You can undo this with Ctrl+Z.
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter class="flex gap-2 justify-end">
+        <DialogFooter>
           <DialogClose as-child>
-            <Button variant="outline" class="h-7 text-xs border-border/50">Cancel</Button>
+            <Button variant="outline" class="h-7 text-[11px] border-prop-border">Cancel</Button>
           </DialogClose>
-          <Button :disabled="isApplying" @click="applyTemplate" class="h-7 text-xs">
+          <Button :disabled="isApplying" @click="applyTemplate" class="h-7 text-[11px]">
             <Loader2 v-if="isApplying" class="mr-2 size-3.5 animate-spin" />
             <span>{{ isApplying ? 'Applying…' : 'Confirm' }}</span>
           </Button>
@@ -168,12 +60,11 @@
 
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
-import { Search, Loader2 } from 'lucide-vue-next'
+import { Loader2 } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
+import { HINT_CLASS, PANEL_BAR_CLASS, PanelSection, PropSearch, THUMB_CLASS } from '@/components/PropertyPanel'
 import {
   Dialog,
   DialogClose,
@@ -287,6 +178,14 @@ const portrait1080Templates = computed(() => {
 const portraitTemplates = computed(() => {
   return filteredTemplates.value.filter((item) => item.height > item.width && !is1080x1440(item))
 })
+
+/** The sections that have templates (after the search), in their order */
+const templateGroups = computed(() => [
+  { key: 'landscape', title: 'Landscape', columns: 1, items: landscapeTemplates.value },
+  { key: 'square', title: 'Square', columns: 2, items: squareTemplates.value },
+  { key: 'classic', title: 'Classic', columns: 2, items: portrait1080Templates.value },
+  { key: 'portrait', title: 'Portrait', columns: 2, items: portraitTemplates.value },
+].filter((group) => group.items.length > 0))
 
 const handleImageError = (event: Event) => {
   const target = event.target as HTMLImageElement

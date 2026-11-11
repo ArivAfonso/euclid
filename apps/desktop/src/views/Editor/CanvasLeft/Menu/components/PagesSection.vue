@@ -1,43 +1,23 @@
 <template>
-  <div class="flex h-full flex-col bg-background">
-    <!-- Compact Header -->
-    <div class="flex-shrink-0 border-b border-border px-2.5 py-2">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 flex-1 min-w-0">
-          <button 
-            class="px-2 py-1 text-[10px] font-medium rounded border border-border hover:bg-accent transition-colors"
-          >
-            File
-          </button>
-          <HomePopover />
-          
-          <Badge variant="secondary" class="text-[9px] px-1.5 py-0 ml-auto">
-            {{ templateIndex + 1 }}/{{ templates.length }}
-          </Badge>
-        </div>
-        
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                @click="createTemplate"
-                size="sm"
-                class="h-6 w-6 p-0"
-                title="Add New Page"
-              >
-                <Plus class="h-3 w-3" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right" class="text-xs">
-              <p>New Page</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
+  <div class="flex h-full flex-col">
+    <!-- Title, where you are, and a new page -->
+    <div :class="cn(PANEL_BAR_CLASS, 'gap-1.5')">
+      <h3 class="text-[11px] font-semibold text-prop-title select-none">Pages</h3>
+      <span class="text-[11px] tabular-nums text-prop-label select-none">{{ templateIndex + 1 }}/{{ templates.length }}</span>
+      <span class="flex-1" />
+      <button
+        type="button"
+        :class="ICON_BUTTON_CLASS"
+        title="Add New Page"
+        aria-label="Add New Page"
+        @click="createTemplate"
+      >
+        <Plus />
+      </button>
     </div>
 
-    <!-- Compact Pages Grid -->
-    <div class="flex-1 overflow-y-auto px-2 py-2">
+    <!-- The pages: drag to reorder, Ctrl / Shift to pick several -->
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
       <Draggable
         :modelValue="templates"
         :animation="200"
@@ -46,129 +26,76 @@
         :setData="null"
         @end="handleDragEnd"
         itemKey="id"
-        class="grid grid-cols-2 gap-1.5"
+        class="grid grid-cols-2 gap-x-2 gap-y-2.5"
       >
         <template #item="{ element, index }">
           <div
-            :class="{
-              'relative group cursor-pointer overflow-hidden transition-all duration-200': true,
-              'ring-2 ring-primary ring-offset-1 ring-offset-background': templateIndex === index,
-              'hover:ring-1 hover:ring-border': templateIndex !== index,
-            }"
+            class="min-w-0 cursor-pointer"
             @mousedown="($event: MouseEvent) => handleClickTemplateThumbnail($event, index)"
             v-contextmenu="contextmenusThumbnailItem"
-            class="rounded-md border border-border/50 bg-muted/20"
           >
-            <!-- Compact Page Number -->
-            <div :class="{
-              'absolute top-1 left-1 z-10 px-1 py-0.5 text-[9px] font-bold rounded border backdrop-blur-sm': true,
-              'bg-primary text-primary-foreground border-primary shadow-sm': templateIndex === index,
-              'bg-background/80 text-muted-foreground border-border': templateIndex !== index,
-            }">
-              {{ index + 1 }}
-            </div>
-
-            <!-- Selected Indicator -->
-            <div 
-              v-if="selectedTemplatesIndex.includes(index) && templateIndex !== index"
-              class="absolute top-1 right-1 z-10 w-3 h-3 bg-primary rounded-full border border-background shadow-sm"
-            />
-
-            <!-- Thumbnail with aspect ratio -->
-            <div class="aspect-[4/3] p-1.5">
-              <ThumbnailTemplate 
-                class="w-full h-full rounded overflow-hidden" 
-                :template="element" 
-                :size="100" 
-                :visible="index < templatesLoadLimit" 
+            <div
+              :class="THUMB_CLASS"
+              class="aspect-[4/3]"
+              :data-active="templateIndex === index || undefined"
+            >
+              <!-- The thumbnail has its own pixel size: centered in the frame -->
+              <div class="flex h-full w-full items-center justify-center p-1.5">
+                <ThumbnailTemplate
+                  class="overflow-hidden rounded-[3px]"
+                  :template="element"
+                  :size="100"
+                  :visible="index < templatesLoadLimit"
+                />
+              </div>
+              <!-- Also picked (Ctrl / Shift click) -->
+              <span
+                v-if="selectedTemplatesIndex.includes(index) && templateIndex !== index"
+                class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-prop-value shadow-[0_0_0_1.5px_hsl(var(--prop-panel))]"
+                aria-hidden="true"
               />
             </div>
-
-            <!-- Hover Overlay -->
-            <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none rounded-md" />
+            <div
+              class="mt-1 px-0.5 text-[11px] tabular-nums select-none"
+              :class="templateIndex === index ? 'font-medium text-prop-value' : 'text-prop-label'"
+            >Page {{ index + 1 }}</div>
           </div>
         </template>
       </Draggable>
     </div>
 
-    <!-- Compact Footer Actions -->
-    <div class="flex-shrink-0 border-t border-border/60 bg-gradient-to-t from-muted/40 to-transparent">
-      <div class="flex items-stretch divide-x divide-border/40">
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button 
-                class="flex-1 flex items-center justify-center gap-1 py-2 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-all duration-150 active:scale-95"
-                @click="selectAllTemplate"
-              >
-                <CheckSquare class="h-3 w-3" />
-                All
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              <p>Select All (Ctrl+A)</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button 
-                class="flex-1 flex items-center justify-center gap-1 py-2 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-all duration-150 active:scale-95"
-                @click="copyAndPasteTemplate"
-              >
-                <Copy class="h-3 w-3" />
-                Duplicate
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              <p>Duplicate Page (Ctrl+D)</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button 
-                class="flex-1 flex items-center justify-center gap-1 py-2 text-[10px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all duration-150 active:scale-95"
-                @click="() => deleteTemplate()"
-                :disabled="templates.length <= 1"
-                :class="templates.length <= 1 ? 'opacity-30 cursor-not-allowed' : ''"
-              >
-                <Trash2 class="h-3 w-3" />
-                Delete
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              <p>Delete Page (Delete)</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button 
-                class="flex-1 flex items-center justify-center gap-1 py-2 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-all duration-150 active:scale-95"
-                @click="startPresentation"
-              >
-                <Maximize class="h-3 w-3" />
-                Present
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              <p>Fullscreen Presentation (F5)</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
+    <!-- Page actions -->
+    <div class="flex h-10 shrink-0 items-center gap-0.5 border-t border-prop-divider px-2">
+      <button type="button" :class="FOOTER_BUTTON_CLASS" title="Select all pages (Ctrl+A)" @click="selectAllTemplate">
+        <ListChecks />
+        All
+      </button>
+      <button type="button" :class="FOOTER_BUTTON_CLASS" title="Duplicate page (Ctrl+D)" @click="copyAndPasteTemplate">
+        <Copy />
+        Duplicate
+      </button>
+      <button
+        type="button"
+        :class="FOOTER_BUTTON_CLASS"
+        title="Delete page (Delete)"
+        :disabled="templates.length <= 1"
+        @click="() => deleteTemplate()"
+      >
+        <Trash2 />
+        Delete
+      </button>
+      <button type="button" :class="FOOTER_BUTTON_CLASS" title="Present fullscreen (F5)" @click="startPresentation">
+        <Play />
+        Present
+      </button>
     </div>
 
+    <!-- Kept mounted for its upload dialog and reference-line popover -->
+    <HomePopover />
+
     <!-- Presentation Mode Component -->
-    <PresentationMode 
-      v-model="isPresentationActive" 
+    <PresentationMode
+      v-model="isPresentationActive"
       :start-index="templateIndex"
       @slide-change="handleSlideChange"
     />
@@ -178,12 +105,11 @@
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Plus, Copy, Trash2, CheckSquare, Maximize } from 'lucide-vue-next'
+import { Plus, Copy, Trash2, ListChecks, Play } from 'lucide-vue-next'
 import Draggable from 'vuedraggable'
 
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { ICON_BUTTON_CLASS, PANEL_BAR_CLASS, THUMB_CLASS } from '@/components/PropertyPanel'
+import { cn } from '@/lib/utils'
 import HomePopover from '@/components/HomePopover.vue'
 import ThumbnailTemplate from '../../Thumb/components/Template.vue'
 import PresentationMode from '@/components/PresentationMode.vue'
@@ -195,6 +121,15 @@ import { fillDigit } from '@/utils/common/common'
 
 import useLoadTemplates from '@/hooks/useLoadTemplates'
 import useHandleTemplate from '@/hooks/useHandleTemplate'
+
+/** A footer action: icon and label, quiet until hovered */
+const FOOTER_BUTTON_CLASS = [
+  'flex h-7 min-w-0 flex-1 items-center justify-center gap-1 rounded-[5px] text-[11px] text-prop-label transition-colors',
+  'hover:bg-prop-hover hover:text-prop-value',
+  'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-prop-border-strong',
+  'disabled:pointer-events-none disabled:opacity-35',
+  '[&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.5]',
+].join(' ')
 
 const mainStore = useMainStore()
 const templatesStore = useTemplatesStore()

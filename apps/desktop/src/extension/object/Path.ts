@@ -5,6 +5,7 @@ import {
   Contour, contoursToPath, hasCurvedSegments, insertOutlinePoint, mapContours, nearestOnContours,
   pathToContours, removeOutlinePoint, segmentEnd, setOutlineEdges,
 } from "@/utils/pathEdit";
+import { withPaintLayers } from '@/extension/effects/paintLayers'
 
 /** Screen px within which a double-click counts as "on" an anchor / the outline. */
 const ANCHOR_HIT_RADIUS = 8
@@ -312,6 +313,9 @@ const renderHandle = (ref: Extract<PointRef, { kind: "handle" }>) => (
   ctx.stroke()
   ctx.restore()
 }
+
+// Stacked fill / stroke / shadow layers from the sidebar's + buttons
+withPaintLayers(Path)
 
 classRegistry.setClass(Path)
 classRegistry.setSVGClass(Path)

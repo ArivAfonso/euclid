@@ -2,31 +2,30 @@
   <Dialog v-model:open="dialogVisible">
     <DialogContent class="sm:max-w-[35%]">
       <DialogHeader>
-        <DialogTitle class="text-2xl text-foreground font-extralight flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-            <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+        <DialogTitle>
             Import files
           </DialogTitle>
       </DialogHeader>
       
       <div class="upload-demo relative">
-        <div v-if="uploading" class="absolute inset-0 z-10 flex items-center justify-center bg-background/60 rounded-lg">
-          <div class="flex items-center gap-2 text-xs text-muted-foreground">
+        <div v-if="uploading" class="glass-solid absolute inset-0 z-10 flex items-center justify-center bg-background/60 rounded-[8px]">
+          <div class="flex items-center gap-2 text-[11px] text-prop-label">
             <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
             <span>Uploading...</span>
           </div>
         </div>
         <div 
-          class="flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-8 cursor-pointer hover:border-primary transition-colors"
+          class="flex flex-col items-center justify-center rounded-[8px] border border-dashed border-prop-border p-8 cursor-pointer hover:border-prop-border-strong transition-colors"
           @click="triggerFileInput"
           @drop.prevent="handleDrop"
           @dragover.prevent
         >
-          <UploadCloud :size="50" class="mb-4 text-muted-foreground" />
+          <UploadCloud :size="50" class="mb-4 text-prop-label" />
           <div class="text-center">
-            <p class="text-sm text-muted-foreground">
-              Drag files here or <span class="text-primary cursor-pointer">select files to upload</span>
+            <p class="text-[12px] text-prop-label">
+              Drag files here or <span class="text-prop-value cursor-pointer">select files to upload</span>
             </p>
-            <p class="text-xs text-muted-foreground mt-2">
+            <p class="text-[11px] text-prop-label mt-2">
               Supports PSD / PDF / SVG / CDR and image formats
             </p>
           </div>

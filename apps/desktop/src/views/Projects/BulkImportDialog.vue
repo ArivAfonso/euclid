@@ -1,22 +1,20 @@
 <template>
   <Dialog :open="open" @update:open="handleOpenChange">
-    <DialogContent class="border-border/50 bg-background max-w-lg">
-      <DialogHeader class="space-y-1">
-        <DialogTitle class="text-2xl text-foreground font-light flex items-center gap-2" style="font-family: 'Editorial New', serif;">
-          <div class="w-2 h-2 bg-red-600 rounded-sm"></div>
+    <DialogContent class="max-w-lg">
+      <DialogHeader>
+        <DialogTitle>
           Bulk Import
         </DialogTitle>
-        <DialogDescription class="text-xs text-muted-foreground">
+        <DialogDescription>
           Select one or more Euclid JSON files. Each valid file becomes a new
           project in {{ destinationLabel }}.
         </DialogDescription>
       </DialogHeader>
 
-      <Separator class="my-2" />
 
       <!-- File picker / drop zone -->
       <label
-        class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-border/60 bg-muted/20 px-4 py-6 text-center transition-colors hover:border-primary/50 hover:bg-muted/40"
+        class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[5px] border border-dashed border-prop-border bg-prop-box px-4 py-6 text-center transition-colors hover:border-prop-border-strong hover:bg-prop-box"
         @dragover.prevent
         @drop.prevent="handleDrop"
       >
@@ -27,20 +25,20 @@
           class="hidden"
           @change="handleFileInput"
         />
-        <Upload class="h-5 w-5 text-muted-foreground" />
-        <span class="text-xs font-medium text-foreground">Choose JSON files</span>
-        <span class="text-[10px] text-muted-foreground">or drag and drop them here</span>
+        <Upload class="h-5 w-5 text-prop-label" />
+        <span class="text-[11px] font-medium text-prop-value">Choose JSON files</span>
+        <span class="text-[10px] text-prop-label">or drag and drop them here</span>
       </label>
 
       <!-- Selected files -->
       <div v-if="entries.length" class="space-y-1.5">
         <div class="flex items-center justify-between">
-          <Label class="text-[10px] font-bold uppercase tracking-wide">
+          <Label class="text-[11px] font-medium">
             Files ({{ entries.length }})
           </Label>
           <button
             type="button"
-            class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+            class="text-[10px] text-prop-label transition-colors hover:text-prop-value"
             @click="clearEntries"
           >
             Clear
@@ -50,15 +48,15 @@
           <div
             v-for="entry in entries"
             :key="entry.key"
-            class="flex items-start gap-2 rounded-md border border-border/50 bg-muted/20 px-2.5 py-1.5"
+            class="flex items-start gap-2 rounded-[5px] bg-prop-box px-2.5 py-1.5"
           >
             <CircleCheck v-if="entry.draft" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
             <CircleAlert v-else class="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
             <div class="min-w-0 flex-1">
-              <p class="truncate text-xs font-medium text-foreground">
+              <p class="truncate text-[11px] font-medium text-prop-value">
                 {{ entry.draft ? entry.draft.name : entry.fileName }}
               </p>
-              <p class="truncate text-[10px] text-muted-foreground">
+              <p class="truncate text-[10px] text-prop-label">
                 {{ entry.fileName }}
                 <template v-if="entry.draft"> · {{ entry.draft.width }}×{{ entry.draft.height }}</template>
                 <template v-else> · {{ entry.error }}</template>
@@ -66,7 +64,7 @@
             </div>
             <button
               type="button"
-              class="mt-0.5 shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+              class="mt-0.5 shrink-0 text-prop-label transition-colors hover:text-prop-value"
               :aria-label="`Remove ${entry.fileName}`"
               @click="removeEntry(entry.key)"
             >
@@ -74,24 +72,23 @@
             </button>
           </div>
         </div>
-        <p v-if="invalidCount" class="text-[10px] text-muted-foreground">
+        <p v-if="invalidCount" class="text-[10px] text-prop-label">
           {{ validCount }} ready · {{ invalidCount }} skipped (invalid)
         </p>
       </div>
 
-      <Separator class="my-2" />
 
-      <DialogFooter class="flex gap-2 justify-end">
+      <DialogFooter>
         <Button
           variant="outline"
-          class="h-7 text-xs border-border/50"
+          class="h-7 text-[11px] border-prop-border"
           @click="close"
         >
           Cancel
         </Button>
         <Button
           :disabled="validCount === 0 || isImporting"
-          class="bg-red-600 hover:bg-red-700 text-white hover:text-white border-red-600 hover:border-red-700 h-7 text-xs font-medium"
+          class="h-7 rounded-[5px] px-3 text-[11px] font-medium"
           @click="handleImport"
         >
           {{ isImporting ? 'Importing...' : importLabel }}
@@ -113,7 +110,6 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import { Upload, CircleCheck, CircleAlert, X } from 'lucide-vue-next'
 import useProjects, { type SavedProject } from '@/hooks/useProjects'
 import { parseTemplateJson, type ImportedProjectDraft } from '@/utils/projectImport'

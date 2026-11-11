@@ -1,213 +1,87 @@
 <template>
-  <div class="canvas-design-panel space-y-3">
-    <!-- Canvas Size Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Canvas Size
-        </h3>
-      </div>
-      
-      <div class="grid grid-cols-5 gap-1.5 items-center">
-        <div class="col-span-2">
-          <div class="relative group">
-            <Input
-              v-model="canvasWidth"
-              :value="Math.round(canvasWidth * 100) / 100"
-              @change="changeTemplateWidth"
-              oninput="value=value.replace(/[^\d.]/g,'')"
-              class="pl-7 pr-2 text-xs h-7 font-mono border-input"
-              placeholder="Width"
-            />
-            <div class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-primary/70 group-hover:text-primary">W</div>
-          </div>
-        </div>
-        
-        <div class="flex justify-center">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  :class="[
-                    'h-7 w-7',
-                    isFixed ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground hover:bg-muted'
-                  ]"
-                  @click="changeFixedRatio(!isFixed)"
-                >
-                  <IconLock class="h-3.5 w-3.5" v-if="isFixed" />
-                  <IconUnlock class="h-3.5 w-3.5" v-else />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>{{ isFixed ? 'Unlock Aspect Ratio' : 'Lock Aspect Ratio' }}</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
-        
-        <div class="col-span-2">
-          <div class="relative group">
-            <Input
-              v-model="canvasHeight"
-              :value="Math.round(canvasHeight * 100) / 100"
-              @change="changeTemplateHeight"
-              oninput="value=value.replace(/[^\d.]/g,'')"
-              class="pl-7 pr-2 text-xs h-7 font-mono border-input"
-              placeholder="Height"
-            />
-            <div class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-primary/70 group-hover:text-primary">H</div>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Bleeding and Safety Lines -->
-      <div class="grid grid-cols-5 gap-1.5 items-center mt-1.5">
-        <div class="col-span-2">
-          <div class="relative group">
-            <Input
-              v-model="clip"
-              @change="changeTemplateClip"
-              oninput="value=value.replace(/[^\d]/g,'')"
-              :disabled="unitMode !== 0"
-              class="pl-7 pr-2 text-xs h-7 font-mono border-destructive/20 focus:border-destructive/50"
-              placeholder="Bleed"
-            />
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <div class="absolute left-2 top-1/2 -translate-y-1/2">
-                    <IconCuttingOne class="h-3 w-3 text-destructive/70 group-hover:text-destructive" />
-                  </div>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Bleeding Line</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </div>
-        
-        <div class="flex justify-center">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  :class="[
-                    'h-7 w-7',
-                    isRound ? 'bg-secondary text-foreground ring-1 ring-primary/40' : 'text-muted-foreground hover:bg-muted'
-                  ]"
-                  @click="changeWorkRound(!isRound)"
-                >
-                  <IconRound class="h-3.5 w-3.5" v-if="isRound" />
-                  <IconRightAngle class="h-3.5 w-3.5" v-else />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>{{ isRound ? 'Fillet' : 'Right Angle' }}</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
-        
-        <div class="col-span-2">
-          <div class="relative group">
-            <Input
-              v-model="safe"
-              @change="changeTemplateSafe"
-              oninput="value=value.replace(/[^\d]/g,'')"
-              :disabled="unitMode !== 0"
-              class="pl-7 pr-2 text-xs h-7 font-mono border-green-500/20 focus:border-green-500/50"
-              placeholder="Safety"
-            />
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <div class="absolute left-2 top-1/2 -translate-y-1/2">
-                    <IconShield class="h-3 w-3 text-green-600/70 group-hover:text-green-600" />
-                  </div>
-                </TooltipTrigger>
-                <TooltipContent side="top" class="text-xs">
-                  <p>Safety Line</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </div>
-      </div>
-      
-      <!-- Unit and Size Mode Selectors -->
-      <div class="grid grid-cols-2 gap-2 mt-2">
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-            <IconRuler class="h-2.5 w-2.5" />
-            Unit
-          </Label>
-          <Select v-model="unitMode">
-            <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-              <SelectValue placeholder="Select unit" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="item in DesignUnitMode"
-                :key="item.id"
-                :value="item.id"
-                class="text-xs py-1"
-              >
-                {{ item.name }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-    </div>
-
-    <Separator class="my-2" />
-
-    <!-- Canvas Fill Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-           
-      <Backgrounds />
-    </div>
-
-    <Separator class="my-2" />
-
-    <!-- Canvas Mask Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Canvas Mask
-        </h3>
-      </div>
-      
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-[10px] px-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-            <Blend class="h-2.5 w-2.5" />
-            Opacity</Label>
-          <div class="font-mono text-primary">{{ Math.round(opacity * 100) }}%</div>
-        </div>
-        
-        <div class="px-1">
-          <SliderWithTicks 
-            :model-value="[opacity]" 
-            @update:model-value="(value) => { if (value) { opacity = value[0]; changeMaskOpacity(); } }"
-            :min="0.1" 
-            :max="1" 
-            :step="0.01"
-            :tick-step="0.1"
-            :integer-labels="true"
-            :label-multiplier="100"
-            class="w-full"
+  <div class="canvas-design-panel">
+    <PanelSection title="Canvas">
+      <PropRow label="Dimensions">
+        <PropNumber
+          prefix="W"
+          title="Width"
+          :min="0"
+          :model-value="canvasWidth"
+          @commit="(value) => { canvasWidth = value; changeTemplateWidth() }"
+        />
+        <PropNumber
+          prefix="H"
+          title="Height"
+          :min="0"
+          :model-value="canvasHeight"
+          @commit="(value) => { canvasHeight = value; changeTemplateHeight() }"
+        />
+        <template #trailing>
+          <PropIconButton :label="isFixed ? 'Unlock aspect ratio' : 'Lock aspect ratio'" :active="isFixed" @click="changeFixedRatio(!isFixed)">
+            <Link2 v-if="isFixed" />
+            <Unlink2 v-else />
+          </PropIconButton>
+        </template>
+      </PropRow>
+      <PropRow>
+        <PropField label="Bleed (mm)">
+          <PropNumber
+            :icon="Scissors"
+            title="Bleed (mm)"
+            :min="0"
+            :max="50"
+            :precision="0"
+            :disabled="unitMode !== 0"
+            :model-value="clip"
+            @commit="(value) => { clip = value; changeTemplateClip() }"
           />
-        </div>
-      </div>
-    </div>
+        </PropField>
+        <PropField label="Safe area (mm)">
+          <PropNumber
+            :icon="ShieldCheck"
+            title="Safe area (mm)"
+            :min="0"
+            :max="50"
+            :precision="0"
+            :disabled="unitMode !== 0"
+            :model-value="safe"
+            @commit="(value) => { safe = value; changeTemplateSafe() }"
+          />
+        </PropField>
+        <template #trailing>
+          <PropIconButton :label="isRound ? 'Rounded page corners' : 'Square page corners'" :active="isRound" @click="changeWorkRound(!isRound)">
+            <SquareRoundCorner />
+          </PropIconButton>
+        </template>
+      </PropRow>
+      <PropRow label="Units">
+        <PropSelect
+          aria-label="Units"
+          :model-value="unitMode"
+          :options="UNIT_OPTIONS"
+          @update:model-value="(value) => (unitMode = Number(value))"
+        />
+        <span class="flex-1" />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+    </PanelSection>
+
+    <Backgrounds />
+
+    <PanelSection title="Canvas mask">
+      <PropRow label="Opacity">
+        <PropSlider
+          :model-value="opacity"
+          :min="0.1"
+          :max="1"
+          :step="0.01"
+          :multiplier="100"
+          suffix="%"
+          @update:model-value="(value) => { opacity = value; changeMaskOpacity() }"
+        />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+    </PanelSection>
   </div>
 </template>
 
@@ -235,16 +109,10 @@ import Backgrounds from "../Backgrounds/index.vue";
 import useHistorySnapshot from "@/hooks/useHistorySnapshot";
 import useCanvasScale from '@/hooks/useCanvasScale'
 
-// shadcn/ui components
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Separator } from "@/components/ui/separator";
-import SliderWithTicks from "@/components/ui/slider/SliderWithTicks.vue";
-// Import icons
-import { Blend } from 'lucide-vue-next';
+import { PanelSection, PropRow, PropField, PropNumber, PropSlider, PropSelect, PropIconButton } from "@/components/PropertyPanel";
+import { Link2, Scissors, ShieldCheck, SquareRoundCorner, Unlink2 } from 'lucide-vue-next';
+
+const UNIT_OPTIONS = DesignUnitMode.map((item) => ({ label: item.name, value: item.id }));
 
 const mainStore = useMainStore();
 const templatesStore = useTemplatesStore();
@@ -272,6 +140,12 @@ const templateHeight = computed(() => {
 // const canvasWidth = ref<number>(px2mm(currentTemplate.value.width / currentTemplate.value.zoom))
 const canvasWidth = ref<number>(templateWidth.value);
 const canvasHeight = ref<number>(templateHeight.value);
+
+// Follow size changes made elsewhere (settings, undo, unit switch ...)
+watch([templateWidth, templateHeight], ([width, height]) => {
+  canvasWidth.value = width;
+  canvasHeight.value = height;
+});
 
 // Fixed width/height
 const isFixed = ref(false);

@@ -1,128 +1,55 @@
 <template>
-  <div class="space-y-3">
+  <div class="gif-style-panel">
     <ElementPosition />
 
-    <!-- Animation -->
-    <div class="space-y-2.5 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Animation
-        </h3>
-        <Badge
-          variant="outline"
-          class="text-[10px] px-1.5 py-0 font-mono text-muted-foreground"
-        >
-          {{ isPlaying ? 'Playing' : 'Paused' }}
-        </Badge>
-      </div>
+    <PanelSection title="Animation">
+      <template #actions>
+        <PropIconButton :label="isPlaying ? 'Pause' : 'Play'" @click="togglePlayback">
+          <Pause v-if="isPlaying" />
+          <Play v-else />
+        </PropIconButton>
+        <PropIconButton label="Restart" @click="restartAnimation"><RotateCcw /></PropIconButton>
+        <FileInput @change="(files: FileList) => replaceGif(files)">
+          <button type="button" :class="ICON_BUTTON_CLASS" title="Replace GIF" aria-label="Replace GIF"><ImageUp /></button>
+        </FileInput>
+        <PropIconButton label="Reset" @click="resetGif"><Undo2 /></PropIconButton>
+      </template>
 
-      <!-- Live preview -->
-      <div class="h-28 rounded-md overflow-hidden border border-border/50 bg-background/60 flex items-center justify-center">
-        <img
-          v-if="previewSrc"
-          :src="previewSrc"
-          alt="GIF preview"
-          class="max-h-full max-w-full object-contain"
-        />
-        <ImageIcon v-else class="w-8 h-8 text-muted-foreground/40" />
-      </div>
-
-      <!-- Playback controls -->
-      <div class="grid grid-cols-2 gap-1.5">
-        <Button v-if="isPlaying" variant="outline" size="sm" class="h-8 text-xs" @click="togglePlayback">
-          <Pause class="w-3.5 h-3.5 mr-1.5" />
-          Pause
-        </Button>
-        <Button v-else variant="outline" size="sm" class="h-8 text-xs" @click="togglePlayback">
-          <Play class="w-3.5 h-3.5 mr-1.5" />
-          Play
-        </Button>
-        <Button variant="outline" size="sm" class="h-8 text-xs" @click="restartAnimation">
-          <RotateCcw class="w-3.5 h-3.5 mr-1.5" />
-          Restart
-        </Button>
-      </div>
-
-      <!-- Autoplay -->
-      <div class="flex items-center justify-between pt-1">
-        <Label
-          class="text-[10px] text-muted-foreground cursor-pointer select-none"
-          @click="autoplay = !autoplay; setAutoplay(autoplay)"
-        >
-          Autoplay when added
-        </Label>
-        <Switch :checked="autoplay" @update:checked="setAutoplay" />
-      </div>
-
-      <!-- Playback Speed -->
-      <div class="space-y-1 pt-2 border-t border-border/50">
-        <div class="flex items-center justify-between">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-            <Gauge class="h-2.5 w-2.5" /> Speed
-          </Label>
-          <span class="text-[10px] font-mono text-muted-foreground">{{ playbackSpeed }}×</span>
-        </div>
-        <SliderWithTicks
-          :model-value="[playbackSpeed]"
-          @update:model-value="(val) => playbackSpeed = val[0]"
-          @value-commit="commitPlaybackSpeed"
+      <PropRow label="Speed">
+        <PropSlider
+          :model-value="playbackSpeed"
           :min="0.25"
           :max="4"
           :step="0.25"
-          :tick-step="0.75"
+          :precision="2"
+          suffix="×"
+          @update:model-value="(val) => (playbackSpeed = val)"
+          @commit="commitPlaybackSpeed"
         />
-      </div>
-    </div>
-
-    <!-- Rounded Corners -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Rounded Corners
-        </h3>
-        <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">{{ cornerRadius }}px</Badge>
-      </div>
-      <div class="flex items-center gap-2">
-        <SliderWithTicks
-          :model-value="[cornerRadius]"
-          @update:model-value="(val) => cornerRadius = val[0]"
-          @value-commit="commitCornerRadius"
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+      <PropRow label="Corners">
+        <PropNumber
+          :icon="SquareRoundCorner"
+          title="Corner radius"
           :min="0"
           :max="maxCornerRadius"
-          :step="1"
           :disabled="maxCornerRadius <= 0"
-          class="flex-1"
+          :model-value="cornerRadius"
+          @update:model-value="(val) => (cornerRadius = val)"
+          @commit="commitCornerRadius"
         />
-        <span class="text-xs font-mono text-muted-foreground min-w-[3rem] text-right">{{ cornerRadius }}px</span>
-      </div>
-    </div>
+        <span class="flex-1" />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+      <PropRow label="Autoplay">
+        <Switch :class="SMALL_SWITCH_CLASS" :checked="autoplay" aria-label="Autoplay when added" @update:checked="setAutoplay" />
+      </PropRow>
+    </PanelSection>
 
     <ElementOpacity />
-    <ElementBlend />
-    <ElementOutline />
+    <ElementStroke />
     <ElementShadow :hasShadow="hasShadow" />
-
-    <!-- Replace GIF -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Replace GIF
-        </h3>
-      </div>
-      <FileInput class="flex-1" @change="(files: FileList) => replaceGif(files)">
-        <Button variant="outline" class="w-full h-8 text-xs">
-          <Upload class="w-3.5 h-3.5 mr-1.5" /> Choose GIF
-        </Button>
-      </FileInput>
-    </div>
-
-    <!-- Reset -->
-    <Button variant="outline" class="w-full h-8 text-xs" @click="resetGif">
-      <Undo2 class="w-3.5 h-3.5 mr-1.5" /> Reset
-    </Button>
   </div>
 </template>
 
@@ -131,19 +58,17 @@ import { ref, computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useTemplatesStore } from '@/store'
 import { Image as FabricImage } from 'fabric'
-import { Play, Pause, RotateCcw, Upload, Undo2, ImageIcon, Gauge } from 'lucide-vue-next'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Label } from '@/components/ui/label'
+import { Play, Pause, RotateCcw, Undo2, ImageUp, SquareRoundCorner } from 'lucide-vue-next'
 import { Switch } from '@/components/ui/switch'
 import FileInput from '@/components/FileInput.vue'
 import { getImageDataURL } from '@/utils/image'
-import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
+import {
+  PanelSection, PropRow, PropNumber, PropSlider, PropIconButton, ICON_BUTTON_CLASS, SMALL_SWITCH_CLASS,
+} from '@/components/PropertyPanel'
 import useCanvas from '@/views/Canvas/useCanvas'
 import ElementPosition from '../Components/ElementPosition.vue'
 import ElementOpacity from '../Components/ElementOpacity.vue'
-import ElementBlend from '../Components/ElementBlend.vue'
-import ElementOutline from '../Components/ElementOutline.vue'
+import ElementStroke from '../Components/ElementStroke.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
 
 type ExtendedGif = FabricImage & {

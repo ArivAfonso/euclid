@@ -77,7 +77,7 @@
 
       <!-- Category Grid -->
       <template v-else>
-        <div class="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-0.5 py-1 sticky top-0 bg-white/80 dark:bg-[hsl(0,0%,9%)]/80 backdrop-blur-sm">
+        <div class="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-0.5 py-1 sticky top-0 bg-[hsl(var(--glass))] backdrop-blur-md">
           {{ currentCategoryLabel }}
         </div>
         <div class="grid grid-cols-8 gap-0.5">

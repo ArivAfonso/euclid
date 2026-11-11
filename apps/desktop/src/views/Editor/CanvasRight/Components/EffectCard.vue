@@ -1,19 +1,17 @@
 <template>
-  <div 
-    class="relative group cursor-pointer rounded-md overflow-hidden border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-    :class="[
-      isActive 
-        ? 'border-primary ring-1 ring-primary/50 bg-primary/10' 
-        : 'border-border/50 bg-background/50 hover:border-border hover:bg-muted/30 hover:-translate-y-0.5 hover:shadow-md'
-    ]"
+  <div
+    class="relative cursor-pointer overflow-hidden rounded-[5px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+    :class="isActive ? 'ring-2 ring-prop-value/70' : 'ring-1 ring-inset ring-black/10 hover:opacity-90 dark:ring-white/10'"
     role="button"
     tabindex="0"
+    :aria-pressed="isActive"
+    :title="effect.name"
     @click="$emit('toggle')"
     @keydown.enter.prevent="$emit('toggle')"
     @keydown.space.prevent="$emit('toggle')"
   >
     <!-- Effect Preview -->
-    <div class="relative h-16 overflow-hidden">
+    <div class="relative h-12 overflow-hidden">
       <img
         v-if="effect.preview"
         :src="effect.preview"
@@ -24,20 +22,15 @@
       />
       <div
         v-else
-        class="absolute inset-0 bg-gradient-to-br from-muted/50 to-muted/20 flex items-center justify-center"
+        class="absolute inset-0 flex items-center justify-center bg-prop-box"
+        :class="isActive ? 'text-prop-value' : 'text-prop-icon'"
       >
-        <div 
-          class="w-10 h-10 rounded-lg flex items-center justify-center transition-all"
-          :class="isActive ? 'bg-primary/20 text-primary' : 'bg-muted text-muted-foreground'"
-        >
-          <component :is="getIconComponent(effect.icon)" class="h-5 w-5" />
-        </div>
+        <component :is="getIconComponent(effect.icon)" class="h-4 w-4" />
       </div>
       <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
-      <div class="absolute inset-x-0 bottom-0 p-1">
-        <span class="text-[9px] font-semibold text-white drop-shadow-sm truncate block">{{ effect.name }}</span>
+      <div class="absolute inset-x-0 bottom-0 px-1 pb-0.5">
+        <span class="block truncate text-[9px] font-semibold text-white drop-shadow-sm">{{ effect.name }}</span>
       </div>
-      <div v-if="isActive" class="absolute top-1 left-1 h-2 w-2 rounded-full bg-primary ring-2 ring-white/70"></div>
     </div>
   </div>
 </template>

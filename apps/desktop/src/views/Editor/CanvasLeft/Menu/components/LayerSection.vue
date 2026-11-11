@@ -1,27 +1,22 @@
 <template>
-  <div class="flex h-full flex-col  bg-white dark:bg-[hsl(0,0%,9%)]" @click.stop="cancelElement">
-    <div class="border-b border-border px-3 py-2.5">
-      <div class="relative">
-        <Search class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          v-model="keywords"
-          placeholder="Search layers"
-          class="h-8 pl-9 text-xs"
-        />
-      </div>
+  <div class="flex h-full flex-col" @click.stop="cancelElement">
+    <div :class="PANEL_BAR_CLASS">
+      <PropSearch v-model="keywords" placeholder="Search layers" />
     </div>
-    <div class="flex-1 overflow-y-auto px-2 py-2.5">
-      <LayerDraggableSelf :elements="layerObjects" :index="0" />
+    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+      <LayerDraggableSelf v-if="layerObjects.length" :elements="layerObjects" :index="0" />
+      <p v-else class="px-2 py-6 text-center" :class="HINT_CLASS">
+        {{ keywords.trim() ? 'No layers match your search.' : 'Nothing on this page yet.' }}
+      </p>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, ref, unref, watch } from 'vue'
-import { Search } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 
-import { Input } from '@/components/ui/input'
+import { HINT_CLASS, PANEL_BAR_CLASS, PropSearch } from '@/components/PropertyPanel'
 import { useTemplatesStore } from '@/store'
 import { ElementNames } from '@/types/elements'
 import { WorkSpaceThumbType } from '@/configs/canvas'
@@ -68,8 +63,11 @@ const layerObjects = computed(() => {
       return false
     if (!normalized)
       return true
-    return item.type.toLowerCase().includes(normalized) || 
-           (item.layer && item.layer.toLowerCase().includes(normalized))
+    // The rows show a text layer's text, so it can be searched for too
+    const text = (item as FabricObject & { text?: string }).text
+    return item.type.toLowerCase().includes(normalized) ||
+           (item.layer && item.layer.toLowerCase().includes(normalized)) ||
+           (typeof text === 'string' && text.toLowerCase().includes(normalized))
   })
 })
 </script>

@@ -7,6 +7,7 @@ import { Control, Object as FabricObject, controlsUtils, Point, Polygon, TPointe
 import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import { ArcText } from '@/extension/object/ArcText'
+import { isRichTextbox, type Textbox as RichTextbox } from '@/extension/object/Textbox'
 
 // ─── Shared visible control renderers (uniform across all elements) ───
 
@@ -91,10 +92,33 @@ function renderPillControl(
  */
 const hasContentDrivenHeight = (target: FabricObject): target is Textbox | IText => {
   if (!(target instanceof Textbox || target instanceof IText)) return false
+  // The editor's own text boxes have a resizable frame instead (resizeTextFrame)
+  if (isRichTextbox(target)) return false
   return !(target instanceof ArcText) && target.type?.toLowerCase() !== 'curvedtext'
 }
 
+/**
+ * Dragging a text box's top or bottom edge sets its frame. Shorter than the
+ * text fixes the frame there (text past it is hidden); back to the text's own
+ * height or taller returns to growing with the text. A box that shrinks its
+ * text to fit keeps whatever height it is given.
+ */
+const resizeTextFrame = (target: RichTextbox, transform: Transform, x: number, y: number): boolean => {
+  const localPoint = controlsUtils.getLocalPoint(transform, transform.originX, transform.originY, x, y)
+  // Only from the dragged edge's own side
+  if ((transform.originY === 'top' && localPoint.y <= 0) || (transform.originY === 'bottom' && localPoint.y >= 0)) return false
+  if (!target.scaleY) return false
+  const oldHeight = target.height
+  // Text stroke isn't part of the frame, so no stroke padding here
+  const wanted = Math.max(Math.round(Math.abs(localPoint.y / target.scaleY)), target.fontSize)
+  if (target.autoFit === 'shrink') target.set('fixedHeight', wanted)
+  else if (wanted >= target.calcTextHeight()) target.set({ autoFit: 'grow', fixedHeight: null })
+  else target.set({ autoFit: 'fixed', fixedHeight: wanted })
+  return oldHeight !== target.height
+}
+
 export const changeObjectHeight: TransformActionHandler = (eventData: TPointerEvent, transform: Transform, x: number, y: number) => {
+  if (isRichTextbox(transform.target)) return resizeTextFrame(transform.target, transform, x, y)
   if (hasContentDrivenHeight(transform.target)) {
     // Height is pinned to the text; only heal a stale value left over from
     // before this restriction (or from an interrupted layout).
@@ -538,14 +562,7 @@ const createDimensionControl = (syncCorners: boolean) =>
       const radius = 5
       const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
 
-      // Border
-      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.42)'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.roundRect(-width / 2, -height / 2, width, height, radius)
-      ctx.stroke()
-      
-      // Soft, theme-aware background
+      // Soft, theme-aware background (no border)
       ctx.fillStyle = isDark ? 'rgba(0, 0, 0, 0.92)' : 'rgba(255, 255, 255, 0.96)'
       ctx.beginPath()
       ctx.roundRect(-width / 2, -height / 2, width, height, radius)
@@ -793,9 +810,28 @@ const textSideControl = (key: 'ml' | 'mr', x: number): Control =>
       renderPillControl(key, ctx, left, top, styleOverride, fabricObject),
   })
 
+/**
+ * Top/bottom anchors of text boxes: they resize the editor's own text boxes'
+ * frames (see resizeTextFrame). Other text keeps the plain, invisible handles.
+ */
+const textEdgeControl = (key: 'mt' | 'mb', y: number): Control =>
+  new Control({
+    x: 0,
+    y,
+    actionHandler: changeHeight,
+    cursorStyleHandler: (eventData, control, fabricObject) =>
+      isRichTextbox(fabricObject) ? controlsUtils.scaleSkewCursorStyleHandler(eventData, control, fabricObject) : 'default',
+    actionName: 'scaling',
+    render: (ctx: CanvasRenderingContext2D, left: number, top: number, styleOverride: any, fabricObject: any) => {
+      if (isRichTextbox(fabricObject)) renderPillControl(key, ctx, left, top, styleOverride, fabricObject)
+    },
+  })
+
 export const textboxControls = (): TControlSet => ({
   ...defaultControls(),
   ...resizeControls(),
   ml: textSideControl('ml', -0.5),
   mr: textSideControl('mr', 0.5),
+  mt: textEdgeControl('mt', -0.5),
+  mb: textEdgeControl('mb', 0.5),
 })

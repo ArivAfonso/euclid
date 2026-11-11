@@ -1,16 +1,13 @@
 <template>
-  <div class="hue">
-    <div 
-      class="hue-container"
-      ref="hueRef"
-      @mousedown="$event => handleMouseDown($event)"
-    >
-      <div 
-        class="hue-pointer"
-        :style="{ left: pointerLeft }"
-      >
-        <div class="hue-picker"></div>
-      </div>
+  <!-- The whole row takes the drag; the inner strip is inset by the handle radius so the
+       handle stays inside the rounded ends and its centre maps exactly to the hue. -->
+  <div class="relative cursor-pointer py-0.5" @mousedown="$event => handleMouseDown($event)">
+    <div class="hue-track h-2.5 rounded-full ring-1 ring-inset ring-black/10 dark:ring-white/10"></div>
+    <div ref="hueRef" class="pointer-events-none absolute inset-y-0 inset-x-[7px]">
+      <div
+        class="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.2),0_1px_3px_rgba(0,0,0,0.35)]"
+        :style="{ left: pointerLeft, background: thumbColor }"
+      ></div>
     </div>
   </div>
 </template>
@@ -42,6 +39,8 @@ const color = computed(() => {
   if (props.hue !== -1) hsla.h = props.hue
   return hsla
 })
+
+const thumbColor = computed(() => `hsl(${color.value.h}, 100%, 50%)`)
 
 const pointerLeft = computed(() => {
   if (color.value.h === 0 && pullDirection.value === 'right') return '100%'
@@ -94,31 +93,8 @@ const handleMouseDown = (e: MouseEvent) => {
 onUnmounted(unbindEventListeners)
 </script>
 
-<style lang="scss" scoped>
-.hue {
+<style scoped>
+.hue-track {
   background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
-
-  @include absolute-0();
-}
-.hue-container {
-  cursor: pointer;
-  margin: 0 4px;
-  position: relative;
-  height: 100%;
-}
-.hue-pointer {
-  z-index: 2;
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.hue-picker {
-  cursor: pointer;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px rgba(0, 0, 0, 0.4);
-  background: #fff;
-  transform: translateX(-5px);
 }
 </style>

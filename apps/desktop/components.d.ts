@@ -8,7 +8,6 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     Alpha: typeof import('./src/components/ColorPicker/Alpha.vue')['default']
-    Checkboard: typeof import('./src/components/ColorPicker/Checkboard.vue')['default']
     ColorPicker: typeof import('./src/components/ColorPicker/index.vue')['default']
     Contextmenu: typeof import('./src/components/Contextmenu/index.vue')['default']
     EditableInput: typeof import('./src/components/ColorPicker/EditableInput.vue')['default']

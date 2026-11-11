@@ -11,6 +11,7 @@ import useCanvas from '@/views/Canvas/useCanvas'
 import useCenter from '@/views/Canvas/useCenter'
 import { ElementNames } from '@/types/elements'
 import { applyGuideState } from '@/extension/object/ReferenceLine'
+import { getFieldContext } from '@/extension/text/textFields'
 
 export default () => {
   
@@ -145,7 +146,14 @@ export default () => {
       }
 
       const { exportToPDFBlob } = await import('@/utils/pdfExport')
-      const blob = await exportToPDFBlob(templatesToExport)
+      const blob = await exportToPDFBlob(templatesToExport, {
+        // Page-number fields keep the page's real number when only one page is exported
+        fieldContext: {
+          title: getFieldContext()?.title ?? '',
+          firstPageNumber: rangeType === 'current' ? templatesStore.templateIndex + 1 : 1,
+          pageCount: templates.value.length,
+        },
+      })
       saveAs(blob, `euclid-${Date.now()}.pdf`)
     } catch (err) {
       console.error('PDF export failed:', err)

@@ -23,6 +23,8 @@ import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import { initTableInteraction, type Table } from '@/extension/table'
 import { Chart } from '@/extension/chart'
 import { MathFormula } from '@/extension/object/Math'
+import { isRichTextbox } from '@/extension/object/Textbox'
+import { TextInteractions } from '@/extension/text/textInteractions'
 
 
 
@@ -101,7 +103,12 @@ const setCanvasTransform = () => {
   canvas.setDimensions({width: width.value, height: height.value})
   const objects = canvas.getObjects().filter(ele => !WorkSpaceThumbType.includes(ele.id))
   const boundingBox = getObjectsBoundingBox(objects)
-  if (!boundingBox) return
+  // Resizing wipes the canvas and fabric only redraws on the next frame; while a
+  // sidebar slides the size changes every frame, so draw now or the page blanks out
+  if (!boundingBox) {
+    canvas.renderAll()
+    return
+  }
   let boxWidth = boundingBox.width, boxHeight = boundingBox.height
   let centerX = boundingBox.centerX, centerY = boundingBox.centerY
   const workSpaceDraw = canvas.getObjects().filter(item => item.id === WorkSpaceDrawType)[0]
@@ -114,6 +121,7 @@ const setCanvasTransform = () => {
   zoom.value = Math.min(canvas.getWidth() / boxWidth, canvas.getHeight() / boxHeight) * scalePercentage.value / 100
   canvas.setZoom(zoom.value)
   canvas.absolutePan(new Point(centerX, centerY).scalarMultiply(zoom.value).subtract(canvas.getCenterPoint()), true)
+  canvas.renderAll()
 }
 
 const initCanvas = () => {
@@ -144,6 +152,8 @@ const initCanvas = () => {
     new WheelScroll(canvas),
     ruler,
     new FabricTouch(canvas),
+    // Links (hover, Ctrl+click) and fields in rich text boxes
+    new TextInteractions(canvas),
   )
   const tableCanvas = canvas
   const disposeTableInteraction = initTableInteraction(tableCanvas, {
@@ -195,6 +205,9 @@ const normalizeTextScale = (obj: FabricObject) => {
   if (objWidth != null && objWidth > 0 && scaleX !== 1) {
     updates.width = Math.round(objWidth * scaleX)
   }
+
+  // Indents, paragraph spacing, column gap and a fixed box height scale with the text
+  if (isRichTextbox(obj)) obj.scaleRichMetrics(scaleX, scaleY)
 
   obj.set(updates)
   obj.setCoords()

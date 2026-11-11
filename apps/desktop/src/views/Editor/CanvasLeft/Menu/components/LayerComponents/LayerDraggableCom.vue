@@ -1,156 +1,137 @@
 <template>
-  <div class="layer-item-wrapper">
-    <div 
-      class="layer-item group"
-      :class="{ 'layer-item-active': handleElement && handleElement.id === element.id }"
-      @click.stop="selectElement(element.id)"
-      @mousemove.stop="mouseoverElement(element.id)"
-      @mouseleave.stop="mouseleaveElement(element.id)"
-      :style="{ paddingLeft: `${props.index * 12 + 8}px` }"
+  <!--
+    One row of the layer list, like Figma's: a group's disclosure chevron, the
+    type icon and the name, then (on hover) delete, lock and show / hide. Lock
+    and show / hide stay in view while they are on. The selected layer sits on
+    the soft accent tint; a hidden one is dimmed. Drag a row to reorder.
+  -->
+  <div
+    class="group/layer flex h-7 min-w-0 items-center gap-0.5 rounded-[5px] pr-0.5 text-[11px] text-prop-value transition-colors select-none"
+    :class="isSelected ? 'bg-prop-accent-soft' : 'hover:bg-prop-hover'"
+    :style="{ paddingLeft: `${props.index * 16 + 2}px` }"
+    @click.stop="selectElement(element.id)"
+    @mousemove.stop="mouseoverElement(element.id)"
+    @mouseleave.stop="mouseleaveElement(element.id)"
+  >
+    <button
+      v-if="isGroup"
+      type="button"
+      class="flex h-6 w-4 shrink-0 items-center justify-center rounded-[3px] text-prop-icon hover:text-prop-value focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-prop-border-strong"
+      :aria-label="isExpanded ? 'Collapse group' : 'Expand group'"
+      :aria-expanded="isExpanded"
+      @click.stop="showElement(element.id)"
     >
-      <!-- Left Side: Expand/Drag Icon + Type + Label -->
-      <div class="layer-item-info">
-        <div class="layer-icon-container">
-          <TooltipProvider v-if="element.type.toLowerCase() === ElementNames.GROUP">
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button 
-                  class="layer-action-btn"
-                  @click.stop="showElement(element.id)"
-                >
-                  <IconExpandDownOne v-if="(element as Group).isShow" class="w-3.5 h-3.5" />
-                  <IconFoldUpOne v-else class="w-3.5 h-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                {{ (element as Group).isShow ? 'Collapse' : 'Expand' }}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <TooltipProvider v-else>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <div class="layer-drag-handle">
-                  <IconApplicationMenu class="w-3.5 h-3.5 opacity-60" />
-                </div>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                Drag to reorder
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
-        
-        <div class="layer-type-badge">
-          {{ element.type }}
-        </div>
-        
-        <div class="layer-label">
-          <span v-if="element.type === ElementNames.TEXTBOX || element.type === ElementNames.TEXT" class="layer-text-preview">
-            {{ (element as TextboxElement).text || 'Text' }}
-          </span>
-          <span v-else-if="element.layer" class="layer-name">
-            {{ element.layer }}
-          </span>
-          <span v-else class="layer-name-fallback">
-            {{ element.type }}
-          </span>
-        </div>
-      </div>
-      
-      <!-- Right Side: Action Buttons -->
-      <div class="layer-actions">
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button 
-                class="layer-action-btn"
-                @click.stop="visibleElement(element.id)"
-              >
-                <IconPreviewOpen v-if="element.visible" class="w-3.5 h-3.5" />
-                <IconPreviewClose v-else class="w-3.5 h-3.5 opacity-50" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              {{ element.visible ? 'Hide layer' : 'Show layer' }}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-        
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button 
-                class="layer-action-btn"
-                @click.stop="lockElement(element.id, !(element.lockMovementX && element.lockMovementY))"
-              >
-                <IconLock v-if="element.lockMovementX && element.lockMovementY" class="w-3.5 h-3.5" />
-                <IconUnlock v-else class="w-3.5 h-3.5 opacity-50" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              {{ element.lockMovementX && element.lockMovementY ? 'Unlock layer' : 'Lock layer' }}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-        
-        <TooltipProvider v-if="element.type.toLowerCase() === ElementNames.TEXTBOX || element.type.toLowerCase() === ElementNames.ITEXT">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button 
-                class="layer-action-btn"
-                @click.stop="checkElement(element.id)"
-              >
-                <IconCheckOne v-if="(element as TextboxElement).editable" class="w-3.5 h-3.5 text-green-600 dark:text-green-500" />
-                <IconRound v-else class="w-3.5 h-3.5 opacity-50" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              {{ (element as TextboxElement).editable ? 'Text is editable' : 'Text is locked' }}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-        
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button 
-                class="layer-action-btn layer-delete-btn"
-                @click.stop="deleteElement(element.id)"
-              >
-                <IconDelete class="w-3.5 h-3.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" class="text-xs">
-              Delete layer
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
+      <ChevronRight class="h-3 w-3 stroke-[2] transition-transform" :class="isExpanded && 'rotate-90'" />
+    </button>
+    <span v-else class="w-4 shrink-0" aria-hidden="true" />
+
+    <span class="flex h-6 w-5 shrink-0 items-center justify-center text-prop-icon" :title="typeLabel">
+      <component :is="typeIcon" class="h-3.5 w-3.5 stroke-[1.5]" />
+    </span>
+
+    <span class="min-w-0 flex-1 truncate pl-1" :class="!element.visible && 'opacity-50'">{{ name }}</span>
+
+    <div class="flex shrink-0 items-center">
+      <button
+        type="button"
+        :class="ACTION_CLASS"
+        title="Delete layer"
+        aria-label="Delete layer"
+        @click.stop="deleteElement(element.id)"
+      >
+        <Trash2 />
+      </button>
+      <button
+        type="button"
+        :class="ACTION_CLASS"
+        :data-on="isLocked || undefined"
+        :title="isLocked ? 'Unlock layer' : 'Lock layer'"
+        :aria-label="isLocked ? 'Unlock layer' : 'Lock layer'"
+        :aria-pressed="isLocked"
+        @click.stop="lockElement(element.id, !isLocked)"
+      >
+        <Lock v-if="isLocked" />
+        <LockOpen v-else />
+      </button>
+      <button
+        type="button"
+        :class="ACTION_CLASS"
+        :data-on="!element.visible || undefined"
+        :title="element.visible ? 'Hide layer' : 'Show layer'"
+        :aria-label="element.visible ? 'Hide layer' : 'Show layer'"
+        @click.stop="visibleElement(element.id)"
+      >
+        <Eye v-if="element.visible" />
+        <EyeOff v-else />
+      </button>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, PropType } from 'vue'
-import { CanvasElement, TextboxElement } from '@/types/canvas'
-import { ElementNames } from '@/types/elements'
-
-import { useMainStore } from '@/store'
+import { computed, type Component, type PropType } from 'vue'
 import { storeToRefs } from 'pinia'
-import useHandleElement from "@/hooks/useHandleElement"
-import { Group, Object as FabricObject } from 'fabric'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import type { Group, Object as FabricObject } from 'fabric'
+import {
+  Barcode, ChartColumnBig, ChevronRight, Circle, Crop, Eye, EyeOff, Film, Group as GroupIcon, Image, Lock, LockOpen,
+  Minus, MoveRight, Pentagon, QrCode, Rainbow, Shapes, Sigma, Spline, Square, SquareDashed, Table, Trash2, Type, Video,
+} from 'lucide-vue-next'
+import { useMainStore } from '@/store'
+import useHandleElement from '@/hooks/useHandleElement'
 
-const { 
-  selectElement, 
-  visibleElement, 
-  lockElement, 
-  deleteElement, 
-  showElement, 
-  mouseoverElement, 
+/**
+ * A 24px action at the end of the row. Hidden until the row is hovered,
+ * unless it is switched on (`data-on`: locked, hidden), which keeps it shown.
+ */
+const ACTION_CLASS = [
+  'flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-prop-icon transition-colors',
+  'hover:bg-prop-hover hover:text-prop-value',
+  'focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-prop-border-strong',
+  'opacity-0 group-hover/layer:opacity-100 data-[on]:opacity-100',
+  '[&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:stroke-[1.5]',
+].join(' ')
+
+/** Each element type's icon and default name */
+const TYPES: Record<string, { label: string; icon: Component }> = {
+  textbox: { label: 'Text', icon: Type },
+  text: { label: 'Text', icon: Type },
+  'i-text': { label: 'Text', icon: Type },
+  itext: { label: 'Text', icon: Type },
+  verticaltext: { label: 'Vertical text', icon: Type },
+  arctext: { label: 'Arc text', icon: Rainbow },
+  image: { label: 'Image', icon: Image },
+  svgimage: { label: 'Image', icon: Image },
+  cropimage: { label: 'Image', icon: Crop },
+  gifimage: { label: 'GIF', icon: Film },
+  video: { label: 'Video', icon: Video },
+  mask: { label: 'Mask', icon: SquareDashed },
+  path: { label: 'Path', icon: Spline },
+  rect: { label: 'Rectangle', icon: Square },
+  circle: { label: 'Circle', icon: Circle },
+  ellipse: { label: 'Ellipse', icon: Circle },
+  polygon: { label: 'Polygon', icon: Pentagon },
+  line: { label: 'Line', icon: Minus },
+  polyline: { label: 'Line', icon: Spline },
+  arrow: { label: 'Arrow', icon: MoveRight },
+  qrcode: { label: 'QR code', icon: QrCode },
+  barcode: { label: 'Barcode', icon: Barcode },
+  math: { label: 'Formula', icon: Sigma },
+  table: { label: 'Table', icon: Table },
+  chart: { label: 'Chart', icon: ChartColumnBig },
+  group: { label: 'Group', icon: GroupIcon },
+  activeselection: { label: 'Selection', icon: GroupIcon },
+}
+
+const TEXT_TYPES = ['textbox', 'text', 'i-text', 'itext', 'verticaltext', 'arctext']
+
+const {
+  selectElement,
+  visibleElement,
+  lockElement,
+  deleteElement,
+  showElement,
+  mouseoverElement,
   mouseleaveElement,
-  checkElement,
 } = useHandleElement()
 
 const props = defineProps({
@@ -167,77 +148,26 @@ const props = defineProps({
 const mainStore = useMainStore()
 const { canvasObject } = storeToRefs(mainStore)
 
-const handleElement = computed(() => canvasObject.value as FabricObject)
+const type = computed(() => String(props.element.type ?? '').toLowerCase())
+const isGroup = computed(() => type.value === 'group')
+const isExpanded = computed(() => !!(props.element as Group & { isShow?: boolean }).isShow)
+const isSelected = computed(() => !!canvasObject.value && (canvasObject.value as FabricObject).id === props.element.id)
+const isLocked = computed(() => !!(props.element.lockMovementX && props.element.lockMovementY))
+
+const typeLabel = computed(() => {
+  const known = TYPES[type.value]?.label
+  if (known) return known
+  return type.value ? type.value.charAt(0).toUpperCase() + type.value.slice(1) : 'Layer'
+})
+const typeIcon = computed(() => TYPES[type.value]?.icon ?? Shapes)
+
+/** A text layer shows its first line; others their layer name, or their type */
+const name = computed(() => {
+  const element = props.element as FabricObject & { text?: string; layer?: string }
+  if (TEXT_TYPES.includes(type.value)) {
+    const firstLine = String(element.text ?? '').trim().split('\n')[0]
+    if (firstLine) return firstLine
+  }
+  return element.layer || typeLabel.value
+})
 </script>
-
-<style scoped>
-.layer-item-wrapper {
-  @apply w-full;
-}
-
-.layer-item {
-  @apply flex items-center justify-between gap-2 h-9 px-2 py-1.5 
-         rounded-md transition-all duration-150 cursor-pointer
-         border border-transparent
-         hover:bg-accent/50 hover:border-border;
-}
-
-.layer-item-active {
-  @apply bg-primary/10 border-primary/30 
-         dark:bg-primary/20 dark:border-primary/40;
-}
-
-.layer-item-info {
-  @apply flex items-center gap-2 flex-1 min-w-0;
-}
-
-.layer-icon-container {
-  @apply flex items-center justify-center shrink-0;
-}
-
-.layer-drag-handle {
-  @apply flex items-center justify-center w-5 h-5 rounded 
-         hover:bg-accent transition-colors cursor-grab active:cursor-grabbing;
-}
-
-.layer-action-btn {
-  @apply flex items-center justify-center w-6 h-6 rounded 
-         hover:bg-accent transition-colors
-         text-foreground/70 hover:text-foreground;
-}
-
-.layer-delete-btn {
-  @apply hover:bg-destructive/10 hover:text-destructive;
-}
-
-.layer-type-badge {
-  @apply px-1.5 py-0.5 text-[10px] font-medium rounded 
-         bg-muted text-muted-foreground
-         shrink-0 uppercase tracking-wide;
-}
-
-.layer-label {
-  @apply flex-1 min-w-0 text-xs font-medium truncate;
-}
-
-.layer-text-preview {
-  @apply truncate text-foreground/80;
-}
-
-.layer-name {
-  @apply truncate text-foreground;
-}
-
-.layer-name-fallback {
-  @apply truncate text-muted-foreground italic;
-}
-
-.layer-actions {
-  @apply flex items-center gap-0.5 shrink-0 
-         opacity-0 group-hover:opacity-100 transition-opacity;
-}
-
-.layer-item-active .layer-actions {
-  @apply opacity-100;
-}
-</style>

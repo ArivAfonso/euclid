@@ -10,6 +10,10 @@ export interface PathPoint {
   Y: number
 }
 
+/**
+ * One extra paint layer in an object's `effects` (see extension/effects/paintLayers):
+ * type 0 a stroke layer, 1 a drop shadow, 2 a fill layer.
+ */
 export interface EffectItem {
   id: string
   type: number
@@ -25,4 +29,6 @@ export interface EffectItem {
   offsetY?: number
   blur?: number
   shadowColor?: string
+  // Fill layer color
+  fill?: string
 }

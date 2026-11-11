@@ -99,6 +99,8 @@ export const propertiesToInclude = [
   'endStyle',
   'curveType',
   'effects',
+  // Own fill / stroke / shadow switched off with the eye in the sidebar
+  'hiddenPaints',
   'imageEffects',
   'imageEffectsOriginalSrc',
   'mask',
@@ -115,6 +117,8 @@ export const propertiesToInclude = [
   'cornerRadius',
   'showInExport',
   'warp',
+  // Text box frame height (autofit); the rest of rich text is saved by the Textbox itself
+  'fixedHeight',
 ]
 
 export const WorkSpaceDrawData = {

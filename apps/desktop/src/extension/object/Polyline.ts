@@ -9,6 +9,7 @@ import {
   isValidBezierLength, nearestOnBezier, nearestOnPolyline, removeBezierAnchor, removePolylinePoint, smoothPolyline,
   type ElbowCommand,
 } from '@/utils/bezier'
+import { withPaintLayers } from '@/extension/effects/paintLayers'
 
 /**
  * `straight`: points are vertices joined by segments.
@@ -857,5 +858,8 @@ function renderBezierHandle(
   ctx.stroke()
   ctx.restore()
 }
+
+// Stacked fill / stroke / shadow layers from the sidebar's + buttons
+withPaintLayers(Polyline)
 
 classRegistry.setClass(Polyline)

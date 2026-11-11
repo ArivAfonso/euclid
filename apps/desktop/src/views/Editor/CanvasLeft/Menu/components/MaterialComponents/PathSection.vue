@@ -1,22 +1,22 @@
 <template>
-  <section class="space-y-2">
-    <div v-for="category in categories" :key="category.type" class="space-y-1.5">
-      <h3 class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground select-none">
+  <section class="space-y-1">
+    <div v-for="category in categories" :key="category.type" class="space-y-0.5">
+      <h4 class="flex h-6 items-center text-[11px] text-prop-label select-none">
         {{ category.type }}
-      </h3>
-      <div class="grid grid-cols-6 gap-1">
+      </h4>
+      <div class="grid grid-cols-6 gap-0.5">
         <button
           v-for="(shape, index) in category.children"
           :key="index"
           type="button"
-          class="group flex aspect-square items-center justify-center rounded-md border border-border/50 bg-muted/30 transition-all hover:border-primary hover:bg-primary/10 hover:scale-105 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          :class="ICON_CELL_CLASS"
           @click="selectShape(shape)"
         >
           <svg
             overflow="visible"
             width="20"
             height="20"
-            class="text-muted-foreground transition-colors group-hover:text-primary"
+            class="shrink-0"
           >
             <g :transform="`scale(${20 / shape.viewBox[0]}, ${20 / shape.viewBox[1]})`">
               <path
@@ -38,6 +38,7 @@
 </template>
 
 <script lang="ts" setup>
+import { ICON_CELL_CLASS } from '@/components/PropertyPanel'
 import type { PropType } from 'vue'
 import { PathShapeLibs } from '@/configs/shape'
 import type { PathPoolItem } from '@/types/elements'

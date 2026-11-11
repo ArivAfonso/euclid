@@ -10,10 +10,12 @@ import useHandleTemplate from "./useHandleTemplate";
 import useHandleElement from "./useHandleElement";
 import useHistorySnapshot from "./useHistorySnapshot";
 import useGuides from "./useGuides";
+import usePrintDialog from "./usePrintDialog";
 import { CanvasElement, GroupElement } from "@/types/canvas";
 import { ElementNames } from "@/types/elements";
 
 export default () => {
+  const { openPrintDialog } = usePrintDialog();
   const mainStore = useMainStore();
   const keyboardStore = useKeyboardStore();
   const templatesStore = useTemplatesStore();
@@ -147,11 +149,12 @@ export default () => {
     if (shiftKey && !shiftKeyState.value) keyboardStore.setShiftKeyState(true);
     if (!disableHotkeys.value && key === KEYS.SPACE) keyboardStore.setSpaceKeyState(true);
 
-    // if (ctrlOrMetaKeyActive && key === KEYS.P) {
-    //   e.preventDefault()
-    //   mainStore.setDialogForExport('pdf')
-    //   return
-    // }
+    if (ctrlOrMetaKeyActive && key === KEYS.P) {
+      // Always: the browser's own print would print the editor's UI, not the design
+      e.preventDefault();
+      openPrintDialog();
+      return;
+    }
     if (shiftKey && key === KEYS.F5) {
       golbelPreventDefault(e);
       keyboardStore.setShiftKeyState(false);

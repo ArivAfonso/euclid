@@ -1,6 +1,6 @@
 <template>
   <div
-    class="z-50 min-w-[7.25rem] max-h-[70vh] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md animate-in fade-in-80
+    class="z-50 min-w-[7.25rem] max-h-[70vh] overflow-y-auto rounded-md border glass p-1 text-popover-foreground shadow-md animate-in fade-in-80
            data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95
            [&::-webkit-scrollbar]:w-1 
            [&::-webkit-scrollbar-track]:bg-transparent
@@ -59,7 +59,7 @@
     <div
       v-if="activeSubmenu"
       :style="submenuStyle"
-      class="fixed z-[10000] min-w-[8.25rem] max-h-[70vh] overflow-y-auto rounded-md bg-popover text-popover-foreground shadow-md
+      class="fixed z-[10000] min-w-[8.25rem] max-h-[70vh] overflow-y-auto rounded-md text-popover-foreground shadow-md
              data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95
              [&::-webkit-scrollbar]:w-1
              [&::-webkit-scrollbar-track]:bg-transparent

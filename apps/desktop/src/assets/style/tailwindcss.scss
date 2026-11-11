@@ -29,7 +29,62 @@
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --radius: 0.5rem
+    --radius: 0.5rem;
+    /*
+     * Glass: translucent fill, hairline edge, top-edge light catch, modal scrim.
+     * --glass-backdrop pushes whatever is behind the surface toward the theme
+     * (lighter here, darker in .dark) before blurring, so the glass keeps its
+     * tone over contrasting content instead of averaging out to mid-gray,
+     * which is what made text unreadable. --glass-muted-foreground is a
+     * stronger secondary text color used only inside glass surfaces.
+     */
+    --glass: 0 0% 100% / 0.78;
+    --glass-backdrop: blur(20px) saturate(160%) brightness(1.1);
+    --glass-border: 0 0% 0% / 0.08;
+    --glass-highlight: 0 0% 100% / 0.75;
+    --glass-muted-foreground: 0 0% 32%;
+    /*
+     * Fills inside glass (see .glass): translucent tints of the frost rather
+     * than opaque grays. fill: quiet backgrounds and tracks; fill-strong: hover,
+     * highlighted and selected rows; field: inputs and raised controls;
+     * input: field outlines. Light glass darkens a little on hover.
+     */
+    --glass-fill: 0 0% 0% / 0.045;
+    --glass-fill-strong: 0 0% 0% / 0.07;
+    --glass-field: 0 0% 100% / 0.5;
+    --glass-input: 0 0% 0% / 0.14;
+    /* glass-panel: dialogs and sheets. Mostly opaque, since they hold forms and long text */
+    --glass-panel: 0 0% 100% / 0.88;
+    --glass-panel-muted-foreground: 0 0% 38%;
+    --glass-scrim: 0 0% 0% / 0.4;
+    /*
+     * Property sidebar (Figma UI3-style inspector): section titles, grey
+     * labels above fields, values, dim prefixes (X, W ...) and icons.
+     * Fields are filled grey boxes (box) that show a hairline (border) on
+     * hover and the accent when focused; dropdowns and buttons are outlined
+     * with the same hairline. segment: the raised pill of a segmented control.
+     * panel / popover: the surfaces fields sit on (the sidebar, a settings
+     * popover), used where a field is split by a gap of its background.
+     * accent: focus, sliders and open toggles (accent-soft behind them).
+     */
+    --prop-title: 0 0% 9%;
+    --prop-label: 0 0% 47%;
+    --prop-value: 0 0% 10%;
+    --prop-select: 0 0% 32%;
+    --prop-dim: 0 0% 58%;
+    --prop-icon: 0 0% 30%;
+    --prop-hover: 0 0% 0% / 0.05;
+    --prop-box: 0 0% 0% / 0.04;
+    --prop-box-hover: 0 0% 0% / 0.065;
+    --prop-active: 0 0% 0% / 0.09;
+    --prop-divider: 0 0% 0% / 0.09;
+    --prop-border: 0 0% 0% / 0.1;
+    --prop-border-strong: 0 0% 0% / 0.18;
+    --prop-segment: 0 0% 100%;
+    --prop-panel: 0 0% 100%;
+    --prop-popover: 0 0% 100%;
+    --prop-accent: 0 0% 10%;
+    --prop-accent-soft: 0 0% 0% / 0.09
   }
   .dark {
     color-scheme: dark;
@@ -56,7 +111,52 @@
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%
+    --chart-5: 340 75% 55%;
+    --glass: 0 0% 11% / 0.78;
+    --glass-backdrop: blur(20px) saturate(160%) brightness(0.5);
+    --glass-border: 0 0% 100% / 0.09;
+    --glass-highlight: 0 0% 100% / 0.07;
+    --glass-muted-foreground: 0 0% 74%;
+    /*
+     * Dark glass darkens on hover too, keeping the tint of what's behind.
+     * Fields lift slightly instead, so inputs and active tabs still stand
+     * out from the darker tracks and hover rows around them.
+     */
+    --glass-fill: 0 0% 0% / 0.16;
+    --glass-fill-strong: 0 0% 0% / 0.3;
+    --glass-field: 0 0% 100% / 0.06;
+    --glass-input: 0 0% 100% / 0.1;
+    --glass-panel: 0 0% 8% / 0.86;
+    --glass-panel-muted-foreground: 0 0% 66%;
+    --glass-scrim: 0 0% 0% / 0.55;
+    --prop-title: 0 0% 93%;
+    --prop-label: 0 0% 62%;
+    --prop-value: 0 0% 92%;
+    --prop-select: 0 0% 74%;
+    --prop-dim: 0 0% 50%;
+    --prop-icon: 0 0% 76%;
+    --prop-hover: 0 0% 100% / 0.07;
+    --prop-box: 0 0% 100% / 0.065;
+    --prop-box-hover: 0 0% 100% / 0.09;
+    --prop-active: 0 0% 100% / 0.13;
+    --prop-divider: 0 0% 100% / 0.08;
+    --prop-border: 0 0% 100% / 0.12;
+    --prop-border-strong: 0 0% 100% / 0.2;
+    --prop-segment: 0 0% 100% / 0.14;
+    --prop-panel: 0 0% 9%;
+    --prop-popover: 0 0% 13%;
+    --prop-accent: 0 0% 90%;
+    --prop-accent-soft: 0 0% 100% / 0.14
+  }
+  /* The property sidebar is set in Inter at 11px, like Figma's inspector */
+  .prop-panel {
+    font-family: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Inside a settings popover (frosted glass), the hairlines that split fields are clear, so the glass shows through */
+  .prop-popover {
+    --prop-panel: 0 0% 0% / 0;
   }
   .dark .sidebar-panel {
     --foreground: 0 0% 90%;
@@ -73,5 +173,187 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+@layer components {
+  /*
+   * One timing for everything that moves when a sidebar opens or closes: the
+   * left panel, the right panel, their close buttons and the controls strip
+   * at the bottom of the canvas that re-centers. Pair it with a
+   * transition-[...] utility; change the numbers here and they all follow.
+   */
+  .slide-sync {
+    transition-duration: 440ms;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slide-sync {
+      transition-duration: 0.01ms;
+    }
+  }
+
+  /*
+   * Frosted surface for floating UI: menus, popovers, tooltips, toasts and
+   * toolbars that sit over the canvas. Lives in the components layer so a
+   * bg-* / border-* utility passed by a caller still wins.
+   *
+   * The top-edge highlight rides on --tw-ring-offset-shadow, which Tailwind's
+   * shadow-* utilities include in their box-shadow, so `glass shadow-md`
+   * keeps both instead of the utility wiping out the highlight.
+   *
+   * backdrop-filter makes the element a containing block for position:fixed
+   * descendants, so anything fixed inside a glass surface must be portaled.
+   */
+  .glass {
+    /* Re-points text-muted-foreground for everything inside the surface */
+    --muted-foreground: var(--glass-muted-foreground);
+    /*
+     * Re-points the surface tokens too, so everything inside tints the frost
+     * instead of covering it: hover / highlighted / selected rows (accent),
+     * separators and hairlines (border), search boxes and tracks (muted),
+     * inputs, select triggers and outline buttons (background, input).
+     * Opacity modifiers still work on these (see `surface` in
+     * tailwind.config.js). Use .glass-solid where content scrolls under
+     * sticky parts and needs them opaque.
+     */
+    --background: var(--glass-field);
+    --card: var(--glass-field);
+    --popover: var(--glass-field);
+    --muted: var(--glass-fill);
+    --secondary: var(--glass-fill-strong);
+    --accent: var(--glass-fill-strong);
+    --border: var(--glass-border);
+    --input: var(--glass-input);
+    background-color: hsl(var(--glass));
+    border-color: hsl(var(--glass-border));
+    --tw-ring-offset-shadow: inset 0 1px 0 0 hsl(var(--glass-highlight));
+    box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
+    -webkit-backdrop-filter: var(--glass-backdrop);
+    backdrop-filter: var(--glass-backdrop);
+  }
+
+  /*
+   * Modifier for large glass surfaces (dialogs, sheets): use with `glass`.
+   * Swaps the tokens `glass` reads, so the frost stays subtle behind forms.
+   */
+  .glass-panel {
+    --glass: var(--glass-panel);
+    --glass-muted-foreground: var(--glass-panel-muted-foreground);
+  }
+
+  /*
+   * Opaque surface tokens again inside a glass surface, for content that
+   * scrolls under sticky parts (data grids, table headers) and for solid
+   * knobs (switch and slider thumbs). Same values as :root / .dark above:
+   * keep them in sync.
+   */
+  .glass-solid {
+    --background: 0 0% 100%;
+    --card: 0 0% 100%;
+    --popover: 0 0% 100%;
+    --secondary: 0 0% 96.1%;
+    --muted: 0 0% 96.1%;
+    --accent: 0 0% 96.1%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+  }
+  .dark .glass-solid {
+    --background: 0 0% 7%;
+    --card: 0 0% 9%;
+    --popover: 0 0% 9%;
+    --secondary: 0 0% 12%;
+    --muted: 0 0% 12%;
+    --accent: 0 0% 12%;
+    --border: 0 0% 18%;
+    --input: 0 0% 18%;
+  }
+
+  /* Transparency checkerboard for small color swatches and the opacity slider */
+  .bg-checker {
+    background-color: #fff;
+    background-image: repeating-conic-gradient(#e5e5e5 0% 25%, transparent 0% 50%);
+    background-size: 8px 8px;
+  }
+  .dark .bg-checker {
+    background-color: hsl(0 0% 22%);
+    background-image: repeating-conic-gradient(hsl(0 0% 30%) 0% 25%, transparent 0% 50%);
+  }
+
+  /* Dimmed, softly blurred backdrop behind modal sheets and dialogs */
+  .glass-scrim {
+    background-color: hsl(var(--glass-scrim));
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  /*
+   * Shared settings editors (chart / formula) in the right sidebar: like the
+   * rest of the inspector, a field's label sits above its control.
+   */
+  .prop-field-inner {
+    display: flex;
+    flex-direction: column;
+  }
+  .prop-field-label {
+    display: flex;
+    align-items: center;
+    height: 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: hsl(var(--prop-label));
+    user-select: none;
+  }
+  .prop-field-control {
+    min-width: 0;
+  }
+  /* Their plain inputs and dropdowns, at field height: filled inputs, outlined dropdowns */
+  .prop-compact input.border:not([role='grid'] input) {
+    height: 1.5rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    border-color: transparent;
+    border-radius: 5px;
+    background-color: hsl(var(--prop-box));
+    font-size: 11px;
+    color: hsl(var(--prop-value));
+  }
+  .prop-compact input.border:not([role='grid'] input):hover {
+    border-color: hsl(var(--prop-border));
+  }
+  .prop-compact input.border:not([role='grid'] input):focus {
+    border-color: hsl(var(--prop-border-strong));
+    box-shadow: none;
+  }
+  .prop-compact button[role='combobox']:not([role='grid'] button) {
+    height: 1.5rem;
+    padding-left: 0.5rem;
+    padding-right: 0.375rem;
+    border-color: transparent;
+    border-radius: 5px;
+    background-color: hsl(var(--prop-box));
+    font-size: 11px;
+    color: hsl(var(--prop-select));
+  }
+  .prop-compact button[role='combobox']:not([role='grid'] button):hover {
+    border-color: hsl(var(--prop-border));
+    background-color: hsl(var(--prop-box));
+  }
+  .prop-compact button[role='combobox']:not([role='grid'] button)[data-state='open'] {
+    border-color: hsl(var(--prop-border-strong));
+  }
+  .prop-compact button.h-8:not([role='grid'] button),
+  .prop-compact button.h-7:not([role='grid'] button) {
+    height: 1.5rem;
+    font-size: 11px;
+  }
+  .prop-compact textarea {
+    font-size: 11px;
+  }
+  .prop-compact label {
+    font-size: 11px;
+    line-height: 1rem;
   }
 }

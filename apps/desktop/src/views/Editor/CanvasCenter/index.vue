@@ -10,7 +10,7 @@
     <transition name="fade">
       <div
         v-if="isImageLoading"
-        class="absolute bottom-3 right-3 flex items-center gap-2 rounded-md bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-slate-200/90 dark:text-slate-900"
+        class="absolute bottom-3 right-3 flex items-center gap-2 rounded-lg border glass px-3 py-1.5 text-xs font-medium text-foreground shadow-lg"
       >
         <Loader2 class="h-3.5 w-3.5 animate-spin" />
         <span>Loading image...</span>

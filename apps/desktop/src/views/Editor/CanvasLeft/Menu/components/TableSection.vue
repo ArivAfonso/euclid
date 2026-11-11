@@ -1,162 +1,142 @@
 <template>
-  <div class="flex h-full flex-col bg-white dark:bg-[hsl(0,0%,9%)]">
-    <div class="flex-1 overflow-y-auto px-3 py-3">
-      <div class="space-y-2.5">
-        <Button variant="outline" size="sm" class="w-full h-7 text-[11px] justify-start" @click="backToComponents">
-          <ArrowLeft class="h-3 w-3 mr-1" />Components
-        </Button>
+  <div class="flex h-full flex-col">
+    <!-- Back to the components, and where you are -->
+    <div :class="cn(PANEL_BAR_CLASS, 'gap-1.5 pl-2')">
+      <button
+        type="button"
+        :class="ICON_BUTTON_CLASS"
+        title="Back to components"
+        aria-label="Back to components"
+        @click="backToComponents"
+      >
+        <ArrowLeft />
+      </button>
+      <h3 class="text-[11px] font-semibold text-prop-title select-none">Table</h3>
+    </div>
 
-        <!-- Grid picker -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Insert Table
-            </h3>
-            <Badge variant="outline" class="text-[10px] px-1.5 py-0 select-none font-mono">
-              {{ hoverRows }} × {{ hoverCols }}
-            </Badge>
-          </div>
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <!-- Grid picker -->
+      <PanelSection title="Insert table">
+        <template #actions>
+          <span class="px-1 font-mono text-[11px] tabular-nums text-prop-label select-none">{{ hoverRows }} × {{ hoverCols }}</span>
+        </template>
+        <div
+          class="mx-auto grid w-fit gap-[3px]"
+          :style="{ gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)` }"
+          @mouseleave="resetHover"
+        >
+          <button
+            v-for="index in GRID_ROWS * GRID_COLS"
+            :key="index"
+            type="button"
+            class="h-[22px] w-[22px] rounded-[3px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-prop-border-strong"
+            :class="isHighlighted(index - 1) ? 'bg-prop-accent/30' : 'bg-prop-box hover:bg-prop-box-hover'"
+            :aria-label="`Insert ${cellRow(index - 1) + 1} by ${cellCol(index - 1) + 1} table`"
+            @mouseenter="setHover(index - 1)"
+            @focus="setHover(index - 1)"
+            @click="insertTable(cellRow(index - 1) + 1, cellCol(index - 1) + 1)"
+          ></button>
+        </div>
+        <p class="text-center" :class="HINT_CLASS">Hover to choose a size, click to insert</p>
+      </PanelSection>
 
-          <div
-            class="grid gap-[3px] w-fit mx-auto"
-            :style="{ gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)` }"
-            @mouseleave="resetHover"
+      <!-- Custom size -->
+      <PanelSection title="Custom size">
+        <PropRow>
+          <PropField label="Rows">
+            <PropNumber
+              :icon="Rows3"
+              title="Rows"
+              :min="1"
+              :max="MAX_ROWS"
+              :precision="0"
+              :model-value="customRows"
+              @update:model-value="(value) => (customRows = value)"
+            />
+          </PropField>
+          <PropField label="Columns">
+            <PropNumber
+              :icon="Columns3"
+              title="Columns"
+              :min="1"
+              :max="MAX_COLS"
+              :precision="0"
+              :model-value="customCols"
+              @update:model-value="(value) => (customCols = value)"
+            />
+          </PropField>
+        </PropRow>
+        <button type="button" :class="TEXT_BUTTON_CLASS" class="w-full" @click="insertCustom">
+          <Plus />
+          <span>Add {{ clampedRows }} × {{ clampedCols }} table</span>
+        </button>
+      </PanelSection>
+
+      <!-- Style presets -->
+      <PanelSection title="Style">
+        <template #actions>
+          <span class="px-1 text-[11px] text-prop-label select-none">{{ selectedPreset.name }}</span>
+        </template>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button
+            v-for="preset in TablePresets"
+            :key="preset.id"
+            type="button"
+            :class="TILE_CLASS"
+            class="p-1.5"
+            :title="preset.name"
+            :aria-pressed="preset.id === selectedPresetId"
+            :data-active="preset.id === selectedPresetId || undefined"
+            @click="selectedPresetId = preset.id"
           >
-            <button
-              v-for="index in GRID_ROWS * GRID_COLS"
-              :key="index"
-              type="button"
-              class="w-[22px] h-[22px] rounded-[3px] border transition-colors cursor-pointer"
-              :class="isHighlighted(index - 1)
-                ? 'bg-primary/20 border-primary'
-                : 'bg-background border-border hover:border-primary/50'"
-              :aria-label="`Insert ${cellRow(index - 1) + 1} by ${cellCol(index - 1) + 1} table`"
-              @mouseenter="setHover(index - 1)"
-              @click="insertTable(cellRow(index - 1) + 1, cellCol(index - 1) + 1)"
-            ></button>
-          </div>
-          <p class="text-[10px] text-muted-foreground text-center select-none">
-            Hover to choose a size, click to insert
-          </p>
+            <TablePresetPreview :preset="preset" class="w-full" />
+            <span class="text-[10px]">{{ preset.name }}</span>
+          </button>
         </div>
+        <p :class="HINT_CLASS">Used for new tables. Restyle an existing table from the right panel.</p>
+      </PanelSection>
 
-        <Separator />
-
-        <!-- Custom size -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Custom Size
-            </h3>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="space-y-1">
-              <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-                <Rows3 class="h-2.5 w-2.5" />Rows
-              </Label>
-              <Input v-model.number="customRows" type="number" min="1" :max="MAX_ROWS" class="h-8 text-xs" @keydown.stop />
-            </div>
-            <div class="space-y-1">
-              <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-                <Columns3 class="h-2.5 w-2.5" />Columns
-              </Label>
-              <Input v-model.number="customCols" type="number" min="1" :max="MAX_COLS" class="h-8 text-xs" @keydown.stop />
-            </div>
-          </div>
-          <Button size="sm" class="w-full h-8 text-xs" @click="insertCustom">
-            <Plus class="h-3.5 w-3.5 mr-1" />
-            Add {{ clampedRows }} × {{ clampedCols }} table
-          </Button>
+      <!-- Templates -->
+      <PanelSection title="Quick start">
+        <div class="-mx-2 space-y-px">
+          <button
+            v-for="template in templates"
+            :key="template.name"
+            type="button"
+            :class="LIST_ROW_CLASS"
+            @click="insertTemplate(template)"
+          >
+            <component :is="template.icon" />
+            <span class="min-w-0 flex-1 truncate">{{ template.name }}</span>
+            <span class="font-mono text-[10px] tabular-nums text-prop-label">{{ template.data.length }} × {{ template.data[0].length }}</span>
+          </button>
         </div>
+      </PanelSection>
 
-        <Separator />
-
-        <!-- Style presets -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Style
-            </h3>
-            <Badge variant="secondary" class="text-[10px] px-1.5 py-0 select-none">{{ selectedPreset.name }}</Badge>
-          </div>
-          <div class="grid grid-cols-4 gap-1.5">
-            <button
-              v-for="preset in TablePresets"
-              :key="preset.id"
-              type="button"
-              class="flex flex-col items-center gap-1 rounded-md border p-1 transition-colors cursor-pointer"
-              :class="preset.id === selectedPresetId ? 'border-primary ring-1 ring-primary/40' : 'border-border hover:border-primary/50'"
-              :title="preset.name"
-              @click="selectedPresetId = preset.id"
-            >
-              <TablePresetPreview :preset="preset" class="w-full" />
-              <span class="text-[9px] font-medium text-muted-foreground truncate w-full text-center">{{ preset.name }}</span>
-            </button>
-          </div>
-          <p class="text-[10px] text-muted-foreground select-none">Used for new tables. Restyle an existing table from the right panel.</p>
-        </div>
-
-        <Separator />
-
-        <!-- Templates -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Quick Start
-            </h3>
-          </div>
-          <div class="space-y-1.5">
-            <Button
-              v-for="template in templates"
-              :key="template.name"
-              variant="outline"
-              class="h-auto w-full justify-between px-3 py-2 hover:bg-primary/10"
-              @click="insertTemplate(template)"
-            >
-              <span class="flex items-center gap-2 text-xs font-medium text-foreground">
-                <component :is="template.icon" class="h-3.5 w-3.5 text-muted-foreground" />
-                {{ template.name }}
-              </span>
-              <span class="text-[10px] font-mono text-muted-foreground">
-                {{ template.data.length }} × {{ template.data[0].length }}
-              </span>
-            </Button>
-          </div>
-        </div>
-
-        <Separator />
-
-        <!-- Tips -->
-        <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-              <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-              Editing Tips
-            </h3>
-          </div>
-          <ul class="space-y-1 text-[11px] text-muted-foreground select-none">
-            <li v-for="tip in tips" :key="tip.keys" class="flex items-start justify-between gap-2">
-              <span>{{ tip.label }}</span>
-              <kbd class="shrink-0 rounded border border-border bg-background px-1 font-mono text-[10px] text-foreground">{{ tip.keys }}</kbd>
-            </li>
-          </ul>
-        </div>
-      </div>
+      <!-- Tips -->
+      <PanelSection title="Editing tips" collapsible>
+        <ul class="space-y-1.5">
+          <li
+            v-for="tip in tips"
+            :key="tip.keys"
+            class="flex items-center justify-between gap-2 text-[11px] text-prop-label select-none"
+          >
+            <span class="min-w-0">{{ tip.label }}</span>
+            <kbd :class="KBD_CLASS">{{ tip.keys }}</kbd>
+          </li>
+        </ul>
+      </PanelSection>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
+import {
+  HINT_CLASS, ICON_BUTTON_CLASS, KBD_CLASS, LIST_ROW_CLASS, PANEL_BAR_CLASS, PanelSection,
+  PropField, PropNumber, PropRow, TEXT_BUTTON_CLASS, TILE_CLASS,
+} from '@/components/PropertyPanel'
+import { cn } from '@/lib/utils'
 import { ArrowLeft, Rows3, Columns3, Plus, CalendarDays, Scale, Wallet } from 'lucide-vue-next'
 import { TablePresets, getTablePreset, DefaultTablePreset } from '@/configs/table'
 import useHandleCreate from '@/hooks/useHandleCreate'

@@ -105,7 +105,7 @@
 
         <div class="space-y-3 border border-border/50 rounded-md p-3 bg-muted/20">
           <div class="flex items-center gap-2 mb-2">
-            <FileJson class="size-4 text-blue-600" />
+            <FileJson class="size-4 text-muted-foreground" />
             <h3 class="text-xs font-bold text-foreground uppercase tracking-wide">
               Debug Tools
             </h3>

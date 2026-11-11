@@ -1,10 +1,13 @@
 import { IText as OriginIText, classRegistry, Text } from "fabric"
 import { EffectItem } from "@/types/common"
+import { renderTextFillLayers, type PaintLayerKind } from "@/extension/effects/paintLayers"
 import type { Abortable } from 'fabric'
 import { CENTER, RIGHT, LEFT, DEFAULT_SVG_FONT_SIZE } from "../constants"
 
 export class IText extends OriginIText {
   public effects?: EffectItem[];
+  /** Extra fill / stroke / shadow layers this text can stack (see paintLayers) */
+  declare paintLayerKinds: PaintLayerKind[];
 
   constructor(text: string, options?: any) {
     super(text, options);
@@ -39,7 +42,7 @@ export class IText extends OriginIText {
       if (item.type === 1) {
         const blur = item.blur || 0
         pad = Math.max(pad, blur + Math.max(Math.abs(item.offsetX || 0), Math.abs(item.offsetY || 0)))
-      } else {
+      } else if (item.type === 0) {
         const halfWidth = (item.strokeWidth || 0) / 2
         const ox = item.isSkew ? Math.abs(item.offsetX || 0) : 0
         const oy = item.isSkew ? Math.abs(item.offsetY || 0) : 0
@@ -65,7 +68,7 @@ export class IText extends OriginIText {
           ctx.shadowOffsetY = item.offsetY || 0;
           ctx.fillText(_char, left, top);
           ctx.restore()
-        } else {
+        } else if (item.type === 0) {
           // Stroke layer with optional offset and corner join.
           ctx.save();
           if (item.isSkew) {
@@ -80,9 +83,13 @@ export class IText extends OriginIText {
       }
     }
     super._renderChar(method, ctx, lineIndex, charIndex, _char, left, top)
+    // Fill layers (the sidebar's extra fills) go over the glyph's own fill
+    if (method === 'fillText') renderTextFillLayers(this, ctx, lineIndex, charIndex, _char, left, top)
   }
 
 }
+
+IText.prototype.paintLayerKinds = ['fill', 'stroke', 'shadow']
 
 classRegistry.setClass(IText)
 classRegistry.setSVGClass(IText)

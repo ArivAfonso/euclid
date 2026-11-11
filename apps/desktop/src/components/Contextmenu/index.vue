@@ -5,8 +5,10 @@
     @mousedown="removeContextmenu()"
   ></div>
 
-  <div 
-    class="fixed z-[9999] select-none"
+  <!-- w-max: measure the menu's natural width, not one squeezed by a click near the right edge -->
+  <div
+    ref="menuRef"
+    class="fixed z-[9999] w-max select-none"
     :style="{
       left: menuPosition.left + 'px',
       top: menuPosition.top + 'px',
@@ -21,7 +23,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, PropType } from 'vue'
+import { nextTick, onMounted, ref, PropType } from 'vue'
 import { ContextMenu, Axis } from './types'
 
 import MenuContent from './MenuContent.vue'
@@ -45,26 +47,29 @@ const props = defineProps({
   },
 })
 
-const menuPosition = computed(() => {
-  const MENU_WIDTH = 160
-  const MENU_HEIGHT = 26
-  const DIVIDER_HEIGHT = 9
-  const PADDING = 4
+const menuRef = ref<HTMLElement>()
 
+// Opens with its top-left corner on the cursor; flipped in onMounted once its real size is known
+const menuPosition = ref({ left: props.axis.x, top: props.axis.y })
+
+onMounted(async () => {
+  // The directive renders into a detached container and attaches it right after,
+  // so wait a tick to measure real layout. Still a microtask, so it lands before paint.
+  await nextTick()
+  const menu = menuRef.value
+  if (!menu) return
+
+  // Measured rather than estimated: per-item guesses drifted with menu length and
+  // left the flipped menu floating above the cursor instead of ending at it.
+  const { offsetWidth: width, offsetHeight: height } = menu
   const { x, y } = props.axis
-  const menuCount = props.menus.filter(menu => !(menu.divider || menu.hide)).length
-  const dividerCount = props.menus.filter(menu => menu.divider).length
+  const fitsRight = x + width <= window.innerWidth
+  const fitsBelow = y + height <= window.innerHeight
 
-  const menuWidth = MENU_WIDTH
-  const menuHeight = menuCount * MENU_HEIGHT + dividerCount * DIVIDER_HEIGHT + PADDING * 2
-  const maxHeight = window.innerHeight * 0.7
-
-  const screenWidth = document.body.clientWidth
-  const screenHeight = document.body.clientHeight
-
-  return {
-    left: screenWidth <= x + menuWidth ? x - menuWidth : x,
-    top: screenHeight <= y + Math.min(menuHeight, maxHeight) ? y - Math.min(menuHeight, maxHeight) : y,
+  // Flip so the menu's corner sits exactly on the click point, clamped to stay on screen
+  menuPosition.value = {
+    left: Math.max(0, fitsRight ? x : x - width),
+    top: Math.max(0, fitsBelow ? y : y - height),
   }
 })
 

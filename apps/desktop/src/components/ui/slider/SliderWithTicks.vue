@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import Slider from './Slider.vue'
 
 const props = withDefaults(defineProps<{
@@ -72,6 +73,31 @@ const ticks = computed(() => {
   }
   return result
 })
+
+const labelText = (value: number) => {
+  const scaled = value * (props.labelMultiplier ?? 1)
+  return String(props.integerLabels ? Math.round(scaled) : Math.round(scaled * 1000) / 1000)
+}
+
+/**
+ * Labels are thinned to what fits: a slider squeezed next to a number box (the
+ * settings popovers) gets a label on every 2nd, 3rd … mark instead of labels
+ * printed over each other. Every mark is kept. Until the width is measured,
+ * every label shows.
+ */
+const rulerEl = ref<HTMLElement | null>(null)
+const { width: rulerWidth } = useElementSize(rulerEl)
+const LABEL_CHAR_PX = 5.4 // 9px medium text
+const LABEL_GAP_PX = 5
+const RULER_INSET_PX = 16 // the 8px at each end, in line with the thumb's travel
+
+const labelStride = computed(() => {
+  if (ticks.value.length < 2 || rulerWidth.value <= 0) return 1
+  const spacing = (rulerWidth.value - RULER_INSET_PX) / (ticks.value.length - 1)
+  if (!(spacing > 0)) return ticks.value.length
+  const widest = Math.max(...ticks.value.map((tick) => labelText(tick.value).length)) * LABEL_CHAR_PX + LABEL_GAP_PX
+  return Math.max(1, Math.ceil(widest / spacing))
+})
 </script>
 
 <template>
@@ -91,6 +117,7 @@ const ticks = computed(() => {
     />
     <span
       v-if="showTicks && ticks.length > 0"
+      ref="rulerEl"
       aria-hidden="true"
       class="text-muted-foreground flex w-full items-center justify-between gap-1 px-[8px] text-[9px] font-medium leading-none"
     >
@@ -101,8 +128,9 @@ const ticks = computed(() => {
       >
         <span class="bg-muted-foreground/70 w-px h-1" />
         <span
+          v-if="tick.index % labelStride === 0"
           class="select-none"
-        >{{ integerLabels ? Math.round(tick.value * (labelMultiplier ?? 1)) : tick.value * (labelMultiplier ?? 1) }}</span>
+        >{{ labelText(tick.value) }}</span>
       </span>
     </span>
   </div>

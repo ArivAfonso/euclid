@@ -1,251 +1,141 @@
 <template>
-  <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-    <div class="flex items-center justify-between mb-1">
-      <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-        <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-        Transform
-      </h3>
-      <Button
-        v-if="isActive"
-        variant="ghost"
-        size="sm"
-        class="h-5 text-[9px] px-1.5 text-muted-foreground"
-        @click="removeWarp"
-      >
-        <RotateCcw class="h-2.5 w-2.5 mr-1" />
-        Reset
-      </Button>
-    </div>
-
-    <div class="grid grid-cols-2 gap-0.5 p-0.5 rounded-md bg-muted/60" role="tablist">
-      <button
-        v-for="item in tabs"
-        :key="item.value"
-        type="button"
-        role="tab"
-        :aria-selected="tab === item.value"
-        :class="[
-          'h-6 rounded text-[10px] font-semibold transition-all flex items-center justify-center gap-1',
-          tab === item.value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-        ]"
-        @click="tab = item.value"
-      >
-        <component :is="item.icon" class="h-3 w-3" />
-        {{ item.label }}
-      </button>
-    </div>
+  <PanelSection title="Warp">
+    <template #actions>
+      <div :class="SEGMENTED_CLASS" class="mr-0.5 h-[22px]" role="tablist">
+        <button
+          v-for="item in tabs"
+          :key="item.value"
+          type="button"
+          role="tab"
+          :aria-selected="tab === item.value"
+          :data-active="tab === item.value || undefined"
+          :class="SEGMENT_CLASS"
+          class="flex items-center gap-1 px-2 text-[11px]"
+          @click="tab = item.value"
+        ><component :is="item.icon" class="h-3 w-3 stroke-[1.75]" />{{ item.label }}</button>
+      </div>
+      <PropIconButton v-if="isActive" label="Reset warp" @click="removeWarp"><RotateCcw /></PropIconButton>
+    </template>
 
     <!-- 2D warp -->
     <template v-if="tab === 'warp'">
-      <div class="grid grid-cols-4 gap-1">
+      <div class="grid grid-cols-4 gap-1 pb-1">
         <button
           v-for="item in WARP_PRESETS"
           :key="item.kind"
           type="button"
           :title="item.label"
+          :aria-label="item.label"
           :aria-pressed="warp.kind === item.kind"
           :class="[
-            'flex flex-col items-center gap-0.5 rounded-md border p-1 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+            'flex h-8 items-center justify-center rounded-[5px] px-1 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
             warp.kind === item.kind
-              ? 'border-primary/40 bg-primary/10 text-primary'
-              : 'border-border/50 bg-muted/30 text-muted-foreground hover:border-border hover:text-foreground',
+              ? 'bg-prop-active text-prop-value ring-1 ring-inset ring-prop-value/30'
+              : 'bg-prop-box text-prop-icon hover:bg-prop-box-hover hover:text-prop-value',
           ]"
           @click="pickPreset(item.kind)"
         >
-          <span class="block h-8 w-full" :style="maskStyle(presetPreviews[item.kind])"></span>
-          <span class="text-[9px] font-medium leading-none truncate max-w-full">{{ item.label }}</span>
+          <span class="block h-6 w-full" :style="maskStyle(presetPreviews[item.kind])"></span>
         </button>
       </div>
 
-      <div v-if="warp.kind !== 'none'" class="space-y-2.5 pt-1">
-        <div v-if="preset.bend" class="space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-[9px] text-muted-foreground">{{ bendLabel }}</span>
-            <span class="text-[9px] font-mono">{{ Math.round(warp.bend) }}</span>
-          </div>
-          <SliderWithTicks
-            :model-value="[warp.bend]"
-            :min="-100"
-            :max="100"
-            :step="1"
-            :show-ticks="false"
-            @update:model-value="(val) => val && change({ bend: val[0] })"
-            @value-commit="commit"
-          />
-        </div>
-
-        <div v-if="preset.frequency" class="space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-[9px] text-muted-foreground">Waves</span>
-            <span class="text-[9px] font-mono">{{ warp.frequency }}</span>
-          </div>
-          <SliderWithTicks
-            :model-value="[warp.frequency]"
-            :min="0.5"
-            :max="5"
-            :step="0.25"
-            :show-ticks="false"
-            @update:model-value="(val) => val && change({ frequency: val[0] })"
-            @value-commit="commit"
-          />
-        </div>
-
-        <div v-if="!preset.handles" class="grid grid-cols-2 gap-2">
-          <div class="space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="text-[9px] text-muted-foreground">Horizontal</span>
-              <span class="text-[9px] font-mono">{{ Math.round(warp.horizontal) }}</span>
-            </div>
-            <SliderWithTicks
-              :model-value="[warp.horizontal]"
-              :min="-100"
-              :max="100"
-              :step="1"
-              :show-ticks="false"
-              @update:model-value="(val) => val && change({ horizontal: val[0] })"
-              @value-commit="commit"
-            />
-          </div>
-          <div class="space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="text-[9px] text-muted-foreground">Vertical</span>
-              <span class="text-[9px] font-mono">{{ Math.round(warp.vertical) }}</span>
-            </div>
-            <SliderWithTicks
-              :model-value="[warp.vertical]"
-              :min="-100"
-              :max="100"
-              :step="1"
-              :show-ticks="false"
-              @update:model-value="(val) => val && change({ vertical: val[0] })"
-              @value-commit="commit"
-            />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-1.5">
+      <template v-if="warp.kind !== 'none'">
+        <PropRow v-if="preset.bend" :label="bendLabel">
+          <PropSlider :model-value="warp.bend" :min="-100" :max="100" @update:model-value="(value) => change({ bend: value })" @commit="commit" />
+          <template #trailing><span class="w-6" /></template>
+        </PropRow>
+        <PropRow v-if="preset.frequency" label="Waves">
+          <PropSlider :model-value="warp.frequency" :min="0.5" :max="5" :step="0.25" :precision="2" @update:model-value="(value) => change({ frequency: value })" @commit="commit" />
+          <template #trailing><span class="w-6" /></template>
+        </PropRow>
+        <PropRow v-if="!preset.handles" label="Distort">
+          <PropNumber prefix="H" title="Horizontal distortion" :min="-100" :max="100" :model-value="Math.round(warp.horizontal)" @update:model-value="(value) => change({ horizontal: value })" @commit="commit" />
+          <PropNumber prefix="V" title="Vertical distortion" :min="-100" :max="100" :model-value="Math.round(warp.vertical)" @update:model-value="(value) => change({ vertical: value })" @commit="commit" />
+          <template #trailing><span class="w-6" /></template>
+        </PropRow>
+        <PropRow label="Points">
           <template v-if="preset.handles">
-            <Button
-              :variant="editing ? 'secondary' : 'outline'"
-              class="h-7 text-[10px] font-semibold"
-              :class="editing ? 'ring-1 ring-primary/40' : ''"
+            <button
+              type="button"
+              :class="TEXT_BUTTON_CLASS"
+              class="flex-1"
+              :data-active="editing || undefined"
+              :title="editing ? 'Drag the points on the canvas, click outside the element when done' : 'Reshape the envelope on the canvas'"
               @click="toggleEditing"
             >
-              <component :is="editing ? Check : PenTool" class="h-3 w-3 mr-1" />
-              {{ editing ? 'Done' : 'Edit points' }}
-            </Button>
-            <Button variant="outline" class="h-7 text-[10px] font-semibold" @click="resetShape">
-              <RotateCcw class="h-3 w-3 mr-1" />
-              Reset shape
-            </Button>
+              <component :is="editing ? Check : PenTool" /><span>{{ editing ? 'Done' : 'Edit points' }}</span>
+            </button>
           </template>
-          <Button
-            v-else
-            variant="outline"
-            class="col-span-2 h-7 text-[10px] font-semibold"
-            @click="customize"
-          >
-            <WandSparkles class="h-3 w-3 mr-1" />
-            Customize with points
-          </Button>
-        </div>
-        <p v-if="preset.handles" class="text-[9px] leading-snug text-muted-foreground">
-          {{ editing ? 'Drag the points on the canvas. Click outside the element when you are done.' : 'Edit the points to reshape the envelope on the canvas.' }}
-        </p>
-      </div>
+          <button v-else type="button" :class="TEXT_BUTTON_CLASS" class="flex-1" title="Turn this warp into points you can drag" @click="customize">
+            <WandSparkles /><span>Customize</span>
+          </button>
+          <template #trailing>
+            <PropIconButton v-if="preset.handles" label="Reset shape" @click="resetShape"><RotateCcw /></PropIconButton>
+            <span v-else class="w-6" />
+          </template>
+        </PropRow>
+      </template>
     </template>
 
     <!-- 3D -->
     <template v-else>
-      <div class="grid grid-cols-4 gap-1">
+      <div class="grid grid-cols-4 gap-1 pb-1">
         <button
           v-for="item in WARP_3D_PRESETS"
           :key="item.id"
           type="button"
           :title="item.label"
-          class="flex flex-col items-center gap-0.5 rounded-md border border-border/50 bg-muted/30 p-1 text-muted-foreground transition-all hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          :aria-label="item.label"
+          class="flex h-8 items-center justify-center rounded-[5px] bg-prop-box px-1 text-prop-icon transition-colors hover:bg-prop-box-hover hover:text-prop-value focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           @click="pick3D(item.id)"
         >
-          <span class="block h-8 w-full" :style="maskStyle(lookPreviews[item.id])"></span>
-          <span class="text-[9px] font-medium leading-none truncate max-w-full">{{ item.label }}</span>
+          <span class="block h-6 w-full" :style="maskStyle(lookPreviews[item.id])"></span>
         </button>
       </div>
 
-      <div class="space-y-1">
-        <Label class="text-[10px] text-muted-foreground">Surface</Label>
-        <div class="grid grid-cols-3 gap-1">
-          <IconButton
+      <PropRow label="Surface">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton
             v-for="item in surfaces"
             :key="item.value"
+            class="flex-1"
             :label="item.label"
             :active="warp.surface === item.value"
-            compact
             @click="pickSurface(item.value)"
           >
-            <component :is="item.icon" class="h-3.5 w-3.5" />
-          </IconButton>
+            <component :is="item.icon" />
+          </PropIconButton>
         </div>
-      </div>
+      </PropRow>
 
-      <div v-for="slider in sliders3D" :key="slider.key" class="space-y-1">
-        <div class="flex items-center justify-between">
-          <span class="text-[9px] text-muted-foreground">{{ slider.label }}</span>
-          <span class="text-[9px] font-mono">{{ Math.round(warp[slider.key]) }}{{ slider.unit }}</span>
-        </div>
-        <SliderWithTicks
-          :model-value="[warp[slider.key]]"
+      <PropRow v-for="slider in sliders3D" :key="slider.key" :label="slider.label">
+        <PropSlider
+          :model-value="warp[slider.key]"
           :min="slider.min"
           :max="slider.max"
-          :step="1"
-          :show-ticks="false"
-          @update:model-value="(val) => val && changeNumber(slider.key, val[0])"
-          @value-commit="commit"
+          :suffix="slider.unit"
+          @update:model-value="(value) => changeNumber(slider.key, value)"
+          @commit="commit"
         />
-      </div>
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
 
-      <Separator class="my-1" />
-
-      <div class="space-y-2">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-          <Box class="h-2.5 w-2.5" />
-          Extrude
-        </Label>
-        <div class="space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-[9px] text-muted-foreground">Depth</span>
-            <span class="text-[9px] font-mono">{{ Math.round(warp.depth) }}</span>
-          </div>
-          <SliderWithTicks
-            :model-value="[warp.depth]"
-            :min="0"
-            :max="100"
-            :step="1"
-            :show-ticks="false"
-            @update:model-value="(val) => val && change({ depth: val[0] })"
-            @value-commit="commit"
-          />
-        </div>
-        <div v-if="warp.depth > 0" class="space-y-2">
-          <div class="space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="text-[9px] text-muted-foreground">Direction</span>
-              <span class="text-[9px] font-mono">{{ Math.round(warp.depthAngle) }}°</span>
-            </div>
-            <SliderWithTicks
-              :model-value="[warp.depthAngle]"
-              :min="0"
-              :max="360"
-              :step="1"
-              :show-ticks="false"
-              @update:model-value="(val) => val && change({ depthAngle: val[0] })"
-              @value-commit="commit"
-            />
-          </div>
-          <ColorField label="Color" :model-value="warp.depthColor" @update:model-value="(color) => apply({ depthColor: color })" />
-        </div>
-      </div>
+      <PropRow label="Extrude">
+        <PropSlider :model-value="warp.depth" :min="0" :max="100" @update:model-value="(value) => change({ depth: value })" @commit="commit" />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+      <template v-if="warp.depth > 0">
+        <PropRow label="Direction">
+          <PropSlider :model-value="warp.depthAngle" :min="0" :max="360" suffix="°" @update:model-value="(value) => change({ depthAngle: value })" @commit="commit" />
+          <template #trailing><span class="w-6" /></template>
+        </PropRow>
+        <PropRow label="Side">
+          <PropColor label="Extrude color" :model-value="warp.depthColor" @update:model-value="(color) => apply({ depthColor: color })" />
+          <template #trailing><span class="w-6" /></template>
+        </PropRow>
+      </template>
     </template>
-  </div>
+  </PanelSection>
 </template>
 
 <script lang="ts" setup>
@@ -263,14 +153,12 @@ import {
 import {
   cachedWarp3DPreview, cachedWarpPresetPreview, warp3DPreview, warpPresetPreview,
 } from '@/extension/warp/preview'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
-import IconButton from './IconButton.vue'
-import ColorField from './ColorField.vue'
 import {
-  Box, Check, Cylinder, Globe, PenTool, RectangleHorizontal, Rotate3d, RotateCcw, Spline, WandSparkles,
+  PanelSection, PropRow, PropNumber, PropSlider, PropColor, PropIconButton, ICON_GROUP_CLASS, TEXT_BUTTON_CLASS,
+  SEGMENTED_CLASS, SEGMENT_CLASS,
+} from '@/components/PropertyPanel'
+import {
+  Check, Cylinder, Globe, PenTool, RectangleHorizontal, Rotate3d, RotateCcw, Spline, WandSparkles,
 } from 'lucide-vue-next'
 
 type NumericKey = 'rotateX' | 'rotateY' | 'perspective' | 'curvature' | 'shading'

@@ -1,319 +1,119 @@
 <template>
-  <div class="group-style-panel space-y-2.5 ">
+  <div class="group-style-panel">
     <ElementPosition/>
-    
-    <Separator class="my-2" />
+    <!-- A multi-selection is temporary: its own opacity would be lost on deselect -->
+    <ElementOpacity v-if="!isActiveSelection" />
 
-    <!-- Fill Color Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Fill
-        </h3>
-      </div>
-      
-      <div class="space-y-1">
-        <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-          <PaintBucket class="h-2.5 w-2.5" />
-          Color</Label>
-        <Popover>
-          <PopoverTrigger as-child>
-            <Button
-              variant="outline"
-              class="w-full h-7 px-2 justify-start transition-all hover:bg-accent hover:text-accent-foreground hover:border-primary/50"
-            >
-              <div class="flex items-center gap-2">
-                <div 
-                  class="w-4 h-4 rounded border border-border" 
-                  :style="{ backgroundColor: fillColor }"
-                ></div>
-                <span class="text-xs font-mono">{{ toHex(fillColor) }}</span>
-              </div>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent class="w-[256px]" align="end">
-            <ColorPicker
-              :modelValue="fillColor"
-              @update:modelValue="(color: string) => updateFillColor(color)"
+    <!-- Applied to every element in the group -->
+    <PanelSection title="Fill">
+      <PropRow>
+        <PropColor label="Fill color" alpha :model-value="fillColor" @update:model-value="updateFillColor" />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+    </PanelSection>
+
+    <PanelSection title="Stroke">
+      <PropRow>
+        <PropColor label="Stroke color" :model-value="outlineColor || '#000000'" @update:model-value="updateOutlineColor">
+          <template #end>
+            <PropNumber
+              :icon="StrokeWeightIcon"
+              title="Stroke weight"
+              class="w-[60px] flex-none rounded-none border-0 bg-transparent px-1.5 hover:border-0 focus-within:bg-transparent"
+              :min="0"
+              :max="200"
+              :model-value="outlineWidth"
+              @update:model-value="(val) => { outlineWidth = val; changeOutlineWidth() }"
             />
-          </PopoverContent>
-        </Popover>
-      </div>
-    </div>
+          </template>
+        </PropColor>
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+      <PropRow label="Style">
+        <PropSelect
+          aria-label="Stroke style"
+          :model-value="outlineStyle"
+          :options="STYLE_OPTIONS"
+          @update:model-value="(val) => changeOutlineStyle(Number(val))"
+        />
+        <span class="flex-1" />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
+    </PanelSection>
 
-    <Separator class="my-2" />
-
-    <!-- Stroke/Outline Section -->
-    <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-      <div class="flex items-center justify-between mb-1">
-        <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-          <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-          Border
-        </h3>
-        <Badge
-          v-if="outlineWidth"
-          variant="outline"
-          class="text-[10px] px-1.5 py-0 font-mono"
-        >
-          {{ outlineWidth }}px
-        </Badge>
-      </div>
-      
-      <div class="space-y-2">
-        <!-- Stroke Style -->
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-              <Paintbrush class="h-2.5 w-2.5" />
-              Style</Label>
-          <Select 
-            :model-value="String(outlineStyle)" 
-            @update:model-value="(val) => val && changeOutlineStyle(Number(val))"
-          >
-            <SelectTrigger class="h-7 text-[11px] border border-input hover:bg-accent">
-              <SelectValue placeholder="Select style" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="0" class="text-xs py-1">Solid Border</SelectItem>
-              <SelectItem value="1" class="text-xs py-1">Dashed Border</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <!-- Stroke Color -->
-        <div class="space-y-1">
-          <Label class="text-[10px] text-muted-foreground flex items-center gap-1">
-              <Palette class="h-2.5 w-2.5" />
-              Color</Label>
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button
-                variant="outline"
-                class="w-full h-7 px-2 justify-start transition-all hover:bg-accent hover:text-accent-foreground hover:border-primary/50"
-              >
-                <div class="flex items-center gap-2">
-                  <div 
-                    class="w-4 h-4 rounded border border-border" 
-                    :style="{ backgroundColor: outlineColor || '#000' }"
-                  ></div>
-                  <span class="text-xs font-mono">{{ toHex(outlineColor || '#000') }}</span>
-                </div>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-[256px]" align="end">
-              <ColorPicker
-                :modelValue="outlineColor"
-                @update:modelValue="(color: string) => updateOutlineColor(color)"
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        <!-- Stroke Width -->
-        <div class="space-y-1">
-          <div class="flex items-center justify-between">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Minus class="h-2.5 w-2.5" />Width</Label>
-            <span class="text-[10px] font-mono text-muted-foreground">{{ outlineWidth }}px</span>
-          </div>
-          <SliderWithTicks 
-            :model-value="[outlineWidth]"
-            @update:model-value="(val) => val && (outlineWidth = val[0])"
-            @value-commit="changeOutlineWidth"
-            :min="0"
-            :max="40"
-            :step="1"
+    <!-- Text inside the group -->
+    <PanelSection v-if="hasTextbox && handleTextboxElement" title="Typography">
+      <PropRow>
+        <VirtualizedFontSelect
+          v-model="handleTextboxElement.fontFamily"
+          class="min-w-0 flex-1"
+          :trigger-class="FIELD_TRIGGER_CLASS"
+          @update:model-value="changeFontFamily"
+        />
+        <PropNumber
+          class="w-[88px] flex-none"
+          :icon="ALargeSmall"
+          title="Font size"
+          :min="1"
+          :max="2000"
+          :precision="0"
+          :options="FontSizeLibs"
+          :model-value="handleTextboxElement.fontSize"
+          @update:model-value="(val) => changeFontSize(Math.round(val))"
+        />
+      </PropRow>
+      <PropRow>
+        <PropField label="Line height">
+          <PropNumber
+            :icon="LineHeightIcon"
+            title="Line height"
+            :min="0.1"
+            :max="10"
+            :step="0.1"
+            :drag-step="0.02"
+            :precision="2"
+            :options="LineHeightLibs"
+            :model-value="handleTextboxElement.lineHeight"
+            @update:model-value="changeLineHeight"
           />
+        </PropField>
+        <PropField label="Letter spacing">
+          <PropNumber
+            :icon="LetterSpacingIcon"
+            title="Letter spacing"
+            :min="-500"
+            :max="2000"
+            :precision="0"
+            :options="CharSpaceLibs"
+            :model-value="handleTextboxElement.charSpacing"
+            @update:model-value="(val) => changeCharSpacing(Math.round(val))"
+          />
+        </PropField>
+      </PropRow>
+      <PropRow label="Style">
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Bold" :active="!!hasFontWeight" @click="handleElementBold()"><Bold /></PropIconButton>
+          <PropIconButton label="Italic" :active="!!hasFontStyle" @click="handleElementItalic()"><Italic /></PropIconButton>
+          <PropIconButton label="Underline" :active="!!hasUnderline" @click="handleElementUnderline()"><Underline /></PropIconButton>
+          <PropIconButton label="Strikethrough" :active="!!hasLinethrough" @click="handleElementLinethrough()"><Strikethrough /></PropIconButton>
         </div>
-      </div>
-    </div>
+        <div :class="ICON_GROUP_CLASS">
+          <PropIconButton label="Align left" :active="isAlign('left')" @click="updateTextAlign('left')"><AlignLeft /></PropIconButton>
+          <PropIconButton label="Align center" :active="isAlign('center')" @click="updateTextAlign('center')"><AlignCenter /></PropIconButton>
+          <PropIconButton label="Align right" :active="isAlign('right')" @click="updateTextAlign('right')"><AlignRight /></PropIconButton>
+        </div>
+      </PropRow>
+      <PropRow>
+        <PropField label="Text color">
+          <PropColor label="Text color" :model-value="fontColor" @update:model-value="updateFontColor" />
+        </PropField>
+        <PropField label="Highlight">
+          <PropColor label="Highlight color" :model-value="backgroundColor" @update:model-value="updateBackgroundColor" />
+        </PropField>
+      </PropRow>
+    </PanelSection>
 
-    <Separator class="my-2" />
-    <ElementEffects />
-
-    <Separator class="my-2" />
-
-    <!-- Font Section (only if textbox exists) -->
-    <div v-if="hasTextbox && handleTextboxElement" class="space-y-2">
-      <!-- Font Selection -->
-      <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-        <div class="flex items-center justify-between mb-1">
-          <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-            <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-            Font
-          </h3>
-          <div class="flex items-center gap-1">
-            <Badge variant="outline" class="text-[10px] px-1.5 py-0 font-mono">
-              {{ Math.round(handleTextboxElement.fontSize) }}px
-            </Badge>
-          </div>
-        </div>
-        
-        <div class="grid grid-cols-2 gap-2">
-          <div class="space-y-1">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Type class="h-2.5 w-2.5" />Family</Label>
-            <VirtualizedFontSelect
-              v-model="handleTextboxElement.fontFamily"
-              @update:model-value="changeFontFamily"
-            />
-          </div>
-          
-          <div class="space-y-1">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><Palette class="h-2.5 w-2.5" />Size</Label>
-            <NumberComboBox
-              :model-value="String(handleTextboxElement.fontSize)"
-              @update:model-value="(val) => val && changeFontSize(Number(val))"
-              :options="FontSizeLibs"
-              placeholder="Size"
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- Text Colors -->
-      <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-        <div class="flex items-center justify-between mb-1">
-          <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-            <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-            Text Colors
-          </h3>
-        </div>
-        
-        <div class="grid grid-cols-4 gap-1">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Popover>
-                  <PopoverTrigger as-child>
-                    <Button
-                      variant="outline"
-                      class="h-7 px-2 justify-start transition-all hover:bg-accent hover:text-accent-foreground hover:border-primary/50"
-                    >
-                      <div class="flex items-center gap-2">
-                        <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: fontColor }"></div>
-                        <span class="text-xs font-mono">{{ toHex(fontColor) }}</span>
-                      </div>
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent class="w-[256px]" align="end">
-                    <ColorPicker
-                      :modelValue="fontColor"
-                      @update:modelValue="(color: string) => updateFontColor(color)"
-                    />
-                  </PopoverContent>
-                </Popover>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Text Color</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Popover>
-                  <PopoverTrigger as-child>
-                    <Button
-                      variant="outline"
-                      class="h-7 px-2 justify-start transition-all hover:bg-accent hover:text-accent-foreground hover:border-primary/50"
-                    >
-                      <div class="flex items-center gap-2">
-                        <div class="w-4 h-4 rounded border border-border" :style="{ backgroundColor: backgroundColor }"></div>
-                        <span class="text-xs font-mono">{{ toHex(backgroundColor) }}</span>
-                      </div>
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent class="w-[256px]" align="end">
-                    <ColorPicker
-                      :modelValue="backgroundColor"
-                      @update:modelValue="(color: string) => updateBackgroundColor(color)"
-                    />
-                  </PopoverContent>
-                </Popover>
-              </TooltipTrigger>
-              <TooltipContent side="top" class="text-xs">
-                <p>Background Color</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          
-          <IconButton label="Increase Size" compact @click="handleElementFontsize('+')"><Plus class="h-3.5 w-3.5" /></IconButton>
-          
-          <IconButton label="Decrease Size" compact @click="handleElementFontsize('-')"><Minus class="h-3.5 w-3.5" /></IconButton>
-        </div>
-      </div>
-
-      <!-- Text Formatting -->
-      <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-        <div class="flex items-center justify-between mb-1">
-          <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-            <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-            Style
-          </h3>
-        </div>
-        
-        <div class="grid grid-cols-4 gap-1">
-          <IconButton label="Bold" :active="!!hasFontWeight" compact @click="handleElementBold()"><Bold class="h-3.5 w-3.5" /></IconButton>
-          
-          <IconButton label="Italic" :active="!!hasFontStyle" compact @click="handleElementItalic()"><Italic class="h-3.5 w-3.5" /></IconButton>
-          
-          <IconButton label="Underline" :active="!!hasUnderline" compact @click="handleElementUnderline()"><Underline class="h-3.5 w-3.5" /></IconButton>
-          
-          <IconButton label="Strikethrough" :active="!!hasLinethrough" compact @click="handleElementLinethrough()"><Strikethrough class="h-3.5 w-3.5" /></IconButton>
-        </div>
-      </div>
-
-      <!-- Text Orientation & Spacing -->
-      <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-        <div class="flex items-center justify-between mb-1">
-          <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-            <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-            Layout
-          </h3>
-        </div>
-        
-        <div class="grid grid-cols-2 gap-2">
-          <div class="space-y-1">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><ArrowUpDown class="h-2.5 w-2.5" />Line height</Label>
-            <NumberComboBox
-              :model-value="handleTextboxElement.lineHeight?.toString() ?? ''"
-              @update:model-value="(val) => { if (val) { const num = parseFloat(val); changeLineHeight(num); } }"
-              :options="LineHeightLibs"
-              placeholder="Line height"
-            />
-          </div>
-          
-          <div class="space-y-1">
-            <Label class="text-[10px] text-muted-foreground flex items-center gap-1"><IndentIncrease class="h-2.5 w-2.5" />Letter spacing</Label>
-            <NumberComboBox
-              :model-value="handleTextboxElement.charSpacing?.toString() ?? ''"
-              @update:model-value="(val) => { if (val) { const num = parseInt(val); changeCharSpacing(num); } }"
-              :options="CharSpaceLibs"
-              placeholder="Char spacing"
-              integer
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- Text Alignment -->
-      <div class="space-y-2 border border-border/50 rounded-md p-2.5 bg-muted/20">
-        <div class="flex items-center justify-between mb-1">
-          <h3 class="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wide select-none">
-            <div class="w-1.5 h-1.5 bg-red-600 rounded-sm"></div>
-            Alignment
-          </h3>
-        </div>
-        
-        <div class="flex gap-1">
-          <IconButton label="Align Left" :active="isAlign('left')" compact @click="updateTextAlign('left')"><AlignLeft class="h-3.5 w-3.5" /></IconButton>
-          
-          <IconButton label="Align Center" :active="isAlign('center')" compact @click="updateTextAlign('center')"><AlignCenter class="h-3.5 w-3.5" /></IconButton>
-          
-          <IconButton label="Align Right" :active="isAlign('right')" compact @click="updateTextAlign('right')"><AlignRight class="h-3.5 w-3.5" /></IconButton>
-        </div>
-      </div>
-    </div>
+    <ElementShadow v-if="!isActiveSelection" />
   </div>
 </template>
 
@@ -326,21 +126,22 @@ import { ElementNames } from '@/types/elements'
 import { CanvasElement, GroupElement, ImageElement, PathElement, TextboxElement } from '@/types/canvas'
 import type { ActiveSelection } from 'fabric'
 import ElementPosition from '../Components/ElementPosition.vue'
-import ElementEffects from '../Components/ElementEffects.vue'
-import IconButton from '../Components/IconButton.vue'
+import ElementShadow from '../Components/ElementShadow.vue'
+import ElementOpacity from '../Components/ElementOpacity.vue'
 import VirtualizedFontSelect from '@/components/VirtualizedFontSelect.vue'
-import ColorPicker from '@/components/ColorPicker/index.vue'
-import { toHex } from '@/utils/color'
 import useCanvas from '@/views/Canvas/useCanvas'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { Type, Highlighter, Plus, Minus, AlignLeft, AlignCenter, AlignRight, Bold, Italic, Underline, Strikethrough, Palette, ArrowUpDown, IndentIncrease } from 'lucide-vue-next'
+import {
+  PanelSection, PropRow, PropField, PropNumber, PropColor, PropSelect, PropIconButton, ICON_GROUP_CLASS, FIELD_TRIGGER_CLASS,
+  StrokeWeightIcon, LineHeightIcon, LetterSpacingIcon,
+} from '@/components/PropertyPanel'
+import {
+  AlignCenter, AlignLeft, AlignRight, ALargeSmall, Bold, Italic, Strikethrough, Underline,
+} from 'lucide-vue-next'
+
+const STYLE_OPTIONS = [
+  { label: 'Solid', value: 0 },
+  { label: 'Dashed', value: 1 },
+]
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 const mainStore = useMainStore()
@@ -370,6 +171,10 @@ const handleOutlineElement = computed(() => {
   return outlineElements[0] as ImageElement | PathElement
 })
 const hasTextbox = computed(() => handleTextboxElement.value ? true : false)
+const isActiveSelection = computed(() => {
+  const element = canvasObject.value
+  return ((element?.name ?? element?.type) ?? '').toString().toLowerCase() === ElementNames.ACTIVE
+})
 
 const fillColor = ref('#fff')
 const outlineColor = ref('#fff')
@@ -662,7 +467,6 @@ const updateTextAlign = (align: string) => {
 
 <style lang="scss" scoped>
 .group-style-panel {
-  height: 100%;
-  overflow-y: auto;
+  user-select: none;
 }
 </style>

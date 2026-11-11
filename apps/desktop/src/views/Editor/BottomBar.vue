@@ -1,5 +1,5 @@
 <template>
-  <div data-onboarding="bottom-bar" class="h-[18px] flex items-center justify-between px-2.5 border-t border-border bg-background text-muted-foreground text-[11px] leading-none select-none">
+  <div data-onboarding="bottom-bar" class="glass h-[18px] flex items-center justify-between px-2.5 border-t text-muted-foreground text-[11px] leading-none select-none">
     <div class="flex items-center gap-3 whitespace-nowrap">
       <span class="flex items-center gap-1">
         <span class="inline-block size-1.5 rounded-full bg-green-500"></span>

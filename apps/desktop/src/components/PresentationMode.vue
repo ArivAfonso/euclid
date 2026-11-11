@@ -23,14 +23,14 @@
 
         <!-- Slide Counter -->
         <transition name="fade-controls">
-          <div v-show="controlsVisible" class="absolute bottom-8 right-8 px-4 py-2 bg-black/50 backdrop-blur-sm rounded-lg text-white text-sm font-medium">
+          <div v-show="controlsVisible" class="absolute bottom-8 right-8 px-4 py-2 bg-black/40 backdrop-blur-md backdrop-saturate-150 border border-white/10 shadow-lg shadow-black/30 rounded-lg text-white text-sm font-medium">
             {{ currentSlideIndex + 1 }} / {{ totalSlides }}
           </div>
         </transition>
 
         <!-- Navigation Controls -->
         <transition name="fade-controls">
-          <div v-show="controlsVisible" class="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2 bg-black/50 backdrop-blur-sm rounded-lg">
+          <div v-show="controlsVisible" class="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2 bg-black/40 backdrop-blur-md backdrop-saturate-150 border border-white/10 shadow-lg shadow-black/30 rounded-lg">
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger as-child>

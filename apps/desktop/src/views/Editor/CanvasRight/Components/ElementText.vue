@@ -52,9 +52,9 @@
                     </div>
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent class="w-[256px]" align="end">
+                <ColorPickerPopoverContent>
                   <ColorPicker :modelValue="fontColor"/>
-                </PopoverContent>
+                </ColorPickerPopoverContent>
               </Popover>
             </TooltipTrigger>
             <TooltipContent><p>Text Color</p></TooltipContent>
@@ -73,9 +73,9 @@
                     </div>
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent class="w-[256px]" align="end">
+                <ColorPickerPopoverContent>
                   <ColorPicker :modelValue="fontColor"/>
-                </PopoverContent>
+                </ColorPickerPopoverContent>
               </Popover>
             </TooltipTrigger>
             <TooltipContent><p>Highlight</p></TooltipContent>
@@ -214,7 +214,8 @@
 import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverTrigger } from '@/components/ui/popover';
+import ColorPickerPopoverContent from '@/components/ColorPicker/ColorPickerPopoverContent.vue';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { toHex } from '@/utils/color';
 

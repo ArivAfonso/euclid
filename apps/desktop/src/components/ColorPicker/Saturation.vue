@@ -1,20 +1,19 @@
 <template>
-  <div 
-    class="saturation"
+  <!-- Rounding comes from the parent; the handle is a sibling of the gradients, so edges never clip it -->
+  <div
     ref="saturationRef"
+    class="absolute inset-0 cursor-crosshair rounded-[inherit]"
     :style="{ background: bgColor }"
     @mousedown="$event => handleMouseDown($event)"
   >
-    <div class="saturation-white"></div>
-    <div class="saturation-black"></div>
-    <div class="saturation-pointer" 
-      :style="{
-        top: pointerTop,
-        left: pointerLeft,
-      }"
-    >
-      <div class="saturation-circle"></div>
-    </div>
+    <div class="absolute inset-0 rounded-[inherit] bg-gradient-to-r from-white to-transparent"></div>
+    <div class="absolute inset-0 rounded-[inherit] bg-gradient-to-t from-black to-transparent"></div>
+    <!-- Hairline edge so pale colors still read as a surface against the popover -->
+    <div class="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/10 dark:ring-white/10"></div>
+    <div
+      class="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.2),0_1px_3px_rgba(0,0,0,0.35)]"
+      :style="{ top: pointerTop, left: pointerLeft, background: pointerColor }"
+    ></div>
   </div>
 </template>
 
@@ -45,8 +44,9 @@ const color = computed(() => {
 })
 
 const bgColor = computed(() => `hsl(${color.value.h}, 100%, 50%)`)
-const pointerTop = computed(() => (-(color.value.v * 100) + 1) + 100 + '%')
+const pointerTop = computed(() => (1 - color.value.v) * 100 + '%')
 const pointerLeft = computed(() => color.value.s * 100 + '%')
+const pointerColor = computed(() => tinycolor({ h: color.value.h, s: color.value.s, v: color.value.v }).toRgbString())
 
 const emitChangeEvent = throttle(function(param: ColorFormats.HSVA) {
   emit('colorChange', param)
@@ -86,30 +86,3 @@ const handleMouseDown = (e: MouseEvent) => {
 }
 onUnmounted(unbindEventListeners)
 </script>
-
-<style lang="scss" scoped>
-.saturation,
-.saturation-white,
-.saturation-black {
-  @include absolute-0();
-
-  cursor: pointer;
-}
-.saturation-white {
-  background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
-}
-.saturation-black {
-  background: linear-gradient(to top, #000, rgba(0, 0, 0, 0));
-}
-.saturation-pointer {
-  cursor: pointer;
-  position: absolute;
-}
-.saturation-circle {
-  width: 4px;
-  height: 4px;
-  box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px rgba(0, 0, 0, 0.4);
-  border-radius: 50%;
-  transform: translate(-2px, -2px);
-}
-</style>

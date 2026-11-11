@@ -1,5 +1,5 @@
 <template>
-  <div v-if="chart && spec" class="space-y-3 select-none" @keydown="stopUnlessEscape">
+  <div v-if="chart && spec" class="chart-style-panel select-none" @keydown="stopUnlessEscape">
     <!-- v-show, not v-if: rebuilding these on every reselect is slow -->
     <div v-show="isActive">
       <ElementPosition />
@@ -8,30 +8,32 @@
     <!-- Type & editor -->
     <SettingsCard title="Chart">
       <template #action>
-        <Badge variant="secondary" class="text-[10px] px-1.5 py-0">{{ presetName }}</Badge>
+        <span class="mr-1 max-w-[140px] truncate text-[11px] text-prop-dim">{{ presetName }}</span>
       </template>
-      <Button size="sm" class="h-8 w-full text-xs" @click="openEditor()">
-        <Maximize2 class="mr-1.5 h-3.5 w-3.5" />Open chart editor
-      </Button>
-      <Popover v-model:open="typeOpen">
-        <PopoverTrigger as-child>
-          <Button variant="outline" size="sm" class="h-8 w-full justify-between text-xs">
-            <span class="flex items-center gap-1.5"><ChartColumnBig class="h-3.5 w-3.5" />Change type</span>
-            <ChevronDown class="h-3.5 w-3.5 opacity-60" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent side="left" align="start" class="h-[480px] w-[340px] p-3">
-          <ChartTypePicker class="h-full" :model-value="spec.preset" :palette="spec.options.palette" :columns="3" @update:model-value="switchType" />
-        </PopoverContent>
-      </Popover>
+      <div class="flex items-center gap-1">
+        <button type="button" :class="TEXT_BUTTON_CLASS" class="flex-1" @click="openEditor()">
+          <Maximize2 /><span>Editor</span>
+        </button>
+        <Popover v-model:open="typeOpen">
+          <PopoverTrigger as-child>
+            <button type="button" :class="TEXT_BUTTON_CLASS" class="flex-1">
+              <ChartColumnBig /><span>Type</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent side="left" align="start" class="h-[480px] w-[340px] p-3">
+            <ChartTypePicker class="h-full" :model-value="spec.preset" :palette="spec.options.palette" :columns="3" @update:model-value="switchType" />
+          </PopoverContent>
+        </Popover>
+      </div>
     </SettingsCard>
 
     <!-- Quick data editing -->
     <SettingsCard title="Data">
       <template #action>
-        <Button variant="ghost" size="sm" class="h-6 px-1.5 text-[10px]" title="Expand data table" @click="openEditor()">
-          <Maximize2 class="mr-1 h-3 w-3" />Expand
-        </Button>
+        <PropIconButton label="Import CSV" @click="fileInput?.click()"><Upload /></PropIconButton>
+        <PropIconButton label="Paste data" @click="pasteOpen = true"><ClipboardPaste /></PropIconButton>
+        <PropIconButton label="Clear values" @click="clearValues"><Eraser /></PropIconButton>
+        <PropIconButton label="Expand data table" @click="openEditor()"><Maximize2 /></PropIconButton>
       </template>
       <ChartDataGrid
         compact
@@ -48,15 +50,7 @@
         @toggle-column="toggleColumn"
         @undo="undo"
         @redo="redo"
-      >
-        <template #toolbar-start>
-          <div class="flex w-full gap-1">
-            <Button variant="outline" size="sm" class="h-7 flex-1 px-1.5 text-[10px]" @click="fileInput?.click()"><Upload class="mr-1 h-3 w-3" />CSV</Button>
-            <Button variant="outline" size="sm" class="h-7 flex-1 px-1.5 text-[10px]" @click="pasteOpen = true"><ClipboardPaste class="mr-1 h-3 w-3" />Paste</Button>
-            <Button variant="outline" size="sm" class="h-7 flex-1 px-1.5 text-[10px]" @click="clearValues"><Eraser class="mr-1 h-3 w-3" />Clear</Button>
-          </div>
-        </template>
-      </ChartDataGrid>
+      />
       <input ref="fileInput" type="file" class="hidden" :accept="DATA_FILE_ACCEPT" @change="onFile" />
     </SettingsCard>
 
@@ -67,10 +61,10 @@
     <ChartDataSelection v-if="!isTable" :spec="spec" @update:spec="(s) => apply(s)" />
     <ChartSettings compact moved-to-layout :spec="spec" @update:spec="apply" />
 
-    <div v-show="isActive" class="space-y-3">
+    <div v-show="isActive">
       <!-- Keyed by chart: they read their initial values once, on creation. -->
-      <ElementShadow :key="`shadow-${chartKey}`" :hasShadow="!!chart.shadow" />
       <ElementOpacity :key="`opacity-${chartKey}`" />
+      <ElementShadow :key="`shadow-${chartKey}`" :hasShadow="!!chart.shadow" />
     </div>
 
     <ChartPasteDialog v-model:open="pasteOpen" @confirm="(data) => apply(replaceData(spec!, data))" />
@@ -83,10 +77,9 @@ import { storeToRefs } from 'pinia'
 import { debounce } from 'lodash-es'
 import { ChartColumnBig, ChevronDown, ClipboardPaste, Eraser, Maximize2, Upload } from 'lucide-vue-next'
 import { useMainStore } from '@/store'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toast } from '@/components/ui/toast'
+import { PropIconButton, TEXT_BUTTON_CLASS } from '@/components/PropertyPanel'
 import ElementPosition from '../Components/ElementPosition.vue'
 import ElementOpacity from '../Components/ElementOpacity.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
