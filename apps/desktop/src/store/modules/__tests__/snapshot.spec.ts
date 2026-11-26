@@ -5,6 +5,7 @@ import { FabricCanvas } from '@/app/fabricCanvas'
 import { useSnapshotStore, useTemplatesStore } from '@/store'
 import type { Template } from '@/types/canvas'
 import { serializeProjectTemplates } from '@/utils/serializeProject'
+import { PROJECTS_STORAGE_KEY, invalidateProjects, readProjects, setAutosave, writeProjects } from '@/utils/projectStorage'
 
 const h = vi.hoisted(() => ({ canvas: null as unknown }))
 
@@ -226,4 +227,193 @@ describe('store/snapshot', () => {
     await store.unDo()
     expect(find('box')!.left).toBe(120)
   })
+
+  describe('autosave', () => {
+    /** The project as stored, as the Projects page and reopening read it */
+    const storedBox = () => {
+      const projects = JSON.parse(localStorage.getItem(PROJECTS_STORAGE_KEY) ?? '[]')
+      const project = projects.find((p: any) => p.id === projectId)
+      return project?.canvasData[0].objects.find((o: any) => o.id === 'box')
+    }
+
+    beforeEach(async () => {
+      localStorage.clear()
+      invalidateProjects()
+      setAutosave(true)
+      const templates = [page('p1', [workspace, box])]
+      writeProjects([{ id: projectId, name: 'P', description: '', width: 800, height: 600, thumbnail: '', canvasData: templates, created: 1, modified: 1 }], true)
+      // Open it again now that it is stored
+      await useSnapshotStore().openProject(projectId, readProjects()[0].canvasData)
+    })
+
+    it('saves an edit shortly after it, without waiting for the window to close', async () => {
+      await edit(() => find('box')!.set({ left: 444 }))
+      await wait(450)
+      expect(storedBox().left).toBe(444)
+    })
+
+    it('does not save mid-drag, only once the drag ends', async () => {
+      window.dispatchEvent(new Event('pointerdown'))
+      find('box')!.set({ left: 50 })
+      canvas().fire('object:modified', { target: find('box') } as any)
+      await wait(450)
+      expect(storedBox().left).toBe(10)
+
+      window.dispatchEvent(new Event('pointerup'))
+      await wait(450)
+      expect(storedBox().left).toBe(50)
+    })
+
+    it('saves undo and redo too', async () => {
+      const store = useSnapshotStore()
+      await edit(() => find('box')!.set({ left: 300 }))
+      await wait(450)
+      await store.unDo()
+      await wait(100)
+      expect(storedBox().left).toBe(10)
+    })
+
+    it('does not rewrite a project that was only opened', async () => {
+      const before = localStorage.getItem(PROJECTS_STORAGE_KEY)
+      find('box')!.set({ width: 51 }) // a follow-up change after loading, before any input
+      await edit(() => {})
+      await wait(450)
+      expect(localStorage.getItem(PROJECTS_STORAGE_KEY)).toBe(before)
+    })
+
+    it('reopens an autosaved project with its history', async () => {
+      const store = useSnapshotStore()
+      await edit(() => find('box')!.set({ left: 222 }))
+      await wait(450)
+      await store.closeProject()
+
+      const saved = readProjects()[0].canvasData
+      await showProject(saved)
+      await store.openProject(projectId, saved)
+      expect(find('box')!.left).toBe(222)
+      expect(store.canUndo).toBe(true)
+      await store.unDo()
+      expect(find('box')!.left).toBe(10)
+    })
+
+    it('saves what is pending when the project closes', async () => {
+      await edit(() => find('box')!.set({ left: 77 }))
+      await useSnapshotStore().closeProject()
+      expect(storedBox().left).toBe(77)
+    })
+
+    describe('save status', () => {
+      /** Every status the store passes through from now on */
+      const watchStatus = () => {
+        const seen: string[] = []
+        useSnapshotStore().$subscribe((_, state) => {
+          if (seen.at(-1) !== state.saveStatus) seen.push(state.saveStatus)
+        })
+        return seen
+      }
+
+      it('is saved when a project opens', () => {
+        const store = useSnapshotStore()
+        expect(store.saveStatus).toBe('saved')
+        expect(store.savedAt).toBeNull()
+      })
+
+      it('goes saving, then saved, for an edit', async () => {
+        const seen = watchStatus()
+        await edit(() => find('box')!.set({ left: 444 }))
+        await wait(450)
+        expect(seen).toEqual(['saving', 'saved'])
+        expect(useSnapshotStore().savedAt).toBeGreaterThan(0)
+      })
+
+      it('says changes are waiting while text is typed', async () => {
+        const store = useSnapshotStore()
+        canvas().fire('text:changed', { target: find('box') } as any)
+        expect(store.saveStatus).toBe('pending')
+        await wait(450)
+        expect(store.saveStatus).toBe('saved') // nothing differed once it was read
+      })
+
+      it('says changes are waiting when autosave is off, until saved or autosave is turned on', async () => {
+        const store = useSnapshotStore()
+        setAutosave(false)
+        expect(store.autosave).toBe(false)
+        await edit(() => find('box')!.set({ left: 555 }))
+        await wait(450)
+        expect(store.saveStatus).toBe('pending')
+
+        expect(store.saveNow()).toBe(true)
+        expect(store.saveStatus).toBe('saved')
+        expect(storedBox().left).toBe(555)
+
+        await edit(() => find('box')!.set({ left: 556 }))
+        await wait(450)
+        expect(store.saveStatus).toBe('pending')
+        setAutosave(true) // writes what is waiting
+        await wait(100)
+        expect(store.saveStatus).toBe('saved')
+        expect(storedBox().left).toBe(556)
+      })
+
+      it('says so when storage is full, and tries again on request', async () => {
+        const store = useSnapshotStore()
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+        })
+        await edit(() => find('box')!.set({ left: 321 }))
+        await wait(450)
+        expect(store.saveStatus).toBe('failed')
+
+        // Not hammered on every click while it can't work
+        const attempts = setItem.mock.calls.length
+        window.dispatchEvent(new Event('pointerup'))
+        await wait(450)
+        expect(setItem.mock.calls.length).toBe(attempts)
+        expect(store.saveStatus).toBe('failed')
+
+        expect(store.saveNow()).toBe(false)
+        expect(store.saveStatus).toBe('failed')
+
+        setItem.mockRestore()
+        expect(store.saveNow()).toBe(true)
+        expect(store.saveStatus).toBe('saved')
+        expect(storedBox().left).toBe(321)
+      })
+
+      it('retries by itself on the next change after a failure', async () => {
+        const store = useSnapshotStore()
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+        })
+        await edit(() => find('box')!.set({ left: 100 }))
+        await wait(450)
+        expect(store.saveStatus).toBe('failed')
+
+        setItem.mockRestore()
+        await edit(() => find('box')!.set({ left: 101 }))
+        await wait(450)
+        expect(store.saveStatus).toBe('saved')
+        expect(storedBox().left).toBe(101)
+      })
+
+      it('reports a failed full save, and nothing once the project is closed', async () => {
+        const store = useSnapshotStore()
+        store.markSaveFailed(projectId)
+        expect(store.saveStatus).toBe('failed')
+        await store.closeProject()
+        expect(store.saveStatus).toBe('none')
+      })
+    })
+
+    it('leaves the saved project alone when autosave is off', async () => {
+      setAutosave(false)
+      await edit(() => find('box')!.set({ left: 555 }))
+      await wait(450)
+      expect(storedBox().left).toBe(10)
+      setAutosave(true)
+    })
+  })
 })
+

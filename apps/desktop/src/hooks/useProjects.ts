@@ -14,19 +14,9 @@ import {
   type ImportedProjectDraft
 } from '@/utils/projectImport'
 import { renderTemplateThumbnail } from '@/utils/templateThumbnail'
+import { invalidateProjects, readProjects, writeProjects, type SavedProject } from '@/utils/projectStorage'
 
-export interface SavedProject {
-  id: string
-  name: string
-  description: string
-  width: number
-  height: number
-  thumbnail: string
-  canvasData: Template[]
-  created: number
-  modified: number
-  folderId?: string | null  // The folder this project belongs to (null = root)
-}
+export type { SavedProject } from '@/utils/projectStorage'
 
 export interface ProjectFolder {
   id: string
@@ -37,7 +27,6 @@ export interface ProjectFolder {
   color?: string  // Optional folder color
 }
 
-const PROJECTS_STORAGE_KEY = 'NEXT_SAVED_PROJECTS'
 const FOLDERS_STORAGE_KEY = 'NEXT_PROJECT_FOLDERS'
 
 type FontStyle = 'normal' | 'italic'
@@ -193,9 +182,7 @@ const loadFontsForTemplates = async (templates: Template[]) => {
   await Promise.allSettled(fontLoadPromises)
 }
 
-// ── Module-level cache to avoid redundant JSON.parse on every call ──
-// Shared across all useProjects() instances
-let _projectsCache: SavedProject[] | null = null
+// The saved projects themselves (with their in-memory cache) live in utils/projectStorage
 let _projectLoadRequest = 0
 
 // ── Background thumbnail rendering (Projects page) ──
@@ -206,19 +193,6 @@ let _thumbnailJob: Promise<void> | null = null
 const _thumbnailAttempted = new Set<string>()
 const _thumbnailListeners = new Set<() => void>()
 
-// Projects saved before the artboard size was derived properly carry the
-// zoomed template size (a 1080×2440 design listed as 353×798). Re-derive the
-// real size from the saved template whenever projects are read from storage.
-const withArtboardSize = (project: SavedProject): SavedProject => {
-  const template = project?.canvasData?.[0]
-  if (!template) return project
-  const { width, height } = getTemplateArtboardSize(template)
-  if (Math.abs(width - project.width) < 0.5 && Math.abs(height - project.height) < 0.5) {
-    return project
-  }
-  return { ...project, width, height }
-}
-
 const needsThumbnail = (project: SavedProject): boolean =>
   !project.thumbnail &&
   Array.isArray(project.canvasData) &&
@@ -228,49 +202,15 @@ const needsThumbnail = (project: SavedProject): boolean =>
 export default () => {
   const templatesStore = useTemplatesStore()
 
-  // Get all saved projects from localStorage (with caching)
-  const getSavedProjects = (): SavedProject[] => {
-    try {
-      if (_projectsCache) return _projectsCache
-      const stored = localStorage.getItem(PROJECTS_STORAGE_KEY)
-      const parsed: SavedProject[] = stored ? JSON.parse(stored) : []
-      _projectsCache = Array.isArray(parsed) ? parsed.map(withArtboardSize) : []
-      return _projectsCache
-    } catch (error) {
-      console.error('Error loading projects:', error)
-      return []
-    }
-  }
+  // All saved projects (parsed once, then served from memory; see utils/projectStorage)
+  const getSavedProjects = (): SavedProject[] => readProjects()
 
   // Invalidate projects cache (call after any mutation)
-  const invalidateProjectsCache = () => {
-    _projectsCache = null
-  }
+  const invalidateProjectsCache = () => invalidateProjects()
 
-  // Save projects to localStorage (deferred to idle callback)
-  const saveProjectsToStorage = (projects: SavedProject[], synchronous = false) => {
-    // Update the in-memory cache synchronously — subsequent reads are instant
-    _projectsCache = projects
-    
-    const write = () => {
-      try {
-        localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(_projectsCache ?? projects))
-      } catch (error) {
-        console.error('Error saving projects:', error)
-      }
-    }
-
-    if (synchronous) {
-      // Critical save (e.g. initial project creation) — write immediately so
-      // the data survives navigation or tab close without waiting for idle callback
-      write()
-    } else if (typeof requestIdleCallback !== 'undefined') {
-      requestIdleCallback(write, { timeout: 2000 })
-    } else {
-      // Fallback: setTimeout with a slight delay as a yield point
-      setTimeout(write, 0)
-    }
-  }
+  // Save projects: memory at once, storage right away when `synchronous`
+  // (must survive navigation or close), otherwise when the browser is idle
+  const saveProjectsToStorage = (projects: SavedProject[], synchronous = false) => writeProjects(projects, synchronous)
 
   // Generate thumbnail from current canvas
   const generateThumbnail = async (): Promise<string> => {
@@ -408,7 +348,11 @@ export default () => {
 
       // Write synchronously — this is called on explicit user save or navigate-away,
       // so the data must survive navigation immediately
-      saveProjectsToStorage(projects, true)
+      if (!saveProjectsToStorage(projects, true)) {
+        // Storage is full: the editor's save indicator must not say "saved"
+        if (updates.canvasData) useSnapshotStore().markSaveFailed(projectId)
+        return false
+      }
       // Remember which undo step this save matches, so the history can be
       // resumed when the project is opened again
       if (updates.canvasData) {

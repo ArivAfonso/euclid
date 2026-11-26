@@ -147,12 +147,34 @@ const SELECTION_BAR = 3
  * exactly like the menus, popovers and toolbars. Read when the theme changes;
  * the fallbacks are the same values, for when the stylesheet isn't there.
  */
+let canvasFilterSupport: boolean | undefined
+
+/**
+ * Whether canvas 2D contexts apply `filter` (blur, saturate …). Chromium
+ * (WebView2) does; older WebKit (macOS, Linux) ignores it, so the rulers can't
+ * frost what is under them there.
+ */
+export const supportsCanvasFilter = (): boolean => {
+  if (canvasFilterSupport !== undefined) return canvasFilterSupport
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!ctx || !('filter' in ctx)) return (canvasFilterSupport = false)
+    ctx.filter = 'blur(2px)'
+    canvasFilterSupport = ctx.filter === 'blur(2px)'
+  } catch {
+    canvasFilterSupport = false
+  }
+  return canvasFilterSupport
+}
+
 const readGlassStyle = (dark: boolean) => {
   const style = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement)
   const token = (name: string, light: string, darkValue: string) =>
     style?.getPropertyValue(name).trim() || (dark ? darkValue : light)
+  const glass = token('--glass', '0 0% 100% / 0.78', '0 0% 11% / 0.78')
   return {
-    fill: `hsl(${token('--glass', '0 0% 100% / 0.78', '0 0% 11% / 0.78')})`,
+    // Without a frosted backdrop, a nearly solid tint keeps the canvas from showing through sharp
+    fill: `hsl(${supportsCanvasFilter() ? glass : glass.replace(/\/\s*[\d.]+%?\s*$/, '/ 0.95')})`,
     backdrop: token('--glass-backdrop', 'blur(20px) saturate(160%) brightness(1.1)', 'blur(20px) saturate(160%) brightness(0.5)'),
     border: `hsl(${token('--glass-border', '0 0% 0% / 0.08', '0 0% 100% / 0.09')})`,
     highlight: `hsl(${token('--glass-highlight', '0 0% 100% / 0.75', '0 0% 100% / 0.07')})`,
@@ -561,7 +583,7 @@ export class FabricRuler extends Disposable {
     const { backdropFilter, ruleSize } = this.options
     const element = ctx.canvas
     const { width } = this.getSize()
-    if (!backdropFilter || !width || !element.width || !element.height) return
+    if (!backdropFilter || !width || !element.width || !element.height || !supportsCanvasFilter()) return
 
     const scale = element.width / width
     // Filter lengths are CSS px, but the backdrop is drawn without the retina transform

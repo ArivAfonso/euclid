@@ -6,7 +6,7 @@ import type { FabricObject } from 'fabric'
 import { useMainStore } from '@/store'
 import useCanvas from '@/views/Canvas/useCanvas'
 import type { EffectItem } from '@/types/common'
-import { EFFECT_FILL, EFFECT_SHADOW, EFFECT_STROKE } from '@/extension/effects/paintLayers'
+import { EFFECT_FILL, EFFECT_SHADOW, EFFECT_STROKE, livePaints } from '@/extension/effects/paintLayers'
 
 /**
  * Shared plumbing for the Fill / Stroke / Effects sections: the selected
@@ -26,8 +26,16 @@ export const useLayerElement = () => {
   const { canvasObject } = storeToRefs(useMainStore())
   const element = computed(() => canvasObject.value as LayerElement | undefined)
 
+  /**
+   * The stroke width, shadow and layers to show, when they differ from the
+   * element's own: while a text is resized they grow with it, and this holds
+   * the sizes they'll have when the drag ends, so the numbers move with the
+   * handle. Empty otherwise; read `live.value.x ?? element.value.x`.
+   */
+  const live = computed(() => livePaints(element.value))
+
   /** Layers of one type, in stacking order as the list shows them */
-  const layersOf = (type: number) => (element.value?.effects ?? []).filter((item) => item.type === type)
+  const layersOf = (type: number) => ((live.value.effects ?? element.value?.effects ?? []) as EffectItem[]).filter((item) => item.type === type)
 
   /** Redraw after an edit; images bake their layers into the pixels, so they re-bake */
   const redraw = (layersChanged = false) => {
@@ -66,7 +74,7 @@ export const useLayerElement = () => {
     redraw(true)
   }
 
-  return { element, layersOf, redraw, addLayer, updateLayer, removeLayer }
+  return { element, live, layersOf, redraw, addLayer, updateLayer, removeLayer }
 }
 
 const baseLayer = (): EffectItem => ({

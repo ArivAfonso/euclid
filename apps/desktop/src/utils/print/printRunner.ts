@@ -1,40 +1,27 @@
-import type { PrintDuplexMode, PrintResult, PrintSettings } from '@/types/electron'
 import { buildPrintHtml, type PrintDocumentOptions } from './printDocument'
 import type { SheetLayout } from './printLayout'
 
-export type { PrintDuplexMode, PrintResult, PrintSettings }
+export interface PrintResult {
+  success: boolean
+  canceled?: boolean
+  error?: string
+}
 
 export interface RenderedSheet {
   layout: SheetLayout
   image: Blob
 }
 
-/** In the desktop app, printing goes through Electron and these settings reach the printer */
-export const canPrintNatively = () => typeof window !== 'undefined' && !!window.electron?.print
-
 /** Browsers' print() returns long before printing ends in some engines; give up on cleanup after this */
 const BROWSER_CLEANUP_TIMEOUT_MS = 10 * 60 * 1000
 
 /**
- * Prints rendered sheets. The desktop app hands the document to Electron, which
- * prints it with `settings` (straight to the chosen printer, or through the
- * system dialog). Browsers only offer their own print dialog, so there the
- * printer, copies and duplex settings are chosen in that dialog instead.
+ * Prints rendered sheets through the browser's print dialog, where the
+ * printer, copies and two-sided settings are chosen. (The desktop app has no
+ * printing yet: see docs/TAURI_MIGRATION_PLAN.md, Phase 3.)
  */
-export async function printSheets(
-  sheets: RenderedSheet[],
-  documentOptions: PrintDocumentOptions,
-  settings: PrintSettings,
-): Promise<PrintResult> {
+export async function printSheets(sheets: RenderedSheet[], documentOptions: PrintDocumentOptions): Promise<PrintResult> {
   if (!sheets.length) return { success: false, error: 'Nothing to print' }
-
-  if (window.electron?.print) {
-    // Images travel as binary and are written next to the HTML, which names them
-    const html = buildPrintHtml(sheets.map((sheet, i) => ({ layout: sheet.layout, src: `page-${i + 1}.png` })), documentOptions)
-    const images = await Promise.all(sheets.map((sheet) => sheet.image.arrayBuffer()))
-    return window.electron.print.printDocument({ html, images, settings })
-  }
-
   return printInBrowser(sheets, documentOptions)
 }
 

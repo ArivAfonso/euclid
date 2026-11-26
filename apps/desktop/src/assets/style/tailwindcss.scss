@@ -357,3 +357,15 @@
     line-height: 1rem;
   }
 }
+/*
+ * The control a popup focuses as it opens shows no focus ring (see
+ * utils/quietAutoFocus). Unlayered, with !important, to win over the
+ * focus-visible:ring utilities of buttons.
+ */
+[data-opening-focus]:focus,
+[data-opening-focus]:focus-visible {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+  box-shadow: var(--tw-shadow, 0 0 #0000) !important;
+}

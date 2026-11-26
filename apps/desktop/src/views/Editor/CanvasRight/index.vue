@@ -111,7 +111,7 @@ import {
   Copy,
   Trash2
 } from "lucide-vue-next";
-import { saveAs } from 'file-saver'
+import { saveAs } from '@/platform/files'
 
 const mainStore = useMainStore();
 const { canvasObject, rightState } = storeToRefs(mainStore);
@@ -163,7 +163,7 @@ const handleExportElement = async () => {
     staticCanvas.renderAll()
 
     const dataURL = staticCanvas.toDataURL({ format: 'png', multiplier: 1 })
-    saveAs(dataURL, `element-${Date.now()}.png`)
+    await saveAs(dataURL, `element-${Date.now()}.png`)
 
     staticCanvas.dispose()
   } catch (err) {

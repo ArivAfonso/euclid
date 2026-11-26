@@ -54,7 +54,8 @@
           </button>
         </PopoverTrigger>
 
-        <PropPopover :title="row.name">
+        <!-- Wider than the 240px default: the Color field (swatch, hex, 54px opacity) needs ~130px to show a full hex -->
+        <PropPopover :title="row.name" :width="272">
           <template v-if="isImage" #header>
             <PropSelect
               class="max-w-[150px]"
@@ -120,7 +121,7 @@ type Row =
 const DEFAULT_SHADOW: ShadowValues = { color: 'rgba(0, 0, 0, 0.25)', offsetX: 0, offsetY: 4, blur: 4 }
 const IMAGE_EFFECT_OPTIONS = IMAGE_EFFECTS.map((effect) => ({ type: effect.type, name: effect.name }))
 
-const { element, layersOf, redraw, addLayer, updateLayer, removeLayer } = useLayerElement()
+const { element, live, layersOf, redraw, addLayer, updateLayer, removeLayer } = useLayerElement()
 const imageEffects = useImageEffects()
 const addMenuOpen = ref(false)
 
@@ -130,7 +131,10 @@ const isImage = computed(() => !!imageEffects.image.value)
 
 const ownShadowHidden = computed(() => isPaintHidden(element.value, 'shadow'))
 const ownShadow = computed<ShadowValues | null>(() => {
-  const source = (ownShadowHidden.value ? hiddenPaint(element.value, 'shadow') : element.value?.shadow) as Partial<ShadowValues> | null | undefined
+  // `live` holds the scaled values while a text is being resized
+  const source = (ownShadowHidden.value
+    ? live.value.hiddenPaints?.shadow ?? hiddenPaint(element.value, 'shadow')
+    : live.value.shadow ?? element.value?.shadow) as Partial<ShadowValues> | null | undefined
   if (!source) return null
   return {
     color: typeof source.color === 'string' ? source.color : DEFAULT_SHADOW.color,

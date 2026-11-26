@@ -130,7 +130,7 @@
           :max="2000"
           :precision="0"
           :options="FontSizeLibs"
-          :model-value="handleElement.fontSize"
+          :model-value="shownFontSize"
           @update:model-value="(val) => handleElementFontSize(String(Math.round(val)))"
         />
         </div>
@@ -261,7 +261,7 @@ import { propertiesToInclude } from '@/configs/canvas'
 import { TextboxElement } from '@/types/canvas'
 import { ElementNames } from '@/types/elements'
 import { toFontVariant } from '@/utils/googleFonts'
-import { loadFont } from '@/utils/fonts'
+import { systemFontFile } from '@/platform/fonts'
 import { fetchGoogleFontBinary } from '@/utils/googleFonts'
 import { getAvailableFontWeights, getWeightName } from '@/configs/fonts'
 import { nanoid } from 'nanoid'
@@ -298,6 +298,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { BULLET_STYLES, NUMBER_STYLES, formatNumber } from '@/extension/text/listMarkers'
 import { MAX_COLUMNS, type AutoFitMode, type NumberStyle } from '@/extension/text/richTextTypes'
+import { bakedFontSize } from '@/extension/effects/paintLayers'
 
 // lucide-vue-next icons
 import {
@@ -346,6 +347,8 @@ const onEmojiSelect = (emoji: string) => {
 }
 
 const handleElement = computed(() => canvasObject.value as Textbox | ArcText)
+// While a handle resizes the text, the size it will have when the drag ends, so the field moves with it
+const shownFontSize = computed(() => bakedFontSize(handleElement.value))
 const elementBackgrounColor = computed(() => {
   const element = handleElement.value
   if (element.type.toLowerCase() === ElementNames.ARCTEXT) {
@@ -372,7 +375,8 @@ const frame = computed(() => {
     verticalAlign: tb?.verticalAlign ?? 'top',
     autoFit: tb?.autoFit ?? 'grow',
     columns: tb?.columns ?? 1,
-    columnGap: tb?.columnGap ?? 0,
+    // Grows with a handle-resize, like the font size (scaleRichMetrics bakes it on release)
+    columnGap: (tb?.columnGap ?? 0) * (tb?.scaleX ?? 1),
   }
 })
 
@@ -683,11 +687,11 @@ const handleElementVector = async () => {
   }
 
   if (!fontBuffer) {
-    const fontData = await loadFont(hasFontFamily.value)
-    if (fontData) {
-      const fontBlob = await fontData.blob()
-      fontBuffer = await fontBlob.arrayBuffer()
-    }
+    fontBuffer = await systemFontFile({
+      family: hasFontFamily.value,
+      weight: (handleElement.value as any).fontWeight,
+      italic: (handleElement.value as any).fontStyle === 'italic',
+    })
   }
 
   if (!fontBuffer) return

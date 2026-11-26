@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<{
   align: 'start',
 })
 
-// The Electron titlebar (32px, z-index 1000) paints over popovers, so keep clear of it.
+// The desktop titlebar (32px, z-index 1000) paints over popovers, so keep clear of it.
 // One object per instance: a fresh one each render would make the popover reposition.
 const COLLISION_PADDING = { top: 40, right: 8, bottom: 8, left: 8 }
 </script>

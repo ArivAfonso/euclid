@@ -1,32 +1,23 @@
 <template>
   <!--
-    The left panel's fold handle: a slim grip on the panel's edge that stays
-    quiet (a short 4px pill) until it's pointed at, then widens into a small
-    handle showing which way the panel will go. The hit area is larger than
-    the grip, so it's easy to catch. Clicking a rail tab still opens and
-    closes the panel as well.
+    The left panel's fold handle: a slim tab built into the panel's outer edge
+    (flush against it while open, against the rail once folded), drawn in the
+    panel's own colours with the same hairline, so it reads as part of the
+    sidebar rather than something floating over the canvas. The chevron shows
+    which way the panel will go; the hit area reaches past the tab so it is easy
+    to catch. Clicking a rail tab still opens and closes the panel as well.
   -->
   <button
     type="button"
-    class="group flex h-14 w-5 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none"
+    class="group relative flex h-12 w-[14px] cursor-pointer items-center justify-center rounded-r-[7px] border border-l-0 border-prop-divider bg-prop-panel text-prop-icon shadow-[2px_0_6px_rgba(0,0,0,0.1)] transition-colors duration-150 before:absolute before:-inset-y-2 before:-right-2 before:left-0 hover:text-prop-value focus-visible:text-prop-value focus-visible:outline-none active:scale-[0.96] dark:shadow-[2px_0_6px_rgba(0,0,0,0.35)]"
     :title="label"
     :aria-label="label"
     :aria-expanded="open"
     @click="emit('toggle')"
   >
-    <!--
-      Solid colours with a dark hairline inside a light halo: the grip sits over
-      both the light canvas and the dark editor, and a translucent --prop-*
-      tone disappears on one of them.
-    -->
-    <span
-      class="flex h-9 w-[5px] items-center justify-center overflow-hidden rounded-full bg-neutral-500 shadow-[0_0_0_1px_rgba(0,0,0,0.4),0_0_0_2px_rgba(255,255,255,0.55)] transition-all duration-200 ease-out dark:bg-neutral-700 dark:shadow-[0_0_0_1px_rgba(0,0,0,0.7),0_0_0_2px_rgba(0,0,0,0.35)] group-hover:h-11 group-hover:w-[18px] group-hover:bg-prop-panel group-hover:shadow-[0_0_0_1px_rgba(0,0,0,0.4),0_0_0_2px_rgba(255,255,255,0.55),0_2px_8px_rgba(0,0,0,0.28)] group-focus-visible:h-11 group-focus-visible:w-[18px] group-focus-visible:bg-prop-panel group-focus-visible:shadow-[0_0_0_1px_rgba(0,0,0,0.4),0_0_0_2px_rgba(255,255,255,0.55),0_2px_8px_rgba(0,0,0,0.28)] dark:group-hover:bg-neutral-800 dark:group-hover:shadow-[0_0_0_1px_rgba(0,0,0,0.7),0_0_0_2px_rgba(0,0,0,0.35),0_2px_8px_rgba(0,0,0,0.5)] dark:group-focus-visible:bg-neutral-800 dark:group-focus-visible:shadow-[0_0_0_1px_rgba(0,0,0,0.7),0_0_0_2px_rgba(0,0,0,0.35),0_2px_8px_rgba(0,0,0,0.5)] group-active:scale-95"
-    >
-      <component
-        :is="icon"
-        class="h-3 w-3 shrink-0 stroke-[2.25] text-prop-value opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-      />
-    </span>
+    <!-- The hover tone is translucent, so it sits over the solid panel colour instead of replacing it -->
+    <span class="pointer-events-none absolute inset-0 rounded-r-[inherit] bg-prop-hover opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100" />
+    <component :is="icon" class="relative h-3 w-3 shrink-0 stroke-[2.25]" />
   </button>
 </template>
 

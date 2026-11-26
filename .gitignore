@@ -3,6 +3,7 @@ node_modules
 dist
 out
 release
+release-assets
 
 # Turborepo
 .turbo

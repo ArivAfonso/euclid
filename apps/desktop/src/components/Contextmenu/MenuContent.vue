@@ -35,7 +35,7 @@
           v-if="menu.subText && !menu.children"
           class="ml-3 text-[9px] text-muted-foreground"
         >
-          {{ menu.subText }}
+          {{ shortcutLabel(menu.subText) }}
         </span>
 
         <svg
@@ -79,6 +79,7 @@
 <script lang="ts" setup>
 import { ref, computed, onUnmounted, PropType } from 'vue'
 import { ContextMenu } from './types'
+import { shortcutLabel } from '@/utils/shortcutLabel'
 import {
   Scissors,
   Copy,

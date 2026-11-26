@@ -1,8 +1,8 @@
 <template>
   <!--
     The open rail tab's panel, sliding out from under the rail over the edge
-    of the canvas. A slim grip on its edge folds it away; once folded it
-    stays beside the rail to bring the panel back.
+    of the canvas. A slim tab on its edge folds it away; once folded it
+    stays on the rail's edge to bring the panel back.
   -->
   <div>
     <div
@@ -17,13 +17,13 @@
 
     <!--
       Outside the sliding panel, so the rail doesn't cover it once folded. It
-      travels with the panel's edge: centred on it while open, just beside the
-      rail once folded.
+      travels with the panel's edge: flush against it while open (the panel
+      ends at 50 + 300), against the rail once folded.
     -->
     <div
       v-show="currentComponent"
       class="slide-sync absolute top-[calc(50%+20px)] z-20 -translate-y-1/2 transition-[left]"
-      :class="poolShow ? 'left-[340px]' : 'left-[52px]'"
+      :class="poolShow ? 'left-[350px]' : 'left-[50px]'"
     >
       <PanelToggle name="panel" :open="poolShow" @toggle="leftToggle" />
     </div>

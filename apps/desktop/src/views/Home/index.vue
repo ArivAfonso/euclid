@@ -1,14 +1,14 @@
 <template>
   <div class="flex flex-col h-screen bg-background dark:bg-[hsl(0,0%,7%)]">
-    <!-- Electron Titlebar -->
-    <ElectronTitlebar v-if="isElectronMode" title="Euclid - Home" context="home" />
+    <!-- Desktop app titlebar -->
+    <AppTitlebar v-if="isDesktop" title="Euclid - Home" context="home" />
     
     <!-- Header -->
     <header class="h-16 border-b border-border/50 flex items-center bg-card dark:bg-[hsl(0,0%,9%)]">
       <div class="flex justify-between items-center w-full px-6">
         <div class="flex items-center gap-2">
-          <!-- Window Controls for Electron -->
-          <div v-if="isElectronMode" class="flex items-center gap-0 ml-2" style="-webkit-app-region: no-drag">
+          <!-- Window controls for the desktop app (macOS has its traffic lights instead) -->
+          <div v-if="isDesktop && !hasNativeWindowControls" class="flex items-center gap-0 ml-2" style="-webkit-app-region: no-drag">
             <button class="flex items-center justify-center w-[46px] h-8 bg-transparent border-0 text-foreground cursor-pointer transition-colors duration-150 hover:bg-accent" @click="minimizeWindow" title="Minimize">
               <MinusIcon class="h-4 w-4" />
             </button>
@@ -74,8 +74,8 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
-import ElectronTitlebar from '@/components/ElectronTitlebar.vue'
+import { onBeforeUnmount, ref } from 'vue'
+import AppTitlebar from '@/components/AppTitlebar.vue'
 import MainSearch from './components/MainSearch.vue';
 import MainScene from './components/MainScene.vue';
 import MainTools from './components/MainTools.vue';
@@ -85,34 +85,21 @@ import { throttle } from 'lodash-es'
 import { PageSize } from "@/configs/size"
 import { useRouter } from 'vue-router'
 import { Minus as MinusIcon, Maximize2 as Maximize2Icon, Minimize2 as Minimize2Icon, X as XIcon } from 'lucide-vue-next'
+import { hasNativeWindowControls, isDesktop } from '@/platform/env'
+import { desktopWindow } from '@/platform/window'
 
 const router = useRouter()
 const isMaximized = ref(false)
 
-// Check if running in Electron mode
-const isElectronMode = computed(() => {
-  return import.meta.env.MODE === 'electron' || window.electron !== undefined
-})
-
 // Window control functions
-const minimizeWindow = () => {
-  if (isElectronMode.value && window.electron) {
-    window.postMessage({ type: 'window-minimize' }, '*')
-  }
-}
+const minimizeWindow = () => desktopWindow.minimize()
+const toggleMaximize = () => desktopWindow.toggleMaximize()
+const closeWindow = () => desktopWindow.requestClose()
 
-const toggleMaximize = () => {
-  if (isElectronMode.value && window.electron) {
-    window.postMessage({ type: 'window-maximize' }, '*')
-    isMaximized.value = !isMaximized.value
-  }
-}
-
-const closeWindow = () => {
-  if (isElectronMode.value && window.electron) {
-    window.postMessage({ type: 'window-close' }, '*')
-  }
-}
+const stopWatchingMaximized = desktopWindow.onMaximizedChange((maximized) => {
+  isMaximized.value = maximized
+})
+onBeforeUnmount(stopWatchingMaximized)
 
 const resultReactive = reactive({
   loading: false,
@@ -190,13 +177,13 @@ const getTemplateItems = async () => {
 }
 
 const changeTemplate = (pk: number) => {
-  const { href } = router.resolve({
-    path: '/',
-    query: {
-      template: pk
-    }
-  })
-  window.open(href, '_blank')
+  const target = { path: '/', query: { template: pk } }
+  // The desktop app has one window (and its webview drops window.open)
+  if (isDesktop) {
+    router.push(target)
+    return
+  }
+  window.open(router.resolve(target).href, '_blank')
 }
 
 let observer: ResizeObserver;

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import useProjects from '@/hooks/useProjects'
-import { useTemplatesStore } from '@/store'
+import { useSnapshotStore, useTemplatesStore } from '@/store'
 import type { SavedProject, ProjectFolder } from '@/hooks/useProjects'
 
 // ─────────────────────────────────────────────────────────────
@@ -69,6 +69,7 @@ vi.mock('@/store', async () => {
 
   const snapshotStore = {
     markSaved: vi.fn(async () => {}),
+    markSaveFailed: vi.fn(),
   }
 
   return {
@@ -299,6 +300,19 @@ describe('hooks/useProjects', () => {
       expect(stored.modified).toBeGreaterThanOrEqual(saved.modified)
       // canvasData was re-serialized because none was provided
       expect(canvasMock.toObject).toHaveBeenCalled()
+    })
+
+    it('reports a save that storage could not take, instead of calling it saved', async () => {
+      const saved = makeSavedProject()
+      seedProjects([saved])
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+      })
+
+      expect(await api.updateProject(saved.id, { name: 'Renamed' })).toBe(false)
+      expect(useSnapshotStore().markSaveFailed).toHaveBeenCalledWith(saved.id)
+      expect(useSnapshotStore().markSaved).not.toHaveBeenCalled()
     })
 
     it('syncs the listed dimensions with the resized canvas', async () => {

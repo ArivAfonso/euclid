@@ -23,6 +23,16 @@
           </PropIconButton>
         </template>
       </PropRow>
+      <PropRow label="Resize to">
+        <PropSelect
+          aria-label="Resize to a ready-made size"
+          placeholder="Choose a size…"
+          :model-value="null"
+          :options="SIZE_OPTIONS"
+          @update:model-value="(id) => resizeToPreset(String(id))"
+        />
+        <template #trailing><span class="w-6" /></template>
+      </PropRow>
       <PropRow>
         <PropField label="Bleed (mm)">
           <PropNumber
@@ -111,8 +121,10 @@ import useCanvasScale from '@/hooks/useCanvasScale'
 
 import { PanelSection, PropRow, PropField, PropNumber, PropSlider, PropSelect, PropIconButton } from "@/components/PropertyPanel";
 import { Link2, Scissors, ShieldCheck, SquareRoundCorner, Unlink2 } from 'lucide-vue-next';
+import { CANVAS_SIZES } from '@/configs/canvasSizes';
 
 const UNIT_OPTIONS = DesignUnitMode.map((item) => ({ label: item.name, value: item.id }));
+const SIZE_OPTIONS = CANVAS_SIZES.map((size) => ({ value: size.id, label: `${size.name} · ${size.width} × ${size.height}` }));
 
 const mainStore = useMainStore();
 const templatesStore = useTemplatesStore();
@@ -157,81 +169,57 @@ const isRound = ref(false);
 const RECENT_GRIDS = "RECENT_GRIDS";
 const gridColorRecent = ref<[string[]]>([[]]);
 
-// Get canvas size
-const getCanvasSize = () => {
-  let width = unit2px(Number(canvasWidth.value), unitMode.value);
-  let height = unit2px(Number(canvasHeight.value), unitMode.value);
-  width = width * zoom.value;
-  height = height * zoom.value;
-  return { width, height };
+const sizeLimitToast = (limit: 'Minimum' | 'Maximum', mm: number) => toast({
+  title: 'Warning',
+  description: `The ${limit} size limit is ${mm}mm`,
+  variant: 'destructive'
+});
+
+/** A side length in design px, kept within the editor's limits */
+const clampSide = (px: number) => {
+  if (px < mm2px(MinSize)) {
+    sizeLimitToast('Minimum', MinSize);
+    return mm2px(MinSize);
+  }
+  if (px > mm2px(MaxSize)) {
+    sizeLimitToast('Maximum', MaxSize);
+    return mm2px(MaxSize);
+  }
+  return px;
+};
+
+/** Gives every page a new size (design px); the elements stay where they are */
+const applyPageSize = (width: number, height: number) => {
+  const [canvas] = useCanvas();
+  const workSpaceDraw = canvas.getObjects().find((item) => item.id === WorkSpaceDrawType);
+  if (!workSpaceDraw) return;
+  sizeMode.value = 2;
+  workSpaceDraw.set({ width, height });
+  templatesStore.setSize(width * zoom.value, height * zoom.value, zoom.value);
+  canvas.renderAll();
+  addHistorySnapshot();
 };
 
 // Modify canvas width
 const changeTemplateWidth = () => {
-  const [canvas] = useCanvas();
-  const workSpaceDraw = canvas
-    .getObjects()
-    .filter((item) => item.id === WorkSpaceDrawType)[0];
-  if (!workSpaceDraw) return;
   const ratio = currentTemplate.value.height / currentTemplate.value.width;
-  let { width, height } = getCanvasSize();
-  if (width / zoom.value < mm2px(MinSize)) {
-    toast({
-      title: 'Warning',
-      description: `The Minimum size limit is ${MinSize}mm`,
-      variant: 'destructive'
-    });
-    width = mm2px(MinSize) * zoom.value;
-  }
-  if (width / zoom.value > mm2px(MaxSize)) {
-    toast({
-      title: 'Warning',
-      description: `The Maximum size limit is ${MaxSize}mm`,
-      variant: 'destructive'
-    });
-    width = mm2px(MaxSize) * zoom.value;
-  }
-  height = isFixed.value ? width * ratio : height;
-  workSpaceDraw.set({ width: width / zoom.value, height: height / zoom.value });
-  templatesStore.setSize(width, height, zoom.value);
-  sizeMode.value = 2;
-  canvas.renderAll();
-  // resetCanvas()
-  addHistorySnapshot();
+  const width = clampSide(unit2px(Number(canvasWidth.value), unitMode.value));
+  const height = isFixed.value ? width * ratio : unit2px(Number(canvasHeight.value), unitMode.value);
+  applyPageSize(width, height);
 };
 
 // Modify canvas height
 const changeTemplateHeight = () => {
-  const [canvas] = useCanvas();
-  const workSpaceDraw = canvas
-    .getObjects()
-    .filter((item) => item.id === WorkSpaceDrawType)[0];
-  if (!workSpaceDraw) return;
   const ratio = currentTemplate.value.height / currentTemplate.value.width;
-  let { width, height } = getCanvasSize();
-  if (height / zoom.value < mm2px(MinSize)) {
-    toast({
-      title: 'Warning',
-      description: `The Minimum size limit is ${MinSize}mm`,
-      variant: 'destructive'
-    });
-    height = mm2px(MinSize) * zoom.value;
-  }
-  if (height / zoom.value > mm2px(MaxSize)) {
-    toast({
-      title: 'Warning',
-      description: `The Maximum size limit is ${MaxSize}mm`,
-      variant: 'destructive'
-    });
-    height = mm2px(MaxSize) * zoom.value;
-  }
-  width = isFixed.value ? height / ratio : width;
-  workSpaceDraw.set({ width: width / zoom.value, height: height / zoom.value });
-  templatesStore.setSize(width, height, zoom.value);
-  sizeMode.value = 2;
-  canvas.renderAll();
-  // resetCanvas()
-  addHistorySnapshot();
+  const height = clampSide(unit2px(Number(canvasHeight.value), unitMode.value));
+  const width = isFixed.value ? height / ratio : unit2px(Number(canvasWidth.value), unitMode.value);
+  applyPageSize(width, height);
+};
+
+/** One of the ready-made sizes (they're in px whatever the display unit) */
+const resizeToPreset = (id: string) => {
+  const preset = CANVAS_SIZES.find((size) => size.id === id);
+  if (preset) applyPageSize(preset.width, preset.height);
 };
 
 // Modify bleed size

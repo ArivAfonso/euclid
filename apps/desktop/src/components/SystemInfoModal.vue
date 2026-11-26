@@ -20,7 +20,7 @@
             </div>
             <div class="text-[11px]">
               <span class="font-semibold text-prop-value">Version:</span>
-              <span class="text-prop-label ml-2">1.0.0</span>
+              <span class="text-prop-label ml-2">{{ appVersion }}</span>
             </div>
             <div class="text-[11px]">
               <span class="font-semibold text-prop-value">Build:</span>
@@ -29,6 +29,10 @@
             <div class="text-[11px]">
               <span class="font-semibold text-prop-value">Platform:</span>
               <span class="text-prop-label ml-2">{{ platform }}</span>
+            </div>
+            <div v-for="[name, version] in shellVersions" :key="name" class="text-[11px]">
+              <span class="font-semibold text-prop-value">{{ name }}:</span>
+              <span class="text-prop-label ml-2">{{ version }}</span>
             </div>
           </div>
         </div>
@@ -159,6 +163,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useMainStore } from '@/store'
 import { storeToRefs } from 'pinia'
+import { getAppInfo } from '@/platform/appInfo'
 
 const props = defineProps<{
   open?: boolean
@@ -173,7 +178,10 @@ const mainStore = useMainStore()
 const { isDarkMode } = storeToRefs(mainStore)
 
 // System information
-const platform = ref('Web/Electron')
+const platform = ref('Web Browser')
+const appVersion = ref('1.0.0')
+/** Shell and engine versions (Tauri and its webview) */
+const shellVersions = ref<[string, string][]>([])
 const memoryUsage = ref('~45 MB')
 const cpuCores = ref(navigator.hardwareConcurrency?.toString() || 'Unknown')
 const displayResolution = ref(`${window.screen.width}x${window.screen.height}`)
@@ -239,12 +247,11 @@ onMounted(() => {
   // Check Cache Storage support
   cacheStorageSupport.value = !!window.caches
 
-  // Check if running in Electron
-  if (window.electron) {
-    platform.value = 'Electron'
-  } else {
-    platform.value = 'Web Browser'
-  }
+  getAppInfo().then((info) => {
+    platform.value = info.shell
+    if (info.appVersion) appVersion.value = info.appVersion
+    shellVersions.value = info.versions
+  }, () => undefined)
 
   // Get network status
   networkStatus.value = navigator.onLine ? 'Online' : 'Offline'

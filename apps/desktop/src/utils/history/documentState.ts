@@ -80,6 +80,17 @@ export const pageToTemplate = (page: PageState): Template => ({
 
 export const documentToTemplates = (state: DocumentState): Template[] => state.pages.map(pageToTemplate)
 
+/**
+ * The document as saved project data (the JSON of documentToTemplates),
+ * assembled from the strings the state already holds: nothing is parsed or
+ * serialized again, so saving after every edit stays cheap.
+ */
+export const documentToJSON = (state: DocumentState): string =>
+  `[${state.pages.map((page) => {
+    const objects = `"objects":[${page.objects.join(',')}]`
+    return page.meta === '{}' ? `{${objects}}` : `${page.meta.slice(0, -1)},${objects}}`
+  }).join(',')}]`
+
 /** Characters held by a set of states, counting shared strings once */
 export const documentsSize = (states: DocumentState[]): number => {
   const seen = new Set<string>()

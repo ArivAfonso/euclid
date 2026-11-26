@@ -109,7 +109,7 @@
                 <SettingRow title="File management" description="How your work is kept between sessions.">
                   <SettingToggle
                     label="Auto save"
-                    description="Automatically save changes periodically"
+                    description="Save every change to the project as you make it"
                     :checked="autoSaveEnabled"
                     @update:checked="handleToggleAutoSave"
                   />
@@ -374,6 +374,7 @@ import useCanvas from '@/views/Canvas/useCanvas'
 import useGuides from '@/hooks/useGuides'
 import useCanvasControls from '@/hooks/useCanvasControls'
 import useBubbleMenu from '@/hooks/useBubbleMenu'
+import { isAutosaveOn, setAutosave } from '@/utils/projectStorage'
 
 const props = defineProps<{
   open?: boolean
@@ -517,7 +518,7 @@ const mainStore = useMainStore()
 const { isDarkMode, disableHotkeys, unitMode, exportType } = storeToRefs(mainStore)
 
 // Local state for settings
-const autoSaveEnabled = ref(localStorage.getItem('autoSave') === 'true')
+const autoSaveEnabled = ref(isAutosaveOn())
 const showGrid = ref(localStorage.getItem('showGrid') !== 'false')
 const gridDensity = ref(Number(localStorage.getItem('gridDensity')) || 2)
 const gridDensityOptions = [
@@ -557,7 +558,7 @@ watch(() => props.open, (value) => {
     isOpen.value = value
     if (value) {
       // Reload persisted state when opening
-      autoSaveEnabled.value = localStorage.getItem('autoSave') === 'true'
+      autoSaveEnabled.value = isAutosaveOn()
       showGrid.value = localStorage.getItem('showGrid') !== 'false'
       gridDensity.value = Number(localStorage.getItem('gridDensity')) || 2
       showRulers.value = localStorage.getItem('showRulers') !== 'false'
@@ -581,7 +582,7 @@ const handleToggleDarkMode = (value: boolean) => {
 
 const handleToggleAutoSave = (value: boolean) => {
   autoSaveEnabled.value = value
-  localStorage.setItem('autoSave', String(value))
+  setAutosave(value)
 }
 
 const handleToggleGrid = (value: boolean) => {
@@ -658,7 +659,7 @@ const handleExportTypeChange = (type: ExportTypes) => {
 }
 
 const resetToDefaults = () => {
-  autoSaveEnabled.value = false
+  handleToggleAutoSave(true)
   handleToggleGrid(true)
   handleGridDensityChange(2)
   showRulers.value = true
@@ -681,7 +682,7 @@ const resetToDefaults = () => {
 }
 
 const saveAndClose = () => {
-  localStorage.setItem('autoSave', String(autoSaveEnabled.value))
+  setAutosave(autoSaveEnabled.value)
   localStorage.setItem('showGrid', String(showGrid.value))
   localStorage.setItem('showRulers', String(showRulers.value))
   localStorage.setItem('rulerSelectionHighlight', String(showRulerSelection.value))

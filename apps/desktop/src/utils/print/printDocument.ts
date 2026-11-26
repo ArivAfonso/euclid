@@ -6,7 +6,7 @@ import { cropMarkLines, type Box, type SheetLayout } from './printLayout'
 
 export interface PrintSheet {
   layout: SheetLayout
-  /** Image URL: a relative file name (Electron) or a blob: URL (browser) */
+  /** Image URL: a blob: URL, or a relative file name next to the document */
   src: string
 }
 

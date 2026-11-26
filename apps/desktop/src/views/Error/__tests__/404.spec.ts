@@ -17,12 +17,12 @@ describe('views/Error/404', () => {
     expect(wrapper.text()).toContain('HTTP 404 · Not Found')
   })
 
-  it('renders the fallback web titlebar when not running in Electron', () => {
+  it('renders the fallback web titlebar outside the desktop app', () => {
     const wrapper = mount(Page404)
 
     expect(wrapper.text()).toContain('Euclid')
-    // ElectronTitlebar is skipped in web/test mode
-    expect(wrapper.findComponent({ name: 'ElectronTitlebar' }).exists()).toBe(false)
+    // AppTitlebar is skipped in web/test mode
+    expect(wrapper.findComponent({ name: 'AppTitlebar' }).exists()).toBe(false)
   })
 
   it('navigates back to the projects list', async () => {

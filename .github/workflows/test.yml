@@ -61,13 +61,12 @@ jobs:
           path: apps/desktop/e2e/screenshots
           if-no-files-found: ignore
 
-  e2e-electron:
-    name: E2E (Electron smoke)
+  e2e-webkit:
+    name: E2E (web / WebKit)
     runs-on: ubuntu-latest
-    # NOTE: Electron smoke tests are opportunistic in CI. They require system
-    # libraries for Chromium/X11 (provided by the runner image + xvfb) and the
-    # same dev-server wiring the web project uses. Flip continue-on-error off
-    # once this job has proven stable for your runner image.
+    # Early warning for the macOS and Linux apps, which render with WebKit.
+    # Differences from Chromium are expected until the WebKit pass is done, so
+    # this job reports without blocking. Make it blocking after that pass.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -78,17 +77,49 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-      - name: Build Electron main + preload and run smoke tests
-        # xvfb-run starts a virtual X server and exports DISPLAY + XAUTHORITY.
-        # Turbo 2 runs tasks in strict environment mode, so XAUTHORITY must be
-        # declared in turbo.json (tasks.test:e2e:electron.passThroughEnv) or it
-        # is filtered out and Electron fails with "Missing X server or $DISPLAY".
-        run: xvfb-run --auto-servernum npm run test:e2e:electron
+        run: npx playwright install --with-deps webkit
+      - name: Run web E2E tests in WebKit
+        working-directory: apps/desktop
+        run: npm run test:e2e:webkit
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-electron
+          name: playwright-report-webkit
+          path: apps/desktop/playwright-report
+          if-no-files-found: ignore
+
+  e2e-tauri:
+    name: E2E (Tauri smoke, Windows)
+    runs-on: windows-latest
+    # New job: flip continue-on-error off once it has proven stable on the
+    # hosted runner image.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the app (debug) and run smoke tests
+        # Run in the package rather than through turbo: cargo and WebView2 need
+        # environment variables turbo's strict mode would filter out.
+        # Playwright attaches to the app's WebView2 over CDP, so no browser
+        # download is needed.
+        working-directory: apps/desktop
+        run: npm run test:e2e:tauri
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-tauri
           path: apps/desktop/playwright-report
           if-no-files-found: ignore

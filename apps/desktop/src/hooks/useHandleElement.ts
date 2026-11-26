@@ -7,7 +7,7 @@ import { clipperPath } from '@/utils/clipper'
 import useCanvas from "@/views/Canvas/useCanvas"
 import { useActiveElement } from '@vueuse/core'
 import { FabricObject, Group, Path } from 'fabric'
-import { saveAs } from 'file-saver'
+import { downloadFile } from '@/utils/download'
 import { nanoid } from "nanoid"
 import { storeToRefs } from "pinia"
 import useCanvasZindex from "./useCanvasZindex"
@@ -255,7 +255,7 @@ export default () => {
       if (typeof activeObject.toSVG !== 'function') return
       const svgString = activeObject.toSVG()
       const blob = new Blob([svgString], { type: 'image/svg+xml' })
-      saveAs(blob, `${baseName}.svg`)
+      downloadFile(blob, `${baseName}.svg`)
       return
     }
 
@@ -267,7 +267,7 @@ export default () => {
       enableRetinaScaling: true,
     })
     const ext = format === 'jpeg' ? 'jpg' : 'png'
-    saveAs(dataURL, `${baseName}.${ext}`)
+    downloadFile(dataURL, `${baseName}.${ext}`)
   }
 
   const combineElements = async () => {

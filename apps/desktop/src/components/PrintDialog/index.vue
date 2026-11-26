@@ -73,36 +73,6 @@
 
         <!-- Options -->
         <fieldset :disabled="printing" class="max-h-[460px] min-w-0 space-y-4 overflow-y-auto border-l border-prop-divider p-4 text-[11px]">
-          <section v-if="native" class="space-y-2">
-            <h3 :class="SECTION_HEADING">Printer</h3>
-            <Select v-model="selectedPrinter" :disabled="!printers.length">
-              <SelectTrigger class="h-7 text-[11px]" aria-label="Printer">
-                <SelectValue :placeholder="printersLoading ? 'Looking for printers…' : 'No printers found'" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem v-for="printer in printers" :key="printer.name" :value="printer.name" class="text-[11px]">
-                  {{ printer.displayName }}{{ printer.isDefault ? ' (default)' : '' }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <div class="flex items-center justify-between gap-2">
-              <Label for="print-copies" class="text-[11px] font-medium text-prop-value">Copies</Label>
-              <Input
-                id="print-copies"
-                v-model.number="copies"
-                type="number"
-                min="1"
-                max="999"
-                class="h-7 w-16 text-right font-mono text-[11px]"
-                @blur="copies = clampCopies(copies)"
-              />
-            </div>
-            <div v-if="copies > 1" class="flex items-center justify-between gap-2">
-              <Label for="print-collate" class="text-[11px] font-medium text-prop-value">Collate</Label>
-              <Switch id="print-collate" v-model="prefs.collate" :class="SMALL_SWITCH_CLASS" />
-            </div>
-          </section>
-
           <section class="space-y-2">
             <h3 :class="SECTION_HEADING">Pages</h3>
             <SegmentedControl v-model="pageMode" :options="pageModeOptions" label="Pages" />
@@ -172,19 +142,6 @@
               <SegmentedControl v-model="prefs.quality" :options="QUALITY_OPTIONS" label="Quality" />
               <p class="text-[11px] text-prop-label">{{ QUALITY_DPI[prefs.quality] }} dpi</p>
             </div>
-            <div v-if="native" class="space-y-1">
-              <Label class="text-[11px] font-medium text-prop-value">Two-sided</Label>
-              <Select v-model="prefs.duplex">
-                <SelectTrigger class="h-7 text-[11px]" aria-label="Two-sided">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem v-for="option in DUPLEX_OPTIONS" :key="option.value" :value="option.value" class="text-[11px]">
-                    {{ option.label }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
             <div class="flex items-center justify-between gap-3 pt-1">
               <div class="space-y-0.5">
                 <Label for="print-background" class="text-[11px] font-medium text-prop-value">Background</Label>
@@ -201,7 +158,7 @@
             </div>
           </section>
 
-          <p v-if="!native" class="rounded-[5px] bg-prop-box px-2.5 py-2 text-[11px] text-prop-label">
+          <p class="rounded-[5px] bg-prop-box px-2.5 py-2 text-[11px] text-prop-label">
             Printer, copies and two-sided printing are chosen in your browser's print dialog.
           </p>
         </fieldset>
@@ -210,19 +167,8 @@
       <div class="flex items-center justify-between gap-3 border-t border-prop-divider px-4 py-3">
         <span class="text-[11px] text-prop-label">{{ summary }}</span>
         <div class="flex items-center gap-2">
-          <Button
-            v-if="native"
-            variant="ghost"
-            size="sm"
-            class="h-7 rounded-[5px] px-3 text-[11px]"
-            :disabled="!canPrint"
-            title="Print through the system dialog, starting from these settings"
-            @click="print(true)"
-          >
-            System dialog…
-          </Button>
           <Button variant="outline" size="sm" class="h-7 rounded-[5px] border-prop-border bg-transparent px-3 text-[11px] hover:bg-prop-hover" @click="printDialogOpen = false">Cancel</Button>
-          <Button size="sm" class="h-7 min-w-[96px] rounded-[5px] text-[11px]" :disabled="!canPrint" @click="print(false)">
+          <Button size="sm" class="h-7 min-w-[96px] rounded-[5px] text-[11px]" :disabled="!canPrint" @click="print">
             <Loader2 v-if="printing" class="!size-3.5 animate-spin" />
             {{ printing ? progressLabel : 'Print' }}
           </Button>
@@ -249,15 +195,14 @@ import SegmentedControl from './SegmentedControl.vue'
 import { useTemplatesStore } from '@/store'
 import usePrintDialog from '@/hooks/usePrintDialog'
 import type { Template } from '@/types/canvas'
-import type { PrinterSummary } from '@/types/electron'
 import { getTemplateArtboardSize } from '@/utils/projectImport'
 import {
   PAPER_SIZES, MARGIN_MM, QUALITY_DPI,
-  computeSheetLayout, cropMarkLines, designSizeMm, nativePageSize, parsePageRange, renderScale,
+  computeSheetLayout, cropMarkLines, designSizeMm, parsePageRange, renderScale,
   type Box, type MarginPreset, type Orientation, type PaperSizeId, type QualityId, type ScaleMode, type SheetLayout,
 } from '@/utils/print/printLayout'
 import { renderPrintPage } from '@/utils/print/renderPrintPage'
-import { canPrintNatively, printSheets, type PrintDuplexMode, type RenderedSheet } from '@/utils/print/printRunner'
+import { printSheets, type RenderedSheet } from '@/utils/print/printRunner'
 import { getFieldContext, type FieldContext } from '@/extension/text/textFields'
 
 const SECTION_HEADING = 'text-[11px] font-semibold text-prop-title'
@@ -290,12 +235,6 @@ const QUALITY_OPTIONS = [
   { value: 'high', label: 'High' },
 ] as const satisfies readonly { value: QualityId; label: string }[]
 
-const DUPLEX_OPTIONS = [
-  { value: 'simplex', label: 'Off' },
-  { value: 'longEdge', label: 'Flip on long edge' },
-  { value: 'shortEdge', label: 'Flip on short edge' },
-] as const satisfies readonly { value: PrintDuplexMode; label: string }[]
-
 /** Preview bitmaps: sharp on a 2× screen at the preview's size, and quick to draw */
 const PREVIEW_MAX_SIDE_PX = 900
 
@@ -304,38 +243,31 @@ const defaultPaper = (): PaperSizeId =>
   /-(US|CA|MX|PH)$/i.test(typeof navigator === 'undefined' ? '' : navigator.language) ? 'letter' : 'a4'
 
 interface PrintPreferences {
-  printer: string
   paper: PaperSizeId
   orientation: Orientation
   scale: ScaleMode
   margin: MarginPreset
   color: 'color' | 'grayscale'
   quality: QualityId
-  duplex: PrintDuplexMode
   background: boolean
   cropMarks: boolean
-  collate: boolean
 }
 
 // Remembered between prints, like a system print dialog
 const prefs = useLocalStorage<PrintPreferences>('euclid-print-preferences', {
-  printer: '',
   paper: defaultPaper(),
   orientation: 'auto',
   scale: 'fit',
   margin: 'normal',
   color: 'color',
   quality: 'normal',
-  duplex: 'simplex',
   background: true,
   cropMarks: false,
-  collate: true,
 }, { mergeDefaults: true })
 
 const { printDialogOpen } = usePrintDialog()
 const templatesStore = useTemplatesStore()
 const { templates, templateIndex } = storeToRefs(templatesStore)
-const native = canPrintNatively()
 
 const pageCount = computed(() => templates.value.length)
 const designPaper = computed(() => prefs.value.paper === 'design')
@@ -345,8 +277,6 @@ const hasMargins = computed(() => !designPaper.value && (MARGIN_MM[prefs.value.m
 
 const pageMode = ref<'all' | 'current' | 'custom'>('all')
 const customRange = ref('')
-const copies = ref(1)
-const clampCopies = (value: number) => Math.min(999, Math.max(1, Math.round(Number(value)) || 1))
 
 const pageModeOptions = computed(() => [
   { value: 'all' as const, label: `All (${pageCount.value})` },
@@ -479,33 +409,6 @@ watch([printDialogOpen, previewPage, () => prefs.value.background], ([open]) => 
   if (open && selectedPages.value.length) renderPreview(previewPage.value, prefs.value.background)
 })
 
-// ─── Printers ────────────────────────────────────────────────
-
-const printers = ref<PrinterSummary[]>([])
-const printersLoading = ref(false)
-
-/** The remembered printer if it is still installed, else the system default */
-const selectedPrinter = computed({
-  get: () => {
-    if (printers.value.some((printer) => printer.name === prefs.value.printer)) return prefs.value.printer
-    return printers.value.find((printer) => printer.isDefault)?.name ?? printers.value[0]?.name ?? ''
-  },
-  set: (name: string) => { prefs.value.printer = name },
-})
-
-const loadPrinters = async () => {
-  if (!window.electron?.print) return
-  printersLoading.value = true
-  try {
-    printers.value = await window.electron.print.getPrinters()
-  } catch (error) {
-    console.error('Could not list printers:', error)
-    printers.value = []
-  } finally {
-    printersLoading.value = false
-  }
-}
-
 // ─── Open / close ────────────────────────────────────────────
 
 watch(printDialogOpen, (open) => {
@@ -517,7 +420,6 @@ watch(printDialogOpen, (open) => {
     if (!(prefs.value.margin in MARGIN_MM)) prefs.value.margin = 'normal'
     if (!(prefs.value.quality in QUALITY_DPI)) prefs.value.quality = 'normal'
     previewPos.value = pageMode.value === 'all' ? templateIndex.value : 0
-    if (native) loadPrinters()
   } else {
     previewGeneration++
     Object.values(previewUrls.value).forEach((url) => URL.revokeObjectURL(url))
@@ -540,11 +442,10 @@ const summary = computed(() => {
   const sheets = selectedPages.value.length
   if (!sheets) return 'Nothing to print'
   const pages = `${sheets} ${sheets === 1 ? 'page' : 'pages'}`
-  const copiesText = native && copies.value > 1 ? ` × ${copies.value} copies` : ''
-  return `${pages}${copiesText} · ${QUALITY_DPI[prefs.value.quality]} dpi${prefs.value.color === 'grayscale' ? ' · black & white' : ''}`
+  return `${pages} · ${QUALITY_DPI[prefs.value.quality]} dpi${prefs.value.color === 'grayscale' ? ' · black & white' : ''}`
 })
 
-const print = async (useSystemDialog: boolean) => {
+const print = async () => {
   if (!canPrint.value) return
   printing.value = true
   const pages = [...selectedPages.value]
@@ -563,29 +464,11 @@ const print = async (useSystemDialog: boolean) => {
     }
 
     progress.value = { ...progress.value, sending: true }
-    const first = sheets[0].layout
-    const result = await printSheets(
-      sheets,
-      { grayscale: prefs.value.color === 'grayscale', cropMarks: prefs.value.cropMarks },
-      {
-        printer: selectedPrinter.value,
-        copies: clampCopies(copies.value),
-        collate: prefs.value.collate,
-        duplex: prefs.value.duplex,
-        color: prefs.value.color === 'color',
-        pageSize: nativePageSize(prefs.value.paper, first.sheet),
-        landscape: first.landscape,
-        silent: !useSystemDialog,
-      },
-    )
+    const result = await printSheets(sheets, { grayscale: prefs.value.color === 'grayscale', cropMarks: prefs.value.cropMarks })
 
     if (result.success) {
-      if (native && !useSystemDialog) {
-        const printer = printers.value.find((p) => p.name === selectedPrinter.value)
-        toast({ title: 'Sent to printer', description: `${summary.value} → ${printer?.displayName ?? 'default printer'}` })
-      }
       printDialogOpen.value = false
-    } else if (!result.canceled) {
+    } else {
       toast({ title: 'Print failed', description: result.error || 'The printer did not accept the job.', variant: 'destructive' })
     }
   } catch (error) {

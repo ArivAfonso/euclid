@@ -173,6 +173,22 @@ if (!('clipboard' in navigator)) {
   })
 }
 
+// Blob.arrayBuffer (the desktop saveAs reads files as bytes); jsdom 20 lacks it
+if (typeof Blob.prototype.arrayBuffer !== 'function') {
+  Object.defineProperty(Blob.prototype, 'arrayBuffer', {
+    configurable: true,
+    writable: true,
+    value(this: Blob) {
+      return new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as ArrayBuffer)
+        reader.onerror = () => reject(reader.error)
+        reader.readAsArrayBuffer(this)
+      })
+    },
+  })
+}
+
 if (typeof URL.createObjectURL !== 'function') {
   Object.defineProperty(URL, 'createObjectURL', {
     configurable: true,

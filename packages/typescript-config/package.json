@@ -7,7 +7,6 @@
     "base.json",
     "nextjs.json",
     "react-library.json",
-    "vite.json",
-    "electron.json"
+    "vite.json"
   ]
 }

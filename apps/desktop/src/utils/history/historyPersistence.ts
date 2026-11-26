@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
-import type { DocumentState } from './documentState'
+import type { Template } from '@/types/canvas'
+import { buildDocumentState, type DocumentState } from './documentState'
 
 /**
  * Keeps each project's undo history in IndexedDB so it survives closing the
@@ -80,8 +81,27 @@ const hash = (text: string) => {
 
 export const contentKey = (text: string) => `${hash(text)}.${text.length.toString(36)}`
 
-/** Identifies saved project data, to tell whether a project still matches its persisted history */
-export const fingerprint = (data: unknown) => contentKey(JSON.stringify(data))
+// Keys of the strings the last fingerprinted document held. Consecutive states
+// of the history share their unchanged strings, so fingerprinting after an
+// edit only hashes the objects that changed (autosave does it after every edit).
+let fingerprintKeys = new Map<string, string>()
+
+/** Identifies a document's content, to tell whether a project still matches its persisted history */
+export const documentFingerprint = (state: DocumentState): string => {
+  const keys = new Map<string, string>()
+  const keyOf = (text: string) => {
+    let key = keys.get(text) ?? fingerprintKeys.get(text)
+    if (key === undefined) key = contentKey(text)
+    keys.set(text, key)
+    return key
+  }
+  const value = contentKey(state.pages.map((page) => `${keyOf(page.meta)}:${page.objects.map(keyOf).join(',')}`).join('|'))
+  fingerprintKeys = keys
+  return value
+}
+
+/** documentFingerprint of saved project data (pages as stored, possibly incomplete) */
+export const fingerprint = (data: readonly Partial<Template>[]) => documentFingerprint(buildDocumentState(data as Template[], 0))
 
 interface ProjectChunks {
   /** Content → chunk key, for strings the persisted history uses */

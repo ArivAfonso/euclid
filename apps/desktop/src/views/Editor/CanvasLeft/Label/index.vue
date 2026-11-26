@@ -160,8 +160,4 @@ const goProjects = async () => {
     }
     await router.push('/projects')
 }
-
-const goHome = () => {
-  window.open(router.resolve({path: `/home`}).href, '_blank');
-}
 </script>

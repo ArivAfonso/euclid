@@ -61,7 +61,7 @@ const props = withDefaults(defineProps<{
   sideOffset: 12,
 })
 
-// The Electron titlebar (32px, z-index 1000) paints over popovers, so keep clear of it.
+// The desktop titlebar (32px, z-index 1000) paints over popovers, so keep clear of it.
 const COLLISION_PADDING = { top: 40, right: 8, bottom: 8, left: 8 }
 
 // Rows inside a settings panel put their label on the left

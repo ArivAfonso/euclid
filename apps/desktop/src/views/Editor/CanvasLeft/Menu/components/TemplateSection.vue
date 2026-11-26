@@ -198,9 +198,7 @@ const loadLocalTemplates = () => {
     templateItems.value = LOCAL_TEMPLATES.map((template) => ({
       id: template.name,
       title: formatTitle(template.name),
-      // Use relative paths — in the built Electron app loaded via file://,
-      // absolute /euclid-templates/ would resolve to C:/euclid-templates/ (wrong).
-      // Relative ./euclid-templates/ resolves correctly against dist/index.html.
+      // Relative paths resolve against index.html wherever the app is served from
       preview: `./euclid-templates/${template.name}.${template.previewExt ?? 'jpeg'}`,
       jsonPath: `./euclid-templates/${template.name}.json`,
       width: template.width,

@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, createWebHashHistory, RouteRecordRaw } from "vue-router";
+import { isDesktop } from "@/platform/env";
 
 type RouteRecordRaw = typeof RouteRecordRaw
 // Static routes
@@ -40,16 +41,13 @@ export const constantRoutes: RouteRecordRaw[] = [
 
 /**
  * Create router
- * In Electron, we MUST use hash history because file:// protocol doesn't
- * support HTML5 history mode (the URL pathname is the full filesystem path,
- * not a route path). We detect Electron at runtime via the preload bridge.
- * During dev (electron-vite dev) Vite sets MODE='electron', but during
- * production build MODE='production', so MODE alone isn't reliable.
+ * The desktop app MUST use hash history. Tauri serves the bundled app from a
+ * custom origin with no server-side history fallback, so a reload on /editor
+ * would 404. Detection is at runtime because Vite's MODE is 'production' in
+ * both the packaged app and the web build.
  */
-const isElectronRuntime = typeof window !== 'undefined' && !!(window as any).electron;
-
 const router = createRouter({
-  history: isElectronRuntime ? createWebHashHistory() : createWebHistory(),
+  history: isDesktop ? createWebHashHistory() : createWebHistory(),
   routes: constantRoutes,
   // Restore scroll position on refresh
   scrollBehavior: () => ({ left: 0, top: 0 }),

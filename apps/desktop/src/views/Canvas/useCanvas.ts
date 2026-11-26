@@ -24,6 +24,7 @@ import { initTableInteraction, type Table } from '@/extension/table'
 import { Chart } from '@/extension/chart'
 import { MathFormula } from '@/extension/object/Math'
 import { isRichTextbox } from '@/extension/object/Textbox'
+import { bakesScale, scaledPaints } from '@/extension/effects/paintLayers'
 import { TextInteractions } from '@/extension/text/textInteractions'
 
 
@@ -181,8 +182,8 @@ const initCanvas = () => {
  * serialized state is consistent.
  */
 const normalizeTextScale = (obj: FabricObject) => {
-  const textTypes = ['textbox', 'text', 'i-text', 'itext', 'ArcText', 'VerticalText']
-  if (!textTypes.includes(obj.type as string)) return
+  // The sidebar shows these same baked values while the handle is dragged (livePaints, bakedFontSize)
+  if (!bakesScale(obj)) return
 
   const { scaleX, scaleY } = obj
 
@@ -195,6 +196,8 @@ const normalizeTextScale = (obj: FabricObject) => {
   if (newFontSize <= 0 || isNaN(newFontSize)) return
 
   const updates: Record<string, any> = {
+    // Stroke width and shadows grew with the text during the drag; keep them that size
+    ...scaledPaints(obj, scaleX, scaleY),
     fontSize: newFontSize,
     scaleX: 1,
     scaleY: 1,

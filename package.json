@@ -23,8 +23,9 @@
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
-    "test:e2e:electron": "turbo run test:e2e:electron",
-    "test:all": "npm run test && npm run test:e2e && npm run test:e2e:electron",
+    "test:e2e:webkit": "turbo run test:e2e:webkit",
+    "test:e2e:tauri": "turbo run test:e2e:tauri --env-mode=loose",
+    "test:all": "npm run test && npm run test:e2e && npm run test:e2e:tauri",
     "setup:hooks": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

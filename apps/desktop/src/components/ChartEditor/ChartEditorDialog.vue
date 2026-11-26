@@ -179,7 +179,7 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { saveAs } from 'file-saver'
+import { downloadFile } from '@/utils/download'
 import {
   ClipboardPaste, Download, Eraser, FileSpreadsheet, MoreHorizontal, Sparkles, Trash2, Upload,
 } from 'lucide-vue-next'
@@ -426,7 +426,7 @@ const onDrop = async (e: DragEvent) => {
 
 const downloadCSV = () => {
   const blob = new Blob([`﻿${dataToCSV(draft.value.data)}`], { type: 'text/csv;charset=utf-8' })
-  saveAs(blob, `${(draft.value.options.title || presetName.value).replace(/[^\w\- ]+/g, '').trim() || 'chart'}-data.csv`)
+  downloadFile(blob, `${(draft.value.options.title || presetName.value).replace(/[^\w\- ]+/g, '').trim() || 'chart'}-data.csv`)
 }
 
 // ─── Size ───

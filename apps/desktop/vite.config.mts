@@ -7,16 +7,27 @@ import { include, exclude } from './build/optimize';
 import { createVitePlugins } from './build/plugins';
 
 export default ({ command, mode }: ConfigEnv): UserConfigExport => {
-  const isElectron = process.env.ELECTRON === 'true';
-  
+  // The Tauri CLI sets TAURI_ENV_* for its beforeDevCommand/beforeBuildCommand
+  const tauriPlatform = process.env.TAURI_ENV_PLATFORM;
+  const isTauri = !!tauriPlatform;
+  const tauriDebug = !!process.env.TAURI_ENV_DEBUG;
+
   return {
-    base: isElectron ? "./" : "./", // publicPath
+    base: "./", // publicPath
+    // Keep Rust compiler output visible above Vite's in `tauri dev`
+    clearScreen: !isTauri,
     define: {
       '__VUE_PROD_DEVTOOLS__': 'true'
     },
     server: {
       host: '0.0.0.0',
       port: 5174,
+      // tauri.conf.json devUrl is pinned to 5174; fail loudly instead of moving
+      strictPort: isTauri,
+      watch: {
+        // Cargo writes thousands of files under src-tauri/target
+        ignored: ['**/src-tauri/**'],
+      },
       proxy: {
         '/api': {
           target: 'http://127.0.0.1:8787',
@@ -31,7 +42,7 @@ export default ({ command, mode }: ConfigEnv): UserConfigExport => {
         },
       },
     },
-    plugins: createVitePlugins(mode),
+    plugins: createVitePlugins(mode, { desktop: isTauri }),
     optimizeDeps: { include, exclude },
     css: {
       postcss: {
@@ -67,7 +78,9 @@ export default ({ command, mode }: ConfigEnv): UserConfigExport => {
       extensions: [".js", ".ts", ".jsx", ".tsx", ".vue", ".json"],
     },
     build: {
-      target: "es2015",
+      // Desktop: WebView2 is evergreen Chromium; macOS/Linux use WebKit
+      // (Tauri's recommended floors). The web build keeps its old target.
+      target: isTauri ? (tauriPlatform === 'windows' ? 'chrome105' : 'safari13') : "es2015",
       outDir: path.resolve(__dirname, "dist"),
       minify: "terser",
       terserOptions: {
@@ -79,8 +92,9 @@ export default ({ command, mode }: ConfigEnv): UserConfigExport => {
       },
       // 关闭文件计算
       reportCompressedSize: false,
-      // Enable sourcemaps for production debugging
-      sourcemap: true,
+      // Enable sourcemaps for production debugging (desktop: debug builds only,
+      // since the bundle is embedded in the executable)
+      sourcemap: isTauri ? tauriDebug : true,
       rollupOptions: {
         output: {
           // chunkFileNames: 'js/[name]-[hash].js', 

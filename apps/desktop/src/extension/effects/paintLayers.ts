@@ -68,19 +68,35 @@ const renderPass = (object: LayerHost, ctx: CanvasRenderingContext2D, dx: number
   }
 }
 
-const drawShadowLayer = (object: LayerHost, ctx: CanvasRenderingContext2D, item: EffectItem) => {
-  // Canvas shadows ignore the transform: scale them to object units by hand,
-  // and draw the shape itself far off so only its shadow shows (a fill with
-  // transparency would otherwise be painted twice).
+/** How much the context's transform scales each axis (object resize, zoom, retina, export size) */
+const transformScale = (ctx: CanvasRenderingContext2D) => {
   const m = ctx.getTransform()
-  const scaleX = Math.hypot(m.a, m.b) || 1
-  const scaleY = Math.hypot(m.c, m.d) || 1
+  return { x: Math.hypot(m.a, m.b) || 1, y: Math.hypot(m.c, m.d) || 1 }
+}
+
+/**
+ * Sets a shadow layer on `ctx` in object units. Canvas shadows ignore the
+ * transform, so they're scaled by hand, the way fabric scales an object's own
+ * shadow; otherwise they'd keep their size on screen while the object is
+ * resized or the canvas zoomed.
+ */
+export const setLayerShadow = (ctx: CanvasRenderingContext2D, item: EffectItem, fallbackColor: string) => {
+  const scale = transformScale(ctx)
+  ctx.shadowColor = item.shadowColor || fallbackColor
+  ctx.shadowBlur = (item.blur || 0) * (scale.x + scale.y) / 2
+  ctx.shadowOffsetX = (item.offsetX || 0) * scale.x
+  ctx.shadowOffsetY = (item.offsetY || 0) * scale.y
+}
+
+const drawShadowLayer = (object: LayerHost, ctx: CanvasRenderingContext2D, item: EffectItem) => {
+  // Draw the shape itself far off so only its shadow shows (a fill with
+  // transparency would otherwise be painted twice)
+  const m = ctx.getTransform()
   renderPass(object, ctx, -OFFSCREEN, 0, (c) => {
     c.save()
-    c.shadowColor = item.shadowColor || 'rgba(0, 0, 0, 0.25)'
-    c.shadowBlur = (item.blur || 0) * (scaleX + scaleY) / 2
-    c.shadowOffsetX = OFFSCREEN * m.a + (item.offsetX || 0) * scaleX
-    c.shadowOffsetY = OFFSCREEN * m.b + (item.offsetY || 0) * scaleY
+    setLayerShadow(c, item, 'rgba(0, 0, 0, 0.25)')
+    c.shadowOffsetX += OFFSCREEN * m.a
+    c.shadowOffsetY += OFFSCREEN * m.b
     object._renderFill(c)
     object._renderStroke(c)
     c.restore()
@@ -262,4 +278,91 @@ export const renderTextFillLayers = (
     ctx.fillText(char, left, y)
   }
   ctx.restore()
+}
+
+// ─── Resizing ───
+
+const round2 = (value: number) => Math.round(value * 100) / 100
+
+/**
+ * Classes whose handle-resizes are turned into real sizes (font size, width,
+ * stroke, shadows ...) when the drag ends, instead of staying as a scale.
+ * Everything else keeps its scale, so its numbers don't change on release.
+ */
+const SCALE_BAKING_TYPES = ['textbox', 'text', 'i-text', 'itext', 'ArcText', 'VerticalText']
+
+export const bakesScale = (object: unknown) =>
+  SCALE_BAKING_TYPES.includes(String((object as { type?: string } | null | undefined)?.type))
+
+type ShadowValues = { blur?: number; offsetX?: number; offsetY?: number }
+
+const scaleShadowValues = <T extends ShadowValues>(shadow: T, scaleX: number, scaleY: number): T => ({
+  ...shadow,
+  blur: round2((shadow.blur || 0) * (scaleX + scaleY) / 2),
+  offsetX: round2((shadow.offsetX || 0) * scaleX),
+  offsetY: round2((shadow.offsetY || 0) * scaleY),
+})
+
+/**
+ * The stroke width, shadow and paint layers an object should have once a
+ * resize by `scaleX` / `scaleY` is turned into real sizes (text's font size,
+ * for one). While the handles are dragged, fabric draws all of them scaled
+ * with the object; these values keep them that size afterwards, so nothing
+ * jumps when the mouse is released. Strokes follow the height, like the font
+ * size; shadows scale the way fabric scales them (blur by the average of the
+ * two, each offset by its own axis). Returns the props to `set`.
+ */
+export const scaledPaints = (object: FabricObject, scaleX: number, scaleY: number): Record<string, any> => {
+  const sx = Math.abs(scaleX)
+  const sy = Math.abs(scaleY)
+  if (sx === 1 && sy === 1) return {}
+  const host = object as HidingHost & { effects?: EffectItem[] }
+  const props: Record<string, any> = {}
+
+  // A uniform stroke or non-scaling shadow kept its size during the drag
+  if (object.strokeWidth && !object.strokeUniform) props.strokeWidth = round2(object.strokeWidth * sy)
+
+  const shadow = object.shadow
+  if (shadow && !shadow.nonScaling) props.shadow = new Shadow(scaleShadowValues(shadow.toObject() as ShadowValues, sx, sy))
+
+  // A hidden shadow comes back at the size it would have had
+  const hiddenShadow = host.hiddenPaints?.shadow
+  if (hiddenShadow && typeof hiddenShadow === 'object' && !hiddenShadow.nonScaling) {
+    props.hiddenPaints = { ...host.hiddenPaints, shadow: scaleShadowValues(hiddenShadow, sx, sy) }
+  }
+
+  if (host.effects?.length) {
+    props.effects = host.effects.map((item) => {
+      if (item.type === EFFECT_SHADOW) return scaleShadowValues(item, sx, sy)
+      if (item.type !== EFFECT_STROKE) return item
+      const next = { ...item, strokeWidth: round2((item.strokeWidth || 0) * sy) }
+      if (item.offsetX !== undefined) next.offsetX = round2(item.offsetX * sx)
+      if (item.offsetY !== undefined) next.offsetY = round2(item.offsetY * sy)
+      return next
+    })
+  }
+  return props
+}
+
+/**
+ * What the sidebar should show for an object's stroke width, shadows and paint
+ * layers right now. While a handle resizes a text, those are drawn scaled with
+ * it, so this returns the sizes they'll have once the resize is baked: the
+ * numbers then move with the handle, and don't jump on release. Empty at rest
+ * and for objects that keep their scale. Reading it tracks `scaleX` / `scaleY`
+ * (reactive on every element), so a computed using it follows the drag.
+ */
+export const livePaints = (object: FabricObject | null | undefined): Record<string, any> => {
+  if (!object || !bakesScale(object)) return {}
+  // Nothing is baked when the font size would drop to nothing (normalizeTextScale)
+  const size = Math.round(((object as { fontSize?: number }).fontSize ?? NaN) * object.scaleY)
+  return size > 0 ? scaledPaints(object, object.scaleX, object.scaleY) : {}
+}
+
+/** The font size a text shows while it's resized: the one it'll have when the drag ends */
+export const bakedFontSize = (object: FabricObject & { fontSize?: number }): number | undefined => {
+  const fontSize = object.fontSize
+  if (!fontSize || !bakesScale(object) || (object.scaleY === 1 && object.scaleX === 1)) return fontSize
+  const size = Math.round(fontSize * object.scaleY)
+  return size > 0 ? size : fontSize
 }

@@ -16,6 +16,15 @@ import Directive from "@/plugins/directive"
 
 import "virtual:svg-icons-register"
 
+import { desktopWindow } from "@/platform/window"
+import { logUncaughtErrors } from "@/platform/log"
+import { hideOpeningFocusRing } from "@/utils/quietAutoFocus"
+
+// Desktop builds write uncaught errors to the log file
+logUncaughtErrors();
+// No focus ring on the control a popup focuses as it opens
+hideOpeningFocusRing();
+
 const app = createApp(App);
 app.use(router);
 app.use(createPinia());
@@ -23,3 +32,9 @@ app.use(Icon);
 app.use(Component);
 app.use(Directive);
 app.mount("#app");
+
+// Tauri starts the window hidden; show it once the first frame has painted.
+// No-op in the browser.
+requestAnimationFrame(() => {
+  desktopWindow.show().catch((err) => console.warn('Could not show window:', err))
+});

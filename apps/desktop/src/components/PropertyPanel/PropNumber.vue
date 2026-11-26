@@ -5,6 +5,8 @@
     Drag sideways anywhere on it to scrub the value (Shift = x10, Alt = x0.1),
     click to type (simple sums like 120+40 work), arrow keys to nudge.
   -->
+  <Popover v-model:open="presetsOpen">
+  <PopoverAnchor as-child>
   <div
     :class="cn(
       'group/num relative flex h-6 min-w-0 flex-1 items-center gap-2 rounded-[5px] border px-2 text-[11px] transition-colors',
@@ -36,48 +38,55 @@
         :placeholder="placeholder"
         :disabled="disabled"
         :aria-label="ariaLabel || title || prefix"
-        class="h-full min-w-0 bg-transparent tabular-nums text-prop-value outline-none placeholder:text-prop-dim"
-        :class="[!focused && 'pointer-events-none select-none', options?.length ? 'shrink' : 'w-full']"
-        :style="options?.length ? { width: `${Math.max(display.length, placeholder?.length ?? 0, 1) + 0.6}ch` } : undefined"
+        class="h-full w-full min-w-0 flex-1 bg-transparent tabular-nums text-prop-value outline-none placeholder:text-prop-dim"
+        :class="!focused && 'pointer-events-none select-none'"
         @focus="onFocus"
         @blur="onBlur"
         @input="draft = ($event.target as HTMLInputElement).value"
         @keydown="onKeydown"
       />
-      <Popover v-if="options?.length" v-model:open="presetsOpen">
-        <PopoverTrigger as-child>
-          <!-- Right after the value, not pushed to the field's far edge -->
-          <button
-            type="button"
-            tabindex="-1"
-            class="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-[3px] text-prop-icon hover:bg-prop-hover hover:text-prop-value data-[state=open]:text-prop-value"
-            :aria-label="`${ariaLabel || title || 'Value'} presets`"
-            @mousedown.stop
-          >
-            <ChevronDown class="h-3 w-3 stroke-[2]" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent class="w-[84px] p-1" align="start" side="bottom" :side-offset="4">
-          <div class="max-h-[220px] space-y-px overflow-y-auto">
-            <button
-              v-for="item in options"
-              :key="item"
-              type="button"
-              class="w-full rounded px-2 py-1 text-left text-xs tabular-nums hover:bg-accent"
-              :class="Number(item) === numeric && 'bg-accent'"
-              @click="pickPreset(item)"
-            >{{ item }}</button>
-          </div>
-        </PopoverContent>
-      </Popover>
+      <PopoverTrigger v-if="options?.length" as-child>
+        <!-- At the field's right edge, like the icon on the left (-mr-1 mirrors its -ml-0.5) -->
+        <button
+          type="button"
+          tabindex="-1"
+          class="-mr-1 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-[3px] text-prop-icon hover:bg-prop-hover hover:text-prop-value data-[state=open]:text-prop-value"
+          :aria-label="`${ariaLabel || title || 'Value'} presets`"
+          @mousedown.stop
+        >
+          <ChevronDown class="h-3 w-3 stroke-[2]" />
+        </button>
+      </PopoverTrigger>
     </div>
   </div>
+  </PopoverAnchor>
+  <!-- Opens under the whole field (not the little chevron), as wide as the field -->
+  <PopoverContent
+    v-if="options?.length"
+    class="w-[var(--reka-popover-trigger-width)] min-w-[76px] p-1"
+    align="start"
+    side="bottom"
+    :side-offset="4"
+    @open-auto-focus.prevent
+  >
+    <div class="max-h-[260px] space-y-px overflow-y-auto">
+      <button
+        v-for="item in options"
+        :key="item"
+        type="button"
+        class="w-full rounded px-2 py-1 text-left text-xs tabular-nums hover:bg-accent"
+        :class="Number(item) === numeric && 'bg-accent'"
+        @click="pickPreset(item)"
+      >{{ item }}</button>
+    </div>
+  </PopoverContent>
+  </Popover>
 </template>
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, ref, type Component, type HTMLAttributes } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
 const props = withDefaults(defineProps<{

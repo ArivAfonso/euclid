@@ -1,10 +1,7 @@
 <template>
   <div data-onboarding="bottom-bar" class="glass h-[18px] flex items-center justify-between px-2.5 border-t text-muted-foreground text-[11px] leading-none select-none">
     <div class="flex items-center gap-3 whitespace-nowrap">
-      <span class="flex items-center gap-1">
-        <span class="inline-block size-1.5 rounded-full bg-green-500"></span>
-        {{ objectCount }} {{ objectCount === 1 ? 'object' : 'objects' }}
-      </span>
+      <span>{{ objectCount }} {{ objectCount === 1 ? 'object' : 'objects' }}</span>
       <span>X: {{ mouseX }}  Y: {{ mouseY }}</span>
       <span v-if="selectedObject">
         {{ selectedObject.type }}
@@ -12,6 +9,28 @@
       </span>
     </div>
     <div class="flex items-center gap-3 whitespace-nowrap">
+      <!-- First of the right group, so the other items stay put as its text changes -->
+      <div role="status" aria-live="polite" class="flex h-full items-center">
+        <component
+          :is="indicator.actionable ? 'button' : 'span'"
+          v-if="indicator.status !== 'none'"
+          :type="indicator.actionable ? 'button' : undefined"
+          :title="indicator.title"
+          :data-save-status="indicator.status"
+          :class="[
+            'flex h-full items-center gap-1 rounded-sm',
+            indicator.actionable && '-mx-1.5 px-1.5 hover:bg-prop-hover hover:text-prop-value',
+            indicator.status === 'failed' && 'text-red-600 dark:text-red-400',
+          ]"
+          @click="indicator.actionable && saveNow()"
+        >
+          <LoaderCircle v-if="indicator.status === 'saving'" class="size-[11px] animate-spin stroke-[2] motion-reduce:animate-none" />
+          <TriangleAlert v-else-if="indicator.status === 'failed'" class="size-[11px] stroke-[2]" />
+          <span v-else-if="indicator.status === 'pending'" class="inline-block size-1.5 rounded-full bg-amber-500" />
+          <Check v-else class="size-[11px] stroke-[2] text-green-500" />
+          {{ indicator.label }}
+        </component>
+      </div>
       <span>{{ unitLabel }}</span>
       <span>Zoom: {{ zoomPercent }}</span>
       <span>{{ canvasWidth }}×{{ canvasHeight }} {{ unitLabel }}</span>
@@ -26,6 +45,8 @@ import { useFabricStore, useMainStore, useTemplatesStore } from '@/store'
 import { WorkSpaceDrawType } from '@/configs/canvas'
 import { DesignUnitMode } from '@/configs/background'
 import { px2inch, px2mm } from '@/utils/image'
+import { Check, LoaderCircle, TriangleAlert } from 'lucide-vue-next'
+import { useSaveIndicator } from '@/hooks/useSaveIndicator'
 
 const fabricStore = useFabricStore()
 const mainStore = useMainStore()
@@ -33,6 +54,9 @@ const templatesStore = useTemplatesStore()
 const { mouseX, mouseY, zoom } = storeToRefs(fabricStore)
 const { canvasObject, unitMode } = storeToRefs(mainStore)
 const { currentTemplate } = storeToRefs(templatesStore)
+
+// Saving: the history store writes edits as they're made (see store/modules/snapshot)
+const { indicator, saveNow } = useSaveIndicator()
 
 const selectedObject = computed(() => {
   const obj = canvasObject.value

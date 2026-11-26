@@ -1,12 +1,5 @@
 <template>
   <Teleport to="body">
-    <!-- SmartScreen warning modal — shown before first download on Windows -->
-    <SmartScreenWarningModal
-      v-model:open="showSmartScreenWarning"
-      @confirm="onSmartScreenConfirmed"
-      @cancel="onSmartScreenCancelled"
-    />
-
     <Transition
       enter-active-class="transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
       enter-from-class="translate-y-3 scale-[0.97] opacity-0"
@@ -61,7 +54,7 @@
                 Euclid <strong class="font-semibold text-foreground">v{{ status.version }}</strong> is available
               </template>
               <template v-else-if="status.state === 'downloading'">
-                Downloading update… {{ status.progress }}%
+                Downloading update…<template v-if="status.progress !== undefined"> {{ status.progress }}%</template>
               </template>
               <template v-else-if="status.state === 'downloaded'">
                 Update ready — restart to install
@@ -72,6 +65,9 @@
             </span>
             <span v-if="status.releaseDate" class="mt-0.5 block text-[11px] text-muted-foreground">
               Released {{ formatDate(status.releaseDate) }}
+            </span>
+            <span v-if="status.state === 'downloaded' && updateNeedsAdminPrompt" class="mt-0.5 block text-[11px] text-muted-foreground">
+              Windows will ask to allow changes from an unknown publisher. Choose Yes to finish updating.
             </span>
           </div>
 
@@ -117,28 +113,15 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import SmartScreenWarningModal from '@/components/SmartScreenWarningModal.vue'
-
-// ─── Types ──────────────────────────────────────────────
-
-interface UpdateStatus {
-  state: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
-  version?: string
-  releaseDate?: string
-  releaseNotes?: string
-  progress?: number
-  error?: string
-}
+import { getDesktopUpdater, scheduleBackgroundUpdateCheck, updateNeedsAdminPrompt, type UpdateStatus } from '@/platform/updater'
 
 // ─── State ──────────────────────────────────────────────
 
+const updater = getDesktopUpdater()
 const status = ref<UpdateStatus>({ state: 'idle' })
 const visible = ref(false)
 const dismissed = ref(false)
-const showSmartScreenWarning = ref(false)
 let unsubscribe: (() => void) | null = null
-
-const SMARTScreen_STORAGE_KEY = 'euclid:skip-smartscreen-warning'
 
 // ─── Helpers ────
 
@@ -157,53 +140,28 @@ function formatDate(dateStr: string): string {
 
 // ─── Handlers ────
 
-/** Intercept Download click — show SmartScreen warning first unless user opted out */
-function handleDownload() {
-  const win = (window as any).electron
-  if (!win?.updater) return
-
-  // Check if user previously chose "Don't show again"
-  let skipWarning = false
-  try {
-    skipWarning = localStorage.getItem(SMARTScreen_STORAGE_KEY) === 'true'
-  } catch {
-    // localStorage may be unavailable — show warning to be safe
-  }
-
-  if (skipWarning) {
-    doDownload()
-  } else {
-    showSmartScreenWarning.value = true
-  }
-}
-
-/** User confirmed the SmartScreen warning — proceed with download */
-function onSmartScreenConfirmed() {
-  doDownload()
-}
-
-/** User cancelled the SmartScreen warning — do nothing */
-function onSmartScreenCancelled() {
-  // Modal closed, stay on the "available" state
-}
-
-async function doDownload() {
-  const win = (window as any).electron
-  if (!win?.updater) return
-  await win.updater.download()
+/**
+ * The updater writes the installer itself, so Windows doesn't treat it as
+ * downloaded from the internet and SmartScreen doesn't step in.
+ */
+async function handleDownload() {
+  await updater?.download()
 }
 
 async function handleInstall() {
-  const win = (window as any).electron
-  if (!win?.updater) return
-  await win.updater.install()
+  if (!updater) return
+  // Installing quits the app without the usual save-before-close, so save first
+  try {
+    await (window as any).__euclidSave?.()
+  } catch (err) {
+    console.error('Save before update failed:', err)
+  }
+  await updater.install()
 }
 
 async function handleRetry() {
   dismissed.value = false
-  const win = (window as any).electron
-  if (!win?.updater) return
-  await win.updater.check()
+  await updater?.check()
 }
 
 function handleDismiss() {
@@ -214,21 +172,15 @@ function handleDismiss() {
 // ─── Lifecycle ──────────────────────────────────────────
 
 onMounted(async () => {
-  const win = (window as any).electron
-  if (!win?.updater) {
-    // Not running in Electron — silently skip
-    return
-  }
+  // Web build: no updater
+  if (!updater) return
 
-  // Subscribe to status changes pushed from the main process
-  unsubscribe = win.updater.onStatus((newStatus: UpdateStatus) => {
+  // Follow the updater's status
+  unsubscribe = updater.onStatus((newStatus: UpdateStatus) => {
     status.value = newStatus
 
     // Show the notification for meaningful states, hide for idle
     if (newStatus.state === 'idle') {
-      if (!dismissed.value) {
-        // Initial background check completed, stay hidden
-      }
       visible.value = false
     } else {
       dismissed.value = false
@@ -237,11 +189,13 @@ onMounted(async () => {
   })
 
   // Get the current status (in case the check already completed before mount)
-  const current = await win.updater.getStatus()
+  const current = await updater.getStatus()
   if (current && current.state !== 'idle') {
     status.value = current
     visible.value = true
   }
+
+  scheduleBackgroundUpdateCheck()
 })
 
 onUnmounted(() => {

@@ -1,0 +1,33 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions for the main window. Keep this list narrow; see docs/TAURI_MIGRATION_PLAN.md, Phase 2 step 9.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+
+    "allow-app-info",
+    "allow-confirm-close",
+    "allow-open-devtools",
+    "allow-open-file-dialog",
+    "allow-save-file-dialog",
+    "allow-system-font-file",
+
+    "log:allow-log",
+    "opener:allow-open-url",
+    "opener:allow-default-urls",
+    "process:allow-restart",
+    "updater:allow-check",
+    "updater:allow-download",
+    "updater:allow-install"
+  ]
+}

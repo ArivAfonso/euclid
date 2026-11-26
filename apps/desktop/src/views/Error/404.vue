@@ -6,21 +6,17 @@ export default {
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Compass, Home } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
-import ElectronTitlebar from '@/components/ElectronTitlebar.vue'
+import AppTitlebar from '@/components/AppTitlebar.vue'
+import { isDesktop } from '@/platform/env'
 
 const router = useRouter()
 
 // Canvas-transformer style handles, expressed purely with Tailwind utilities
 const HANDLE = 'absolute h-2.5 w-2.5 rounded-full border-2 border-[#3b82f6] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.15)]'
 const PILL = 'absolute rounded-full border-2 border-[#3b82f6] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.15)]'
-
-const isElectronMode = computed(() => {
-  return import.meta.env.MODE === 'electron' || window.electron !== undefined
-})
 
 const goBack = () => router.push('/projects')
 const goHome = () => router.push('/')
@@ -36,8 +32,8 @@ const goHome = () => router.push('/')
     <!-- Soft red glow behind the artboard -->
     <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-72 w-[28rem] rounded-full bg-red-600/5 blur-3xl" aria-hidden="true" />
 
-    <!-- Electron Titlebar -->
-    <ElectronTitlebar v-if="isElectronMode" title="Euclid" context="projects" />
+    <!-- Desktop app titlebar -->
+    <AppTitlebar v-if="isDesktop" title="Euclid" context="projects" />
 
     <!-- Fallback titlebar (web mode) -->
     <div v-else class="relative h-10 bg-background border-b border-border/50 flex items-center justify-between px-4">

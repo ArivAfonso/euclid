@@ -1,25 +1,15 @@
-export const downloadSVGFile = (str: string, name: string) => {
-  const blob = new Blob([str], { type: "image/svg+xml" })
-  const href = URL.createObjectURL(blob)
-  const alink = document.createElement("a")
-  alink.style.display = "none"
-  alink.download = name // Filename after download
-  alink.href = href
-  document.body.appendChild(alink)
-  alink.click()
-  document.body.removeChild(alink) // Remove element after download
-  URL.revokeObjectURL(href) // Release blob object
-}
+import { saveAs } from '@/platform/files'
+import { toast } from '@/components/ui/toast'
 
-export const downloadLinkFile = (link: string, name: string) => {
-  // const blob = new Blob([str], { type: "image/svg+xml" })
-  // const href = URL.createObjectURL(blob)
-  const alink = document.createElement("a")
-  alink.style.display = "none"
-  alink.download = name // Filename after download
-  alink.href = link
-  document.body.appendChild(alink)
-  alink.click()
-  document.body.removeChild(alink) // Remove element after download
-  URL.revokeObjectURL(link) // Release blob object
-}
+/**
+ * Saves a file (a native Save dialog in the desktop app, a download in a
+ * browser) and shows a toast if it can't be written. For callers that don't
+ * handle errors themselves; the rest use `saveAs` from `@/platform/files`.
+ * Resolves to `false` if the user cancelled or the save failed.
+ */
+export const downloadFile = (data: Blob | string, name: string): Promise<boolean> =>
+  saveAs(data, name).catch((err) => {
+    console.error('Save failed:', err)
+    toast({ title: 'Save failed', description: err instanceof Error ? err.message : String(err), variant: 'destructive' })
+    return false
+  })

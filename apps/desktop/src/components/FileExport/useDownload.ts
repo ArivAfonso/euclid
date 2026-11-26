@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
-import { saveAs } from 'file-saver'
+import { saveAs } from '@/platform/files'
 import type { FabricObject } from 'fabric'
 import { useMainStore, useTemplatesStore } from '@/store'
 import { toast } from '@/components/ui/toast'
@@ -276,12 +276,24 @@ export function useDownload() {
   async function pptxFiles(): Promise<ExportFile[]> {
     const list = await pageTemplates()
     const { exportToPPTXBlob } = await import('@/utils/pptExport')
+    const report = { slides: 0, native: 0, pictures: 0, skipped: 0 }
     const blob = await exportToPPTXBlob(list.map((page) => page.template), {
       fileName: prefs.value.fileName || projectName(),
       author: prefs.value.author || undefined,
       rasterizeUncommonFonts: rasterizeFonts.value,
+      fieldContext: {
+        title: getFieldContext()?.title ?? '',
+        pageNumbers: list.map((page) => page.index + 1),
+        pageCount: pageCount.value,
+      },
       onProgress: (pct) => { progress.value = pct },
-    })
+    }, report)
+    if (report.skipped) {
+      toast({
+        title: `${report.skipped} ${report.skipped === 1 ? 'element was' : 'elements were'} left out`,
+        description: 'They couldn’t be read back from the canvas, usually an image from a site that doesn’t allow exporting it.',
+      })
+    }
     return [{ name: buildFileName({ base: baseName.value, ext: 'pptx' }), blob }]
   }
 
@@ -313,18 +325,20 @@ export function useDownload() {
   async function deliver(files: ExportFile[]) {
     const named = dedupeNames(files.map((file) => file.name)).map((name, i) => ({ ...files[i], name }))
     if (named.length === 1) {
-      saveAs(named[0].blob, named[0].name)
+      await saveAs(named[0].blob, named[0].name)
       return
     }
     if (prefs.value.packaging === 'zip') {
       const { default: JSZip } = await import('jszip')
       const zip = new JSZip()
       for (const file of named) zip.file(file.name, file.blob, { compression: ZIP_DEFLATE.test(file.name) ? 'DEFLATE' : 'STORE' })
-      saveAs(await zip.generateAsync({ type: 'blob' }), `${baseName.value}.zip`)
+      await saveAs(await zip.generateAsync({ type: 'blob' }), `${baseName.value}.zip`)
       return
     }
     for (const file of named) {
-      saveAs(file.blob, file.name)
+      // The desktop app asks where to save each file; cancelling one skips the rest
+      if (!(await saveAs(file.blob, file.name))) return
+      // Browsers block a burst of downloads
       await pause(250)
     }
   }
@@ -360,19 +374,19 @@ export function useDownload() {
       if (format.value === 'image') {
         const p = prefs.value
         const size = validSizes.value[0]
-        let bitmap: Blob
-        if (scope.value === 'selection') {
-          const object = activeObject()
-          if (!object) throw new Error('Select something on the page first')
-          const area = selectionArea(object)
-          const canvas = renderSelectionBitmap(object, clampScale(area, scaleFor(size.spec, area)))
-          if (p.color === 'grayscale') grayscaleCanvas(canvas)
-          if (p.background === 'color') flattenCanvas(canvas, p.backgroundColor)
-          bitmap = await encodeCanvas(canvas, 'png')
-        } else {
+        const render = async (): Promise<Blob> => {
+          if (scope.value === 'selection') {
+            const object = activeObject()
+            if (!object) throw new Error('Select something on the page first')
+            const area = selectionArea(object)
+            const canvas = renderSelectionBitmap(object, clampScale(area, scaleFor(size.spec, area)))
+            if (p.color === 'grayscale') grayscaleCanvas(canvas)
+            if (p.background === 'color') flattenCanvas(canvas, p.backgroundColor)
+            return encodeCanvas(canvas, 'png')
+          }
           const [{ index, template }] = await pageTemplates(true)
           const area = pageArea(template, p.bleed)
-          bitmap = await withPageBitmap(template, {
+          return withPageBitmap(template, {
             area,
             scale: clampScale(area, scaleFor(size.spec, area)),
             background: p.background,
@@ -384,7 +398,9 @@ export function useDownload() {
             return encodeCanvas(canvas, 'png')
           })
         }
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': bitmap })])
+        // The clipboard write starts inside the click and is handed the image
+        // while it renders: WebKit refuses writes made after the click's turn
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': render() })])
         toast({ title: 'Copied as PNG' })
       } else {
         const [file] = format.value === 'svg' ? await svgFiles(true) : await jsonFiles(true)

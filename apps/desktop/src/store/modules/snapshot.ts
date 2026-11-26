@@ -1,4 +1,4 @@
-import { defineStore } from "pinia"
+import { defineStore, getActivePinia } from "pinia"
 import { toRaw } from "vue"
 import { ActiveSelection, util, type FabricObject } from "fabric"
 import { useTemplatesStore } from "@/store"
@@ -12,12 +12,16 @@ import { exitCropMode } from "@/extension/mixins/cropping.mixin"
 import {
   buildDocumentState,
   documentEquals,
+  documentToJSON,
   documentToTemplates,
   type DocumentState,
   type PageState,
 } from "@/utils/history/documentState"
 import { HistoryStack, type HistoryStep } from "@/utils/history/historyStack"
-import { fingerprint, forgetHistory, loadHistory, saveHistory } from "@/utils/history/historyPersistence"
+import { documentFingerprint, fingerprint, forgetHistory, loadHistory, saveHistory } from "@/utils/history/historyPersistence"
+import { isAutosaveOn, onAutosaveChange, saveProjectDocument, warmProjectsJSON } from "@/utils/projectStorage"
+import { getTemplateArtboardSize } from "@/utils/projectImport"
+import { runWhenIdle } from "@/utils/async"
 
 /**
  * Undo / redo for the open project.
@@ -30,6 +34,11 @@ import { fingerprint, forgetHistory, loadHistory, saveHistory } from "@/utils/hi
  *
  * The history is stored per project in IndexedDB and picked up again when the
  * project is reopened, also after the app was closed.
+ *
+ * Autosave rides on the same reading: once a changed document is recorded,
+ * it's written to the saved project when the browser is next idle, from the
+ * JSON the history already holds (see documentToJSON). Nothing is serialized
+ * twice, and the write never runs during a drag or a text edit.
  */
 
 /** Quiet time after the last input before the document is read */
@@ -39,6 +48,8 @@ const BUSY_RETRY = 1000
 /** Retry while the canvas is still loading a page */
 const LOADING_RETRY = 150
 const PERSIST_DELAY = 1000
+/** Longest an autosave waits for the browser to be idle */
+const AUTOSAVE_TIMEOUT = 2000
 
 // History data is large and changes often; it lives outside the reactive state.
 let stack = new HistoryStack()
@@ -55,6 +66,29 @@ let restoring = false
 // are ready, ...) belong to the state just shown, until the user acts.
 let settling = false
 let operations: Promise<void> = Promise.resolve()
+// The document as last written to the saved project (by autosave or a save)
+let savedState: DocumentState | undefined
+// Just opened: until the user acts, follow-up changes are part of what was
+// loaded (it's already saved), not edits to save
+let loading = false
+let autosaveTask: { dispose(): void } | null = null
+let autosaveRetry: ReturnType<typeof setTimeout> | undefined
+// The last write failed (storage full ...); cleared by the next successful one
+let saveFailed = false
+// Text is being typed: a change that's real but not yet recorded
+let typing = false
+// When this session last wrote the open project
+let savedAt: number | null = null
+
+/**
+ * Where the open project stands against what is stored:
+ *   none     no project open
+ *   saved    everything is written
+ *   pending  changes not written yet (autosave is off, or it waits for a drag or text edit to end)
+ *   saving   changes recorded, the write is queued
+ *   failed   the last write didn't go through
+ */
+export type SaveStatus = 'none' | 'saved' | 'pending' | 'saving' | 'failed'
 
 const isMidEdit = (canvas: FabricCanvas) => {
   const busy = (object: any) => !!(object?.isEditing || object?.isCropping)
@@ -101,6 +135,93 @@ const readDocument = (canvas: FabricCanvas, previous?: DocumentState) => {
   return buildDocumentState(templates, templateIndex, previous)
 }
 
+const cancelAutosave = () => {
+  autosaveTask?.dispose()
+  autosaveTask = null
+  clearTimeout(autosaveRetry)
+  autosaveRetry = undefined
+}
+
+const currentSaveStatus = (): SaveStatus => {
+  if (!active || !projectId) return 'none'
+  if (saveFailed) return 'failed'
+  if (autosaveTask) return 'saving'
+  return typing || (!!stack.current && stack.current !== savedState) ? 'pending' : 'saved'
+}
+
+/** Publish the save status; the store only changes (and so only re-renders the indicator) when it differs */
+const syncSaveStatus = () => {
+  if (!getActivePinia()) return
+  const store = useSnapshotStore()
+  const status = currentSaveStatus()
+  if (store.saveStatus !== status) store.saveStatus = status
+  if (store.savedAt !== savedAt) store.savedAt = savedAt
+  const autosave = isAutosaveOn()
+  if (store.autosave !== autosave) store.autosave = autosave
+}
+
+/** The size the Projects page lists: the page in view's artboard (as updateProject derives it) */
+const listedSize = (state: DocumentState) => {
+  const page = state.pages[useTemplatesStore().templateIndex] ?? state.pages[0]
+  const workspace = page?.objects.find((json) => json.includes('"WorkSpaceDrawType"'))
+  return getTemplateArtboardSize({ ...(page ? JSON.parse(page.meta) : {}), objects: workspace ? [JSON.parse(workspace)] : [] })
+}
+
+/**
+ * Write the recorded document to the saved project, if it changed since the
+ * last save. False if it couldn't be written (the save status then says so).
+ */
+const autosaveNow = (): boolean => {
+  cancelAutosave()
+  const state = stack.current
+  if (active && projectId && state && state !== savedState) {
+    if (savedState && documentEquals(savedState, state)) {
+      savedState = state
+    } else if (saveProjectDocument(projectId, documentToJSON(state), listedSize(state))) {
+      savedState = state
+      savedAt = Date.now()
+      // The history now resumes from here when the project is reopened
+      stack.markSaved()
+      savedFingerprint = documentFingerprint(state)
+      schedulePersist()
+    } else {
+      saveFailed = true
+      syncSaveStatus()
+      return false
+    }
+  }
+  saveFailed = false
+  syncSaveStatus()
+  return true
+}
+
+const scheduleAutosave = () => {
+  if (autosaveTask || autosaveRetry !== undefined || !active || !projectId || !isAutosaveOn()) return
+  if (!stack.current || stack.current === savedState) return
+  autosaveTask = runWhenIdle(() => {
+    autosaveTask = null
+    const [canvas] = useCanvas()
+    if (pointerDown || (canvas && isMidEdit(canvas))) {
+      // Mid-interaction: write once it's over
+      autosaveRetry = setTimeout(() => {
+        autosaveRetry = undefined
+        scheduleAutosave()
+      }, BUSY_RETRY)
+      syncSaveStatus()
+      return
+    }
+    autosaveNow()
+  }, AUTOSAVE_TIMEOUT)
+  syncSaveStatus()
+}
+
+// Turning autosave on writes what's pending; off, nothing waits to be written
+onAutosaveChange(() => {
+  if (isAutosaveOn()) scheduleAutosave()
+  else cancelAutosave()
+  syncSaveStatus()
+})
+
 /**
  * Record the document if it changed since the last step. `force` reads it
  * even mid-drag or mid-edit. Returns false when the canvas could not be read
@@ -120,11 +241,22 @@ const capture = (force = false): boolean => {
     return true
   }
   const state = readDocument(canvas, stack.current)
-  if (stack.current && documentEquals(stack.current, state)) return true
+  typing = false
+  if (stack.current && documentEquals(stack.current, state)) {
+    // After a failed write, a retry waits for a change (or the indicator's click)
+    if (!saveFailed) scheduleAutosave()
+    syncSaveStatus()
+    return true
+  }
   if (settling) stack.replaceCurrent(state)
   else stack.push(state)
+  if (loading) savedState = stack.current
+  // A new change: the write is tried again
+  saveFailed = false
   syncCounters()
   schedulePersist()
+  scheduleAutosave()
+  syncSaveStatus()
   return true
 }
 
@@ -136,6 +268,7 @@ const endSettling = () => {
   // Fold pending follow-up changes into the shown state before the user's own edit begins
   capture(true)
   settling = false
+  loading = false
 }
 
 const attach = (canvas: FabricCanvas) => {
@@ -145,7 +278,13 @@ const attach = (canvas: FabricCanvas) => {
     'object:added': schedule,
     'object:removed': schedule,
     'object:modified': schedule,
-    'text:changed': schedule,
+    'text:changed': () => {
+      if (!typing) {
+        typing = true
+        syncSaveStatus()
+      }
+      scheduleCapture()
+    },
     'text:editing:exited': schedule,
     'path:created': schedule,
   }
@@ -316,6 +455,11 @@ export interface ScreenState {
   snapshotCursor: number
   snapshotLength: number
   processing: boolean
+  saveStatus: SaveStatus
+  /** When this session last wrote the open project (null: not yet) */
+  savedAt: number | null
+  /** The autosave setting, mirrored here so the UI follows it */
+  autosave: boolean
 }
 
 export const useSnapshotStore = defineStore('snapshot', {
@@ -323,6 +467,9 @@ export const useSnapshotStore = defineStore('snapshot', {
     snapshotCursor: -1, // Position of the current document state in the history
     snapshotLength: 0, // Number of recorded states
     processing: false,
+    saveStatus: 'none',
+    savedAt: null,
+    autosave: true,
   }),
 
   getters: {
@@ -384,10 +531,17 @@ export const useSnapshotStore = defineStore('snapshot', {
       savedFingerprint = fingerprintOfSaved
       active = true
       settling = true
+      loading = true
+      savedState = stack.current
+      saveFailed = false
+      typing = false
+      savedAt = null
       pointerDown = false
       attach(canvas)
       syncCounters()
       schedulePersist()
+      syncSaveStatus()
+      if (id && isAutosaveOn()) warmProjectsJSON()
     },
 
     /** Stop recording, after storing the last changes. Reads the canvas right away, so it can be disposed after. */
@@ -396,6 +550,14 @@ export const useSnapshotStore = defineStore('snapshot', {
       if (!active) return Promise.resolve()
       capture(true)
       cancelCapture()
+      // Nothing waits for idle time once the project closes
+      if (isAutosaveOn()) autosaveNow()
+      cancelAutosave()
+      savedState = undefined
+      loading = false
+      saveFailed = false
+      typing = false
+      savedAt = null
       const closedId = projectId
       const done = persistNow()
       detachListeners?.()
@@ -405,6 +567,7 @@ export const useSnapshotStore = defineStore('snapshot', {
       settling = false
       stack = new HistoryStack()
       syncCounters()
+      syncSaveStatus()
       return done.finally(() => {
         if (closedId && closedId !== projectId) forgetHistory(closedId)
       })
@@ -415,8 +578,32 @@ export const useSnapshotStore = defineStore('snapshot', {
       if (!active || id !== projectId) return
       capture(true)
       stack.markSaved()
+      savedState = stack.current
+      cancelAutosave()
+      saveFailed = false
+      typing = false
+      savedAt = Date.now()
+      syncSaveStatus()
       savedFingerprint = fingerprint(canvasData)
       await persistNow()
+    },
+
+    /** A save of the open project didn't go through (storage full ...) */
+    markSaveFailed(id: string) {
+      if (!active || id !== projectId) return
+      saveFailed = true
+      syncSaveStatus()
+    },
+
+    /**
+     * Write the open project now, whatever the autosave setting (the
+     * indicator's click): this is also how a failed save is tried again.
+     * False if it still couldn't be written.
+     */
+    saveNow(): boolean {
+      if (!active || !projectId) return false
+      capture(true)
+      return autosaveNow()
     },
 
     /** Something changed the document; record it once things settle */
@@ -440,6 +627,8 @@ export const useSnapshotStore = defineStore('snapshot', {
         stack.reset(readDocument(canvas, stack.current))
         syncCounters()
         schedulePersist()
+        scheduleAutosave()
+        syncSaveStatus()
       })
     },
   }

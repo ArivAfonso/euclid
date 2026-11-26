@@ -11,16 +11,13 @@
     "fabric.js",
     "Typescript"
   ],
-  "main": "out/main/main.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "tauri dev",
     "dev:web": "vite",
-    "build": "electron-vite build && electron-builder",
+    "tauri": "tauri",
+    "build": "tauri build",
+    "build:release": "tauri build --config src-tauri/tauri.updater.conf.json",
     "build:web": "vite build",
-    "build:win": "electron-vite build && electron-builder --win",
-    "build:mac": "electron-vite build && electron-builder --mac",
-    "build:linux": "electron-vite build && electron-builder --linux",
-    "preview": "electron-vite preview",
     "deploy": "bash deploy.sh",
     "templates:index": "node scripts/index-templates.js",
     "test": "vitest run",
@@ -28,67 +25,21 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test --project=web",
     "test:e2e:visual": "playwright test --project=web visual-tour",
-    "test:e2e:electron": "electron-vite build && playwright test --project=electron",
+    "test:e2e:tauri": "tauri build --debug --no-bundle && playwright test -c playwright.tauri.config.ts",
+    "test:e2e:webkit": "playwright test --project=webkit",
     "test:e2e:ui": "playwright test --ui",
-    "test:all": "npm run test && npm run test:e2e"
-  },
-  "build": {
-    "appId": "com.euclid.app",
-    "electronVersion": "28.3.3",
-    "productName": "Euclid",
-    "npmRebuild": false,
-    "directories": {
-      "output": "release/${version}"
-    },
-    "publish": {
-      "provider": "github",
-      "repo": "euclid",
-      "private": false
-    },
-    "files": [
-      "dist",
-      "out",
-      "public/icon.png",
-      "!**/node_modules/canvas/**"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "public/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": true,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": "always",
-      "createStartMenuShortcut": true,
-      "shortcutName": "Euclid",
-      "runAfterFinish": true,
-      "license": "build/license.txt"
-    },
-    "mac": {
-      "target": [
-        "dmg"
-      ],
-      "icon": "public/icon.png"
-    },
-    "linux": {
-      "target": [
-        "AppImage"
-      ],
-      "icon": "public/icon.png"
-    }
+    "test:all": "npm run test && npm run test:e2e",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@pixi/webworker": "^7.3.2",
     "@tanstack/vue-table": "^8.21.3",
+    "@tauri-apps/api": "2.12.4",
+    "@tauri-apps/plugin-log": "2.10.2",
+    "@tauri-apps/plugin-opener": "2.7.3",
+    "@tauri-apps/plugin-process": "2.4.0",
+    "@tauri-apps/plugin-updater": "2.14.1",
     "@types/katex": "^0.16.7",
     "@vueuse/core": "^10.11.1",
     "@vueuse/shared": "^10.11.0",
@@ -106,8 +57,6 @@
     "dexie": "^3.2.7",
     "driver.js": "^1.8.0",
     "echarts": "^6.1.0",
-    "electron-log": "^5.4.4",
-    "electron-updater": "^6.8.9",
     "fabric": "^6.4.1",
     "file-saver": "^2.0.5",
     "gifler": "^0.1.0",
@@ -141,6 +90,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@tauri-apps/cli": "2.12.4",
     "@types/chroma-js": "^2.4.3",
     "@types/clipboard": "^2.0.7",
     "@types/crypto-js": "^4.2.1",
@@ -155,9 +105,6 @@
     "@vitest/coverage-v8": "^2.1.9",
     "@vue/test-utils": "^2.5.0",
     "autoprefixer": "^10.4.19",
-    "electron": "^28.3.3",
-    "electron-builder": "^24.13.3",
-    "electron-vite": "^2.3.0",
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^25.0.1",
     "postcss": "^8.4.38",

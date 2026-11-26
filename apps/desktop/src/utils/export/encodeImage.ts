@@ -53,6 +53,24 @@ export interface EncodeOptions {
   dpi?: number
 }
 
+let webpSupport: boolean | undefined
+
+/**
+ * Whether this engine's canvas can write WebP. Chromium (WebView2) can; WebKit
+ * on macOS and Linux may not, and quietly writes PNG instead.
+ */
+export function canEncodeWebP(): boolean {
+  if (webpSupport !== undefined) return webpSupport
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    webpSupport = canvas.toDataURL('image/webp').startsWith('data:image/webp')
+  } catch {
+    webpSupport = false
+  }
+  return webpSupport
+}
+
 export async function encodeCanvas(canvas: HTMLCanvasElement, format: RasterFormat, options: EncodeOptions = {}): Promise<Blob> {
   const info = RASTER_FORMATS[format]
   if (format === 'tiff') {

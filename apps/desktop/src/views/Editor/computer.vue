@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col" v-drop-image="{ url: 'UploadUrl', highlightStyle: { outline: '2px dashed #2563eb', outlineOffset: '-4px', backgroundColor: 'transparent' } }">
-    <!-- Electron Titlebar -->
-    <ElectronTitlebar v-if="isElectronMode" title="Euclid - Canvas Editor" context="editor" />
+    <!-- Desktop app titlebar -->
+    <AppTitlebar v-if="isDesktop" title="Euclid - Canvas Editor" context="editor" />
     
     <!-- Loading Spinner -->
     <CanvasLoadingSpinner :show="isLoading" message="Loading canvas editor..." />
@@ -9,7 +9,7 @@
     <!-- Save overlay -->
     <CanvasLoadingSpinner :show="mainStore.savingProject" message="Saving project..." />
     
-    <div class="layout-content flex" :class="{ 'has-titlebar': isElectronMode }">
+    <div class="layout-content flex" :class="{ 'has-titlebar': isDesktop }">
       <CanvasLeft />
       <div class="layout-content-center bg-gray-100 dark:bg-[hsl(0,0%,8%)]">
         <CanvasHeader class="center-header relative flex py-[10px] text-[14px] select-none h-[39px]" />
@@ -27,7 +27,7 @@
     <MathEditorDialog />
     <!-- Guides panel: opened from View → Manage Guides or the ruler corner -->
     <GuidesPanel />
-    <!-- Print dialog: opened from the topbar Print button, File → Print, or Ctrl+P -->
+    <!-- Print dialog: opened from File → Print or Ctrl+P (both off in the Tauri app, see usePrintDialog) -->
     <PrintDialog />
     <!-- Formatting toolbar over a text box while it is being edited -->
     <TextFormatToolbar />
@@ -36,21 +36,22 @@
     <!-- One tooltip for the title hints of both sidebars (their data-tip-scope parts) -->
     <SidebarTooltip :tip="sidebarTip" />
 
-    <!-- Onboarding Tour -->
+    <!-- First-run tour, part 2 (part 1 runs on the projects page) -->
     <OnboardingTour
       v-if="showEditorTour"
-      tour-key="editor"
+      part="editor"
       :steps="editorTourSteps"
-      @complete="onTourComplete"
-      @skip="onTourSkip"
+      @end="showEditorTour = false"
     />
     
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import type { DriveStep } from 'driver.js'
 import { useRouter } from 'vue-router'
+import { isDesktop } from '@/platform/env'
 import CanvasLeft from "./CanvasLeft/index.vue";
 import CanvasHeader from "./CanvasHeader/index.vue";
 import CanvasCenter from "./CanvasCenter/index.vue";
@@ -59,7 +60,7 @@ import CanvasFooter from "./CanvasFooter/index.vue";
 import CanvasAffix from "./CanvasAffix/index.vue";
 import CanvasDom from "./CanvasDom/index.vue";
 import BottomBar from "./BottomBar.vue";
-import ElectronTitlebar from "@/components/ElectronTitlebar.vue";
+import AppTitlebar from "@/components/AppTitlebar.vue";
 import CanvasLoadingSpinner from "@/components/CanvasLoadingSpinner.vue";
 import OnboardingTour from '@/components/OnboardingTour.vue'
 import ChartEditorDialog from '@/components/ChartEditor/ChartEditorDialog.vue'
@@ -86,9 +87,9 @@ const { showBubbleMenu } = useBubbleMenu()
 const { tip: sidebarTip } = useSidebarTooltip()
 const isLoading = ref(true)
 
-// Onboarding tour state
+// First-run tour, part 2. Buttons and styling come from OnboardingTour.
 const showEditorTour = ref(false)
-const allEditorTourSteps = [
+const allEditorTourSteps: DriveStep[] = [
   {
     element: '[data-onboarding="left-sidebar"]',
     popover: {
@@ -96,10 +97,6 @@ const allEditorTourSteps = [
       description: 'This sidebar contains all the essential tools — select elements, add text, images, shapes, templates, and more. Click any icon to open its panel.',
       side: 'right',
       align: 'center',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Next',
     },
   },
   {
@@ -109,10 +106,6 @@ const allEditorTourSteps = [
       description: 'Here you\'ll find undo/redo, alignment tools, ruler toggles, zoom controls, import options, and presentation mode. Everything you need to edit your canvas.',
       side: 'bottom',
       align: 'center',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Next',
     },
   },
   {
@@ -122,10 +115,6 @@ const allEditorTourSteps = [
       description: 'This is your design workspace. Click to select objects, drag to move them, resize handles to adjust, and double-click text to edit. Right-click for more options.',
       side: 'top',
       align: 'center',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Next',
     },
   },
   {
@@ -135,10 +124,6 @@ const allEditorTourSteps = [
       description: 'When you select an object on the canvas, its properties appear here. Adjust size, position, colors, effects, and more. The panel adapts to whatever you select.',
       side: 'left',
       align: 'center',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Next',
     },
   },
   {
@@ -148,10 +133,6 @@ const allEditorTourSteps = [
       description: 'Keep an eye on your cursor position, selected object info, zoom level, and canvas dimensions. All your project stats at a glance.',
       side: 'top',
       align: 'center',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Next',
     },
   },
   {
@@ -161,21 +142,12 @@ const allEditorTourSteps = [
       description: 'Quick toggles for clip/crop lines, drag-to-pan mode, and safe area guides. These help you design with precision.',
       side: 'top',
       align: 'center',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Next',
-      closeBtnText: 'Skip',
     },
   },
   {
     popover: {
       title: 'You\'re All Set! 🎉',
-      description: 'You now know the essentials! Start designing by adding elements from the left panel, editing them on the canvas, and adjusting properties on the right. Happy creating!',
-      side: 'bottom',
-      align: 'center',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
+      description: 'You now know the essentials! Start designing by adding elements from the left panel, editing them on the canvas, and adjusting properties on the right. Replay this tour any time from Help → Show Tour.',
       doneBtnText: 'Start Designing!',
     },
   },
@@ -188,18 +160,23 @@ const editorTourSteps = computed(() =>
     : allEditorTourSteps.filter((step) => step.element !== '[data-onboarding="canvas-affix"]'),
 )
 
-function onTourComplete() {
-  showEditorTour.value = false
-}
+/** Lets the panels settle after the loading overlay fades, so the highlights land in the right place */
+const TOUR_START_DELAY_MS = 400
+let tourStartTimer: ReturnType<typeof setTimeout> | undefined
 
-function onTourSkip() {
-  showEditorTour.value = false
-}
+// Run part 2 once the editor has finished loading, if it's due
+watch(
+  isLoading,
+  (loading) => {
+    if (loading || showEditorTour.value || !onboardingStore.isTourDue('editor')) return
+    clearTimeout(tourStartTimer)
+    tourStartTimer = setTimeout(() => {
+      if (onboardingStore.isTourDue('editor')) showEditorTour.value = true
+    }, TOUR_START_DELAY_MS)
+  },
+)
 
-// Check if running in Electron mode
-const isElectronMode = computed(() => {
-  return import.meta.env.MODE === 'electron' || window.electron !== undefined
-})
+onUnmounted(() => clearTimeout(tourStartTimer))
 
 // Simulate loading - hide after canvas is ready
 onMounted(() => {
@@ -223,34 +200,7 @@ onMounted(() => {
     // If canvas isn't ready yet, wait a bit longer
     setTimeout(checkCanvasReady, 200);
   }
-
-  // Start editor onboarding tour if first-time user
-  if (!onboardingStore.hasCompletedOnboarding) {
-    nextTick(() => {
-      // Wait for the canvas to fully initialize and the loading spinner to hide
-      const startTourTimeout = setTimeout(() => {
-        showEditorTour.value = true
-      }, 1200)
-
-      // Clean up timeout if component unmounts
-      onUnmounted(() => clearTimeout(startTourTimeout))
-    })
-  }
 })
-
-// Watch for tour re-trigger via Help → Show Tour (when already on this page)
-watch(
-  () => onboardingStore.isOnboardingActive,
-  (active) => {
-    if (active && !showEditorTour.value && !onboardingStore.hasCompletedOnboarding) {
-      // Wait for canvas to be ready before showing the tour
-      const startTourTimeout = setTimeout(() => {
-        showEditorTour.value = true
-      }, 1200)
-      onUnmounted(() => clearTimeout(startTourTimeout))
-    }
-  },
-)
 
 </script>
 

@@ -3,6 +3,7 @@ import type { Template } from '@/types/canvas'
 import {
   buildDocumentState,
   documentEquals,
+  documentToJSON,
   documentToTemplates,
   documentsSize,
 } from '@/utils/history/documentState'
@@ -85,4 +86,17 @@ describe('utils/history/documentState', () => {
     const second = buildDocumentState([page('p1', [rect('a')])], 0, first)
     expect(documentsSize([first, second])).toBe(documentsSize([first]))
   })
+
+  it('writes a state as the JSON of its templates without serializing again', () => {
+    const templates = [
+      { id: 'p1', width: 800, height: 600, zoom: 1, objects: [{ id: 'a', type: 'Rect', left: 1 }, { id: 'b', type: 'Textbox', text: 'x' }] },
+      { id: 'p2', objects: [] },
+    ] as any
+    const state = buildDocumentState(templates, 0)
+    const json = documentToJSON(state)
+    expect(JSON.parse(json)).toEqual(documentToTemplates(state))
+    // Already canonical: reading and writing it again gives the same text
+    expect(JSON.stringify(JSON.parse(json))).toBe(json)
+  })
 })
+

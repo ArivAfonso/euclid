@@ -13,6 +13,10 @@ import useGuides from "./useGuides";
 import usePrintDialog from "./usePrintDialog";
 import { CanvasElement, GroupElement } from "@/types/canvas";
 import { ElementNames } from "@/types/elements";
+import { hasNativeWindowControls } from "@/platform/env";
+
+/** The macOS app's menu bar handles ⌘- / ⌘= (View → Zoom Out / Zoom In) */
+const menuBarZooms = hasNativeWindowControls;
 
 export default () => {
   const { openPrintDialog } = usePrintDialog();
@@ -193,19 +197,22 @@ export default () => {
       golbelPreventDefault(e);
       // selectAll()
     }
+    // Lock, group, ungroup and the guide toggles always take their keys: the
+    // macOS menu bar has the same shortcuts and WebKit runs them there unless
+    // the page cancels the key (see macMenuSections in AppTitlebar.vue).
     if (ctrlOrMetaKeyActive && key === KEYS.L) {
       if (disableHotkeys.value) return;
-      golbelPreventDefault(e);
+      e.preventDefault();
       lock();
     }
     if (!shiftKey && ctrlOrMetaKeyActive && key === KEYS.G) {
       if (disableHotkeys.value) return;
-      golbelPreventDefault(e);
+      e.preventDefault();
       combine();
     }
     if (shiftKey && ctrlOrMetaKeyActive && key === KEYS.G) {
       if (disableHotkeys.value) return;
-      golbelPreventDefault(e);
+      e.preventDefault();
       uncombine();
     }
     if (altKey && key === KEYS.F) {
@@ -259,12 +266,13 @@ export default () => {
     //   e.preventDefault()
     //   enterElement()
     // }
-    if (key === KEYS.MINUS) {
+    // On macOS, ⌘- and ⌘= are View → Zoom Out / Zoom In in the menu bar
+    if (key === KEYS.MINUS && !(menuBarZooms && ctrlOrMetaKeyActive)) {
       if (disableHotkeys.value) return;
       golbelPreventDefault(e);
       // scaleCanvas('-')
     }
-    if (key === KEYS.EQUAL) {
+    if (key === KEYS.EQUAL && !(menuBarZooms && ctrlOrMetaKeyActive)) {
       if (disableHotkeys.value) return;
       golbelPreventDefault(e);
       // scaleCanvas('+')
@@ -286,7 +294,7 @@ export default () => {
     // Matched on the physical key since Shift turns ";" into ":".
     if (ctrlOrMetaKeyActive && e.code === "Semicolon") {
       if (disableHotkeys.value) return;
-      golbelPreventDefault(e);
+      e.preventDefault();
       if (shiftKey) snapToGrid.value = !snapToGrid.value;
       else setShowGuides(!showGuides.value);
     }

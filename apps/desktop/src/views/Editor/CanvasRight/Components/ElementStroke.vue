@@ -175,7 +175,7 @@ const CAPS = [
   { label: 'Round', value: 'round', icon: CapRoundIcon },
 ] as const
 
-const { element, layersOf, redraw, addLayer, updateLayer, removeLayer } = useLayerElement()
+const { element, live, layersOf, redraw, addLayer, updateLayer, removeLayer } = useLayerElement()
 
 const strokeLayers = computed(() => layersOf(EFFECT_STROKE))
 const canStack = computed(() => supportsPaintLayer(element.value, 'stroke'))
@@ -190,7 +190,8 @@ const primaryColor = computed(() => {
   const value = primaryHidden.value ? hiddenPaint(element.value, 'stroke') : element.value?.stroke
   return typeof value === 'string' && value ? value : '#000000'
 })
-const primaryWidth = computed(() => element.value?.strokeWidth ?? 1)
+// `live` holds the scaled width while a text is being resized
+const primaryWidth = computed(() => live.value.strokeWidth ?? element.value?.strokeWidth ?? 1)
 
 const isEmpty = computed(() => !hasPrimary.value && strokeLayers.value.length === 0)
 const canAdd = computed(() => !hasPrimary.value || canStack.value)

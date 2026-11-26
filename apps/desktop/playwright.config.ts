@@ -6,14 +6,15 @@ const webURL = `http://localhost:${WEB_PORT}`
 /**
  * Playwright E2E configuration.
  *
- * Two projects:
- *  - `web`      → runs the renderer in Chromium against the Vite dev server
- *                 (`npm run test:e2e`)
- *  - `electron` → launches the real Electron app (main + preload must be built
- *                 first: `npm run test:e2e:electron`)
+ * Two projects, both against the Vite dev server started below:
+ *  - `web`    → the renderer in Chromium (`npm run test:e2e`, also run by the
+ *               pre-push hook)
+ *  - `webkit` → the same specs in WebKit, the engine of the macOS and Linux
+ *               apps (`npm run test:e2e:webkit`). An early warning only:
+ *               `test:e2e` and the hooks don't run it.
  *
- * Both share the same dev server started below. The Electron main process is
- * pointed at it via the ELECTRON_RENDERER_URL env var.
+ * The desktop app's smoke test has its own config (playwright.tauri.config.ts),
+ * because it runs the built app instead of the dev server.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -42,8 +43,9 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: webURL },
     },
     {
-      name: 'electron',
-      testDir: './e2e/electron',
+      name: 'webkit',
+      testDir: './e2e/web',
+      use: { ...devices['Desktop Safari'], baseURL: webURL },
     },
   ],
 

@@ -1,7 +1,7 @@
 import { Textbox as OriginTextbox, classRegistry, Point, Color, util } from "fabric"
 import type { TPointerEvent } from "fabric"
 import { EffectItem } from "@/types/common"
-import { renderTextFillLayers } from "@/extension/effects/paintLayers"
+import { effectsPadding, renderTextFillLayers, setLayerShadow } from "@/extension/effects/paintLayers"
 import {
   LINK_COLOR, LIST_INDENT_EM, MAX_COLUMNS, MAX_LIST_LEVEL, MIN_FIT_SCALE, RICH_TEXT_PROPERTIES,
   type AutoFitMode, type ParagraphStyle, type ParagraphStyles, type VerticalAlign,
@@ -908,34 +908,17 @@ export class Textbox extends OriginTextbox {
   }
 
   // Expand the render-cache canvas so offset strokes / shadows are not clipped.
+  // The padding is in object units; the cache is in zoomed pixels.
   _getCacheCanvasDimensions() {
     const dims = super._getCacheCanvasDimensions()
-    const pad = this._effectsCachePadding()
+    const pad = effectsPadding(this.effects)
     if (pad > 0) {
-      dims.width = Math.ceil(dims.width + pad * 2)
-      dims.height = Math.ceil(dims.height + pad * 2)
-      dims.x = dims.x + pad * 2
-      dims.y = dims.y + pad * 2
+      dims.width = Math.ceil(dims.width + pad * 2 * dims.zoomX)
+      dims.height = Math.ceil(dims.height + pad * 2 * dims.zoomY)
+      dims.x = dims.x + pad * 2 * dims.zoomX
+      dims.y = dims.y + pad * 2 * dims.zoomY
     }
     return dims
-  }
-
-  private _effectsCachePadding(): number {
-    if (!this.effects || this.effects.length === 0) return 0
-    let pad = 0
-    for (const item of this.effects) {
-      if (item.visible === false) continue
-      if (item.type === 1) {
-        const blur = item.blur || 0
-        pad = Math.max(pad, blur + Math.max(Math.abs(item.offsetX || 0), Math.abs(item.offsetY || 0)))
-      } else if (item.type === 0) {
-        const halfWidth = (item.strokeWidth || 0) / 2
-        const ox = item.isSkew ? Math.abs(item.offsetX || 0) : 0
-        const oy = item.isSkew ? Math.abs(item.offsetY || 0) : 0
-        pad = Math.max(pad, halfWidth + Math.max(ox, oy))
-      }
-    }
-    return pad
   }
 
   _renderChar(method: "fillText" | "strokeText", ctx: CanvasRenderingContext2D, lineIndex: number, charIndex: number, _char: string, left: number, top: number): void {
@@ -948,10 +931,8 @@ export class Textbox extends OriginTextbox {
           if (method !== 'fillText') continue
           ctx.save();
           ctx.fillStyle = typeof this.fill === 'string' ? this.fill : '#000000';
-          ctx.shadowColor = item.shadowColor || 'rgba(0, 0, 0, 0.5)';
-          ctx.shadowBlur = item.blur || 0;
-          ctx.shadowOffsetX = item.offsetX || 0;
-          ctx.shadowOffsetY = item.offsetY || 0;
+          // Scales with the text while it's resized, and with zoom
+          setLayerShadow(ctx, item, 'rgba(0, 0, 0, 0.5)');
           ctx.fillText(_char, left, top);
           ctx.restore()
         } else if (item.type === 0) {

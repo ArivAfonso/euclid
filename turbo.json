@@ -38,9 +38,13 @@
       "cache": false,
       "outputs": ["test-results/**", "playwright-report/**"]
     },
-    "test:e2e:electron": {
+    "test:e2e:webkit": {
       "cache": false,
-      "passThroughEnv": ["DISPLAY", "XAUTHORITY"]
+      "outputs": ["test-results/**", "playwright-report/**"]
+    },
+    "test:e2e:tauri": {
+      "cache": false,
+      "outputs": ["test-results/**", "playwright-report/**"]
     }
   }
 }

@@ -26,6 +26,11 @@ export interface PageRenderOptions {
   smoothing?: boolean
   /** Page number, page count… for the page's text fields */
   fieldContext?: FieldContext
+  /**
+   * The caller draws objects itself (PowerPoint export): the canvas only
+   * carries the objects and the scale, without allocating a page-sized bitmap
+   */
+  virtual?: boolean
 }
 
 /** What a page exports: its artboard, or the trim box inside the bleed */
@@ -41,14 +46,42 @@ export function pageArea(template: Partial<Template>, bleed: BleedMode): Area {
  */
 export async function preloadTemplateFonts(templates: Partial<Template>[]): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return
-  const families = new Set<string>()
-  for (const template of templates) {
-    for (const match of JSON.stringify(template.objects ?? []).matchAll(/"fontFamily":"([^"]+)"/g)) families.add(match[1])
+  const faces = new Set<string>()
+  for (const template of templates) collectFontFaces(template.objects ?? [], DEFAULT_FACE, faces)
+  await Promise.allSettled([...faces].map((face) => document.fonts.load(face)))
+}
+
+interface FontFace { family: string; weight: string; style: string }
+const DEFAULT_FACE: FontFace = { family: '', weight: 'normal', style: 'normal' }
+
+/** First family of a CSS family list, without quotes */
+export const primaryFontFamily = (family: unknown): string =>
+  String(family ?? '').split(',')[0].trim().replace(/^["']|["']$/g, '')
+
+/**
+ * Every face (family, weight, style) the objects draw with, as CSS font
+ * shorthands. Walks the whole saved data, so per-character styles, group
+ * children, table cells and chart fonts count too.
+ */
+export function collectFontFaces(node: unknown, inherited: FontFace, out: Set<string>): Set<string> {
+  if (Array.isArray(node)) {
+    for (const item of node) collectFontFaces(item, inherited, out)
+    return out
   }
-  await Promise.allSettled([...families].flatMap((family) => [
-    document.fonts.load(`16px "${family}"`),
-    document.fonts.load(`bold 16px "${family}"`),
-  ]))
+  if (!node || typeof node !== 'object') return out
+  const record = node as Record<string, unknown>
+  const face: FontFace = {
+    family: typeof record.fontFamily === 'string' ? primaryFontFamily(record.fontFamily) : inherited.family,
+    weight: record.fontWeight !== undefined && record.fontWeight !== '' ? String(record.fontWeight) : inherited.weight,
+    style: typeof record.fontStyle === 'string' && record.fontStyle ? record.fontStyle : inherited.style,
+  }
+  if (face.family && ('fontFamily' in record || 'fontWeight' in record || 'fontStyle' in record)) {
+    out.add(`${face.style === 'italic' || face.style === 'oblique' ? 'italic ' : ''}${face.weight} 16px "${face.family}"`)
+  }
+  for (const [key, value] of Object.entries(record)) {
+    if (value && typeof value === 'object' && key !== 'path' && key !== 'points') collectFontFaces(value, face, out)
+  }
+  return out
 }
 
 /** Export leaves out editor overlays, guides, hidden layers and elements marked "don't export" */
@@ -81,11 +114,11 @@ export async function withPageCanvas<T>(
 
   const { area, scale } = options
   const canvas = new StaticCanvas(undefined, {
-    width: Math.max(1, Math.round(area.width * scale)),
-    height: Math.max(1, Math.round(area.height * scale)),
+    width: options.virtual ? 1 : Math.max(1, Math.round(area.width * scale)),
+    height: options.virtual ? 1 : Math.max(1, Math.round(area.height * scale)),
     renderOnAddRemove: false,
     enableRetinaScaling: false,
-    skipOffscreen: true,
+    skipOffscreen: !options.virtual,
     imageSmoothingEnabled: options.smoothing !== false,
   })
 

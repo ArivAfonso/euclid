@@ -63,8 +63,10 @@ export const getThumbnailGeometry = (bounds: Pick<ThumbnailBounds, 'width' | 'he
 export const enlivenObject = async (serialized: unknown, timeoutMs: number): Promise<FabricObject | null> => {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const started = Date.now()
   try {
     const [instance] = await util.enlivenObjects<FabricObject>([serialized], { signal: controller.signal })
+    if (instance) await settleObject(instance, Math.max(0, timeoutMs - (Date.now() - started)))
     return instance ?? null
   } catch (error) {
     console.warn('Thumbnail: skipped an object that failed to load', error)
@@ -72,6 +74,29 @@ export const enlivenObject = async (serialized: unknown, timeoutMs: number): Pro
   } finally {
     clearTimeout(timer)
   }
+}
+
+/** Work an object (or a group's children) still has to finish before it looks right */
+const pendingWork = (object: any, out: Promise<unknown>[] = []): Promise<unknown>[] => {
+  if (typeof object?.whenReady === 'function') out.push(object.whenReady())
+  if (Array.isArray(object?._objects)) for (const child of object._objects) pendingWork(child, out)
+  return out
+}
+
+/**
+ * Waits for what an object bakes in after loading (image effects and masks),
+ * so an off-screen render doesn't capture it half done. Gives up after
+ * `timeoutMs` and draws what's there.
+ */
+export const settleObject = async (object: unknown, timeoutMs: number): Promise<void> => {
+  const work = pendingWork(object)
+  if (!work.length) return
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    Promise.allSettled(work),
+    new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs) }),
+  ])
+  clearTimeout(timer)
 }
 
 export interface RenderThumbnailOptions {

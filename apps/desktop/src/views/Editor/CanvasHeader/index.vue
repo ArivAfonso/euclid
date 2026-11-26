@@ -257,7 +257,8 @@ const canvasZoom = computed(() => Math.round(zoom.value * 100) + "%");
 const canvasZoomPresets = [400, 300, 200, 150, 100, 80, 75, 66, 50, 33, 25];
 const isPresentationActive = ref(false);
 
-// Auto-save state — canvas stays unsaved until the user explicitly leaves or saves manually
+// Save state. Edits are autosaved by the history store (store/modules/snapshot); this
+// full save (with a fresh thumbnail) runs on Save, on leaving the editor and on close
 const saveStatus = ref<'saved' | 'unsaved' | 'saving'>('saved')
 const currentProjectId = ref<string | null>(null)
 const currentProjectName = ref<string>('Untitled Project')
@@ -267,7 +268,7 @@ const { canUndo, canRedo } = storeToRefs(useSnapshotStore());
 
 const { redo, undo } = useHistorySnapshot();
 
-// Manual save — called from ElectronTitlebar (Save button / File → Save) or when
+// Manual save — called from AppTitlebar (Save button / File → Save) or when
 // the user navigates back to the Projects list via the sidebar Home button
 const triggerManualSave = async () => {
   if (isSaving.value || !currentProjectId.value) return
@@ -310,8 +311,8 @@ onMounted(() => {
   // initialized — avoiding the race condition that caused ALL new projects
   // to fail saving (CanvasHeader.onMounted fired when canvas was still null)
   
-  // Setup canvas event listeners — just mark as unsaved when user edits,
-  // no auto-save. Saving only happens on manual trigger or navigate-away.
+  // Mark as unsaved when the user edits (autosave, when on, writes the edit
+  // shortly after; see store/modules/snapshot)
   const [canvas] = useCanvas()
   if (canvas) {
     canvas.on('object:modified', markUnsaved)

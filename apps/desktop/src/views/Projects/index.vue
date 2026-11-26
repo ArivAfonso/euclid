@@ -1,9 +1,9 @@
 <template>
   <div class="flex flex-col h-screen bg-background select-none">
-    <!-- Electron Titlebar -->
-    <ElectronTitlebar v-if="isElectronMode" title="Euclid - Projects" context="projects" />
+    <!-- Desktop app titlebar -->
+    <AppTitlebar v-if="isDesktop" title="Euclid - Projects" context="projects" />
     
-    <!-- Alternative simple titlebar if not Electron -->
+    <!-- Simple titlebar in the web build -->
     <div v-else class="h-10 bg-background border-b border-border/50 flex items-center justify-between px-4">
       <div class="flex items-center gap-2">
         <span class="text-xs font-medium text-foreground">Projects</span>
@@ -153,11 +153,11 @@
           >
             Cancel
           </Button>
+          <!-- Not variant="outline": DialogFooter turns every outline button transparent, which hid the red -->
           <Button
-            variant="outline"
             @click="handleCreateProject"
             :disabled="!newProjectName.trim() || isLoading"
-            class="bg-red-600 hover:bg-red-700 text-white hover:text-white border-red-600 hover:border-red-700 h-7 text-[11px] font-medium"
+            class="bg-red-600 hover:bg-red-700 text-white hover:text-white h-7 text-[11px] font-medium"
           >
             {{ isLoading ? "Creating..." : "Create" }}
           </Button>
@@ -287,10 +287,9 @@
             Cancel
           </Button>
           <Button
-            variant="outline"
             @click="handleCreateFolder"
             :disabled="!newFolderName.trim()"
-            class="bg-red-600 hover:bg-red-700 text-white hover:text-white border-red-600 hover:border-red-700 h-7 text-[11px] font-medium"
+            class="bg-red-600 hover:bg-red-700 text-white hover:text-white h-7 text-[11px] font-medium"
           >
             Create
           </Button>
@@ -306,13 +305,13 @@
       @imported="handleBulkImported"
     />
 
-    <!-- Onboarding Tour -->
+    <!-- First-run tour, part 1 (part 2 runs in the editor) -->
     <OnboardingTour
       v-if="showProjectsTour"
-      tour-key="projects"
+      :key="tourRun"
+      part="projects"
       :steps="projectsTourSteps"
-      @complete="onTourComplete"
-      @skip="onTourSkip"
+      @end="showProjectsTour = false"
     />
 
     <!-- Rename Folder Dialog -->
@@ -416,8 +415,10 @@
 
 <script lang="ts" setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import type { DriveStep } from 'driver.js'
 import { useRouter } from 'vue-router'
-import ElectronTitlebar from '@/components/ElectronTitlebar.vue'
+import AppTitlebar from '@/components/AppTitlebar.vue'
+import { isDesktop } from '@/platform/env'
 import CanvasSizeSelector from '@/components/CanvasSizeSelector.vue'
 import HeroBanner from './HeroBanner.vue'
 import ProjectsToolbar from './ProjectsToolbar.vue'
@@ -472,61 +473,42 @@ const {
 const templatesStore = useTemplatesStore()
 const onboardingStore = useOnboardingStore()
 
-// Onboarding tour state
+// First-run tour, part 1. Buttons and styling come from OnboardingTour.
 const showProjectsTour = ref(false)
-const projectsTourSteps = [
+/** Remounts the tour when Help → Show Tour replays it while it's already showing */
+const tourRun = ref(0)
+const projectsTourSteps: DriveStep[] = [
   {
     popover: {
       title: 'Welcome to Euclid!',
-      description: 'This is where all your design projects live. Let\'s take a quick tour to get you started creating amazing designs.',
-      side: 'bottom',
-      align: 'center',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Let\'s go!',
+      description: 'This is where all your design projects live. Let\'s take a quick tour to get you started.',
+      nextBtnText: 'Let\'s go',
     },
   },
   {
     element: '[data-onboarding="new-project-btn"]',
     popover: {
       title: 'Create a New Project',
-      description: 'Click the "New" button here to create your first design project. You can choose from various canvas sizes and templates.',
+      description: 'Use "New" to start a design. You can pick from various canvas sizes and templates.',
       side: 'bottom',
       align: 'end',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Got it!',
     },
   },
   {
     element: '[data-onboarding="projects-hero"]',
     popover: {
       title: 'Your Project Hub',
-      description: 'All your saved projects will appear here in a clean grid. You can organize them into folders, search, and switch between grid and list views.',
+      description: 'Your saved projects appear below. Organize them into folders, search, and switch between grid and list views. Open or create a project to continue the tour in the editor.',
       side: 'bottom',
       align: 'start',
-      popoverClass: 'euclid-onboarding-popover',
-      showButtons: ['next', 'close'],
-      doneBtnText: 'Finish',
-      nextBtnText: 'Create a Project!',
     },
-    advanceOnClick: true,
   },
 ]
 
-function onTourComplete() {
-  showProjectsTour.value = false
+function startProjectsTour() {
+  tourRun.value++
+  showProjectsTour.value = true
 }
-
-function onTourSkip() {
-  showProjectsTour.value = false
-}
-
-const isElectronMode = computed(() => {
-  return import.meta.env.MODE === 'electron' || window.electron !== undefined
-})
 
 // Folder colors
 const folderColors = [
@@ -1035,26 +1017,15 @@ onMounted(() => {
   // now that all data is loaded and the grid is about to render
   mainStore.setSavingProject(false)
 
-  // Start onboarding tour if not yet completed (or manually re-triggered)
-  if (!onboardingStore.hasCompletedOnboarding) {
-    if (!onboardingStore.isOnboardingActive) {
-      onboardingStore.startOnboarding()
-    }
-    nextTick(() => {
-      showProjectsTour.value = true
-    })
+  // First launch (or Help → Show Tour from another page): run part 1 of the tour
+  if (onboardingStore.isTourDue('projects')) {
+    nextTick(startProjectsTour)
   }
 })
 
-// Watch for tour re-trigger via Help → Show Tour (when already on this page)
+// Help → Show Tour while this page is open
 watch(
-  () => onboardingStore.isOnboardingActive,
-  (active) => {
-    if (active && !showProjectsTour.value && !onboardingStore.hasCompletedOnboarding) {
-      nextTick(() => {
-        showProjectsTour.value = true
-      })
-    }
-  },
+  () => onboardingStore.replayRequest,
+  () => nextTick(startProjectsTour),
 )
 </script>

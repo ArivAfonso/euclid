@@ -13,7 +13,7 @@ export type MarginPreset = 'none' | 'narrow' | 'normal' | 'wide'
 export type ScaleMode = 'fit' | 'fill' | 'actual'
 export type QualityId = 'draft' | 'normal' | 'high'
 
-/** Page size names Electron's printer settings accept */
+/** Page size names Chromium-based print APIs accept (for a native print path) */
 export type NativePageSizeName = 'A3' | 'A4' | 'A5' | 'Legal' | 'Letter' | 'Tabloid'
 
 export interface Size { width: number; height: number }
@@ -147,7 +147,7 @@ export function cropMarkLines(trim: Box): Box[] {
   return lines
 }
 
-/** Electron page size for a layout: a named size, or microns (portrait) for design-sized paper */
+/** A native printer page size for a layout: a named size, or microns (portrait) for design-sized paper */
 export function nativePageSize(paper: PaperSizeId, sheet: Size): NativePageSizeName | Size {
   if (paper !== 'design') return PAPER_SIZES[paper].native
   // Chromium rejects custom sizes under 353 microns on either side

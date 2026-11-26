@@ -1,4 +1,5 @@
 /** Hyperlink helpers shared by the editor UI and the canvas */
+import { openExternal } from '@/platform/external'
 
 const ALLOWED_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:']
 
@@ -26,11 +27,11 @@ export function normalizeLinkUrl(input: string): string | null {
 export const displayLinkUrl = (url: string) => url.replace(/^(https?:\/\/|mailto:|tel:)/, '').replace(/\/$/, '')
 
 /**
- * Opens a link outside the editor. Always through window.open: the desktop app
- * hands those to the system (browser, mail app), whereas changing the page's
- * location would navigate the editor itself away.
+ * Opens a link outside the editor: a new tab in a browser, the system browser
+ * or mail app in the desktop app. Never by changing the page's location, which
+ * would navigate the editor itself away.
  */
 export function openLink(url: string) {
   const safe = normalizeLinkUrl(url)
-  if (safe) window.open(safe, '_blank', 'noopener,noreferrer')
+  if (safe) openExternal(safe)
 }

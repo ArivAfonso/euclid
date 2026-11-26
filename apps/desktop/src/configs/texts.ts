@@ -5,6 +5,6 @@ export const FontSizeLibs = [
   80, 88, 96, 104, 112, 120,
 ]
 // Line height
-export const LineHeightLibs = [0.9, 1.0, 1.15, 1, 1.4, 1.5, 1.8, 2.0, 2.5, 3.0]
+export const LineHeightLibs = [0.9, 1, 1.15, 1.2, 1.4, 1.5, 1.8, 2, 2.5, 3]
 // Char spacing
 export const CharSpaceLibs = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 15, 16, 18, 20]

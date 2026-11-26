@@ -45,12 +45,28 @@ export class Image extends OriginImage {
   public groupMask?: Mask
   private _isBakingEffects = false
   private _downscaleCache?: { source: CanvasImageSource; canvas: HTMLCanvasElement }
+  /** Effects and masks are baked into the pixels after loading; see whenReady */
+  private _pendingWork: Promise<unknown>[] = []
   constructor(element: ImageSource, options?: any) {
     super(element, { filters: [], ...options });
     this.effects = options?.effects
     this.groupMask = options?.groupMask
-    this.renderEffects()
+    this.trackPending(this.renderEffects())
     this.on('mousedblclick', this.doubleClickHandler.bind(this))
+  }
+
+  /** Remember asynchronous work that changes how the image looks */
+  trackPending(work: Promise<unknown>) {
+    this._pendingWork.push(work)
+  }
+
+  /**
+   * Resolves once the effects and mask started at load time are baked in.
+   * Off-screen renders (export, thumbnails, print) wait for it; the editor just
+   * re-renders when the work lands.
+   */
+  whenReady(): Promise<void> {
+    return Promise.allSettled(this._pendingWork).then(() => undefined)
   }
 
   public doubleClickHandler(e: TPointerEventInfo<TPointerEvent>) {
@@ -430,7 +446,7 @@ export class Image extends OriginImage {
         resizeFilter,
         ...hydratedProps,
       });
-      image.renderMask()
+      image.trackPending(image.renderMask())
       return image
     });
   }

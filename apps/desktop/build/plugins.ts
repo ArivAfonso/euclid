@@ -10,11 +10,15 @@ import path from "path";
 
 export const createVitePlugins = (
   mode: string,
+  options: { desktop?: boolean } = {},
 ): (PluginOption | PluginOption[])[] => {
+  // Desktop bundles are embedded in the app: no .gz copies (nothing serves
+  // them) and no bundle report popping open a browser on every build.
+  const web = !options.desktop
   return [
     vue(),
-    visualizer({ open: true }),
-    viteCompression({
+    web && visualizer({ open: true }),
+    web && viteCompression({
       verbose: true,
       disable: false,
       threshold: 10240,

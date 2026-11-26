@@ -43,6 +43,16 @@ jobs:
             exit 1
           fi
 
+      - name: Check the updater signing key is configured
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::error title=Missing TAURI_SIGNING_PRIVATE_KEY::Add the updater private key (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD) under Settings -> Secrets and variables -> Actions -> Secrets. See .github/workflows/release-notes.md."
+            exit 1
+          fi
+
       - name: Warn when the Cloudflare API URL is not configured
         shell: bash
         env:
@@ -53,17 +63,20 @@ jobs:
           fi
 
   build:
-    name: Build ${{ matrix.os }}
+    name: Build ${{ matrix.platform }}
     needs: validate
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            platform: win
+            platform: windows
+          # Apple Silicon only (Intel Macs would need a universal build)
           - os: macos-latest
-            platform: mac
-          - os: ubuntu-latest
+            platform: macos
+          # The oldest supported Ubuntu: an AppImage runs on systems with the
+          # same or a newer glibc than the one it was built on
+          - os: ubuntu-22.04
             platform: linux
     runs-on: ${{ matrix.os }}
     defaults:
@@ -73,11 +86,25 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
 
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 18.19.0
           cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
 
       - name: Install dependencies
         working-directory: .
@@ -85,14 +112,18 @@ jobs:
 
       - name: Set package version for this build
         shell: bash
+        # tauri.conf.json reads its version from this package.json
         run: npm version "${{ inputs.version }}" --no-git-tag-version --allow-same-version
 
-      - name: Build installer
-        # --publish never: packaging must never create/update a release by itself;
-        # uploading happens once, in the dedicated 'publish' job below.
-        run: npm run build:${{ matrix.platform }} -- --publish never
+      - name: Build installer and updater bundle
+        # Packaging never creates or updates a release by itself; uploading
+        # happens once, in the 'publish' job below.
+        run: npm run build:release
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          # Signs the updater bundles. The app only installs updates signed by
+          # this key (plugins.updater.pubkey in tauri.conf.json).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Hosted Cloudflare Workers API URL. Vite statically inlines VITE_* env
           # vars into the renderer bundle at build time, so the value must be
           # present here. Configure it once as a repository variable:
@@ -101,11 +132,18 @@ jobs:
           # Axios base URL read by src/utils/request.ts (same worker host).
           VITE_APP_BASE_API: ${{ vars.VITE_CF_WORKERS_API }}
 
-      - name: Upload installer artifacts
+      - name: Collect installer and updater files
+        run: >
+          node ../../.github/scripts/updater-release.mjs collect
+          --bundle-dir src-tauri/target/release/bundle
+          --out release-assets
+          --version "${{ inputs.version }}"
+
+      - name: Upload release files
         uses: actions/upload-artifact@v4
         with:
           name: euclid-${{ matrix.platform }}-${{ inputs.version }}
-          path: apps/desktop/release/${{ inputs.version }}/**
+          path: apps/desktop/release-assets/*
           if-no-files-found: error
           retention-days: 14
 
@@ -114,11 +152,21 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Download all platform installers
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Download all platform files
         uses: actions/download-artifact@v5
         with:
           path: release-assets
           merge-multiple: true
+
+      - name: Write latest.json for the in-app updater
+        run: >
+          node .github/scripts/updater-release.mjs manifest
+          --assets release-assets
+          --version "${{ inputs.version }}"
+          --repo "${{ github.repository }}"
 
       - name: Publish release and installers
         uses: softprops/action-gh-release@v2
@@ -129,6 +177,6 @@ jobs:
           prerelease: ${{ inputs.prerelease }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: release-assets/**/*
+          files: release-assets/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
