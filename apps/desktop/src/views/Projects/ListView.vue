@@ -110,7 +110,7 @@ import {
 } from '@/components/ui/context-menu'
 import {
   Folder, FolderOpen, Pencil, Trash2, FileText, MoreVertical
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 const props = defineProps<{
   subfolders: ProjectFolder[]

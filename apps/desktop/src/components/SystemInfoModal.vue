@@ -179,7 +179,7 @@ const { isDarkMode } = storeToRefs(mainStore)
 
 // System information
 const platform = ref('Web Browser')
-const appVersion = ref('1.0.0')
+const appVersion = ref('0.2.0')
 /** Shell and engine versions (Tauri and its webview) */
 const shellVersions = ref<[string, string][]>([])
 const memoryUsage = ref('~45 MB')

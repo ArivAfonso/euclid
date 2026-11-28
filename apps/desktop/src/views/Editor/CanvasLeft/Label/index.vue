@@ -97,7 +97,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import SettingsModal from '@/components/SettingsModal.vue'
 
 // Import Lucide icons
-import { Home, Layers, Pencil, LayoutTemplate, Shapes, Type, Image, GalleryVerticalEnd, FolderUp, UserCircle, Settings } from 'lucide-vue-next';
+import { Home, Layers, Pencil, LayoutTemplate, Shapes, Type, Image, GalleryVerticalEnd, FolderUp, UserCircle, Settings } from '@lucide/vue';
 
 const router = useRouter()
 const mainStore = useMainStore();

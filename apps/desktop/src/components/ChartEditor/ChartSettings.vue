@@ -369,7 +369,7 @@ import {
   SeparatorHorizontal, Shapes, Sigma, Spline, SquareDashed, SquareRoundCorner,
   StretchHorizontal, Tag, Tags, TrendingDown, TrendingUp, Triangle,
   Type, Underline,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import IconButton from '@/views/Editor/CanvasRight/Components/IconButton.vue'
 import { useMainStore } from '@/store'
 import { Button } from '@/components/ui/button'

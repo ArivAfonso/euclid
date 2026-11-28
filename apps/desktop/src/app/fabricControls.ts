@@ -819,8 +819,8 @@ const textEdgeControl = (key: 'mt' | 'mb', y: number): Control =>
     x: 0,
     y,
     actionHandler: changeHeight,
-    cursorStyleHandler: (eventData, control, fabricObject) =>
-      isRichTextbox(fabricObject) ? controlsUtils.scaleSkewCursorStyleHandler(eventData, control, fabricObject) : 'default',
+    cursorStyleHandler: (eventData, control, fabricObject, coord) =>
+      isRichTextbox(fabricObject) ? controlsUtils.scaleSkewCursorStyleHandler(eventData, control, fabricObject, coord) : 'default',
     actionName: 'scaling',
     render: (ctx: CanvasRenderingContext2D, left: number, top: number, styleOverride: any, fabricObject: any) => {
       if (isRichTextbox(fabricObject)) renderPillControl(key, ctx, left, top, styleOverride, fabricObject)

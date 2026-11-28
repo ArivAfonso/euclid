@@ -1,10 +1,10 @@
 import { Point, Canvas } from 'fabric'
-import { watch, computed } from 'vue'
+import { watch, computed, toValue } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Disposable } from '@/utils/lifecycle'
 import useCanvasSwipe from '@/hooks/useCanvasSwipe'
 import { useKeyboardStore } from '@/store'
-import { useActiveElement, toValue } from '@vueuse/core'
+import { useActiveElement } from '@vueuse/core'
 
 type ToolOption = {
   defaultCursor: string

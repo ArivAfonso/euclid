@@ -131,7 +131,7 @@ import {
   JoinMiterIcon, JoinRoundIcon, JoinBevelIcon,
   ICON_BUTTON_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, POPOVER_SECTION_CLASS,
 } from '@/components/PropertyPanel'
-import { ArrowLeftFromLine, ArrowRightFromLine, SlidersHorizontal } from 'lucide-vue-next'
+import { ArrowLeftFromLine, ArrowRightFromLine, SlidersHorizontal } from '@lucide/vue'
 
 const STYLE_OPTIONS = [
   { label: 'Solid', value: 0 },

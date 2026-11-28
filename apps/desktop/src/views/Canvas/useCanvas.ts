@@ -139,12 +139,17 @@ const initCanvas = () => {
     selectionLineWidth: 2,
     selectionDashArray: [5, 5],
     selectionFullyContained: false,
-    freeDrawingCursor: 'crosshair'
+    freeDrawingCursor: 'crosshair',
+    // Fabric 7 turned these on by default. Keep right/middle clicks out of the
+    // canvas mouse handlers, and let `contextmenu` reach the app's own menu.
+    fireRightClick: false,
+    fireMiddleClick: false,
+    stopContextMenu: false,
   })
   // const keybinding = new Keybinding()
   const ruler = new FabricRuler(canvas)
   // Restore grid visibility from the persisted "Show Grid" setting.
-  ruler.showGrid = !isMobile() && localStorage.getItem('showGrid') !== 'false'
+  ruler.showGrid = !isMobile() && localStorage.getItem('showGrid') === 'true'
   editorDisposables.push(
     new FabricTool(canvas),
     new FabricGuide(canvas),
@@ -221,7 +226,7 @@ const initEvent = () => {
   const currentCanvas = canvas
   const fabricStore = useFabricStore()
   currentCanvas.on('mouse:move', (e: any) => {
-    const pointer = currentCanvas.getPointer(e.e, true)
+    const pointer = currentCanvas.getViewportPoint(e.e)
     fabricStore.mouseX = Math.round(pointer.x)
     fabricStore.mouseY = Math.round(pointer.y)
   })

@@ -82,7 +82,7 @@ import { storeToRefs } from "pinia";
 import useHandleCreate from "@/hooks/useHandleCreate";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronRight, ChevronLeft } from "lucide-vue-next";
+import { ChevronRight, ChevronLeft } from "@lucide/vue";
 const mainStore = useMainStore();
 const { imageCategoryType, imageCategoryData } = storeToRefs(mainStore);
 const { createImageElement } = useHandleCreate();

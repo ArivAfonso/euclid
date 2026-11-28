@@ -1,3 +1,5 @@
+// First: fabric object defaults must be in place before anything creates objects
+import "@/extension/fabricDefaults"
 import { createApp } from "vue"
 import { createPinia } from "pinia"
 import App from "./App.vue"
@@ -13,8 +15,6 @@ import "@/assets/style/tailwindcss.scss"
 import Icon from "@/plugins/icon"
 import Component from "@/plugins/component"
 import Directive from "@/plugins/directive"
-
-import "virtual:svg-icons-register"
 
 import { desktopWindow } from "@/platform/window"
 import { logUncaughtErrors } from "@/platform/log"

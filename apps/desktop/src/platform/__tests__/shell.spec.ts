@@ -89,13 +89,13 @@ describe('getAppInfo', () => {
     const { getAppInfo } = await importAsTauri(() => import('../appInfo'))
     recordInvokes((cmd) =>
       cmd === 'app_info'
-        ? { version: '0.1.0', tauriVersion: '2.12.5', webviewVersion: '142.0.3595.53', os: 'windows', arch: 'x86_64' }
+        ? { version: '0.2.0', tauriVersion: '2.12.5', webviewVersion: '142.0.3595.53', os: 'windows', arch: 'x86_64' }
         : undefined,
     )
 
     await expect(getAppInfo()).resolves.toEqual({
       shell: 'Tauri',
-      appVersion: '0.1.0',
+      appVersion: '0.2.0',
       versions: [
         ['Tauri', '2.12.5'],
         ['WebView2', '142.0.3595.53'],
@@ -106,7 +106,7 @@ describe('getAppInfo', () => {
 
   it('names WebKit on macOS and copes with an unknown webview version', async () => {
     const { getAppInfo } = await importAsTauri(() => import('../appInfo'))
-    recordInvokes(() => ({ version: '0.1.0', tauriVersion: '2.12.5', webviewVersion: null, os: 'macos', arch: 'aarch64' }))
+    recordInvokes(() => ({ version: '0.2.0', tauriVersion: '2.12.5', webviewVersion: null, os: 'macos', arch: 'aarch64' }))
 
     const info = await getAppInfo()
     expect(info.versions[1]).toEqual(['WebKit', 'Unknown'])

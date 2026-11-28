@@ -41,7 +41,7 @@
 <script lang="ts" setup>
 import { ref, watch } from 'vue'
 import { PropRow, PropNumber, PropIconButton } from '@/components/PropertyPanel'
-import { Scan, SquareRoundCorner } from 'lucide-vue-next'
+import { Scan, SquareRoundCorner } from '@lucide/vue'
 
 export interface CornerValues {
   tl: number

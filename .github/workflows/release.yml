@@ -53,14 +53,23 @@ jobs:
             exit 1
           fi
 
-      - name: Warn when the Cloudflare API URL is not configured
+      - name: Check the Cloudflare API URL is configured
         shell: bash
         env:
           VITE_CF_WORKERS_API: ${{ vars.VITE_CF_WORKERS_API }}
         run: |
+          # Release builds have no fallback address, so without it stock image and icon search don't work
           if [ -z "$VITE_CF_WORKERS_API" ]; then
-            echo "::warning title=Missing VITE_CF_WORKERS_API::Desktop builds will fall back to localhost/placeholder API URLs. Set the repository variable VITE_CF_WORKERS_API (Settings -> Secrets and variables -> Actions -> Variables)."
+            echo "::error title=Missing VITE_CF_WORKERS_API::Release builds need the hosted worker's URL, or stock image and icon search won't work. Set the repository variable VITE_CF_WORKERS_API (Settings -> Secrets and variables -> Actions -> Variables)."
+            exit 1
           fi
+          case "$VITE_CF_WORKERS_API" in
+            https://*) ;;
+            *)
+              echo "::error title=Insecure VITE_CF_WORKERS_API::The worker URL must start with https://."
+              exit 1
+              ;;
+          esac
 
   build:
     name: Build ${{ matrix.platform }}
@@ -84,7 +93,7 @@ jobs:
         working-directory: apps/desktop
     steps:
       - name: Check out source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
@@ -93,9 +102,9 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
-          node-version: 18.19.0
+          node-version: 26
           cache: npm
 
       - name: Set up Rust
@@ -129,8 +138,6 @@ jobs:
           # present here. Configure it once as a repository variable:
           # Settings -> Secrets and variables -> Actions -> Variables.
           VITE_CF_WORKERS_API: ${{ vars.VITE_CF_WORKERS_API }}
-          # Axios base URL read by src/utils/request.ts (same worker host).
-          VITE_APP_BASE_API: ${{ vars.VITE_CF_WORKERS_API }}
 
       - name: Collect installer and updater files
         run: >
@@ -140,7 +147,7 @@ jobs:
           --version "${{ inputs.version }}"
 
       - name: Upload release files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: euclid-${{ matrix.platform }}-${{ inputs.version }}
           path: apps/desktop/release-assets/*
@@ -153,10 +160,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Download all platform files
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
@@ -169,7 +176,7 @@ jobs:
           --repo "${{ github.repository }}"
 
       - name: Publish release and installers
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ inputs.version }}
           name: ${{ inputs.release_name || format('Euclid v{0}', inputs.version) }}

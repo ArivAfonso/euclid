@@ -73,6 +73,20 @@ describe('utils/projectImport', () => {
       expect(json.objects[0].objects[0].crossOrigin).toBe('anonymous')
     })
 
+    it('marks remote pattern fills as anonymous', () => {
+      const json: any = {
+        objects: [
+          { type: 'Rect', fill: { type: 'pattern', source: 'https://cdn.example.com/tile.png' } },
+          { type: 'Rect', fill: { type: 'Pattern', source: 'data:image/png;base64,AAAA' } },
+        ],
+      }
+
+      ensureCrossOriginImages(json)
+
+      expect(json.objects[0].fill.crossOrigin).toBe('anonymous')
+      expect(json.objects[1].fill.crossOrigin).toBeUndefined()
+    })
+
     it('leaves local and data sources untouched', () => {
       const json: any = {
         objects: [

@@ -20,7 +20,7 @@
 
 <script lang="ts" setup>
 import { Button } from '@/components/ui/button'
-import { FolderPlus, Plus } from 'lucide-vue-next'
+import { FolderPlus, Plus } from '@lucide/vue'
 
 defineProps<{
   currentFolderId: string | null

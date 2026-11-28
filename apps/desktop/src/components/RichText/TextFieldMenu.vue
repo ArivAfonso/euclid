@@ -25,7 +25,7 @@
 </template>
 
 <script lang="ts" setup>
-import { Calendar, Clock, FileText, Hash, Layers } from 'lucide-vue-next'
+import { Calendar, Clock, FileText, Hash, Layers } from '@lucide/vue'
 import {
   DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
   DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger,

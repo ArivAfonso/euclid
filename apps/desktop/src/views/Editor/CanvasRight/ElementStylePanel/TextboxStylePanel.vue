@@ -267,7 +267,7 @@ import { getAvailableFontWeights, getWeightName } from '@/configs/fonts'
 import { nanoid } from 'nanoid'
 import { ArcText } from '@/extension/object/ArcText'
 import { CurvedText } from '@/extension/object/CurvedText'
-import opentype from "opentype.js"
+import * as opentype from "opentype.js"
 import ElementPosition from '../Components/ElementPosition.vue'
 import ElementStroke from '../Components/ElementStroke.vue'
 import ElementShadow from '../Components/ElementShadow.vue'
@@ -300,7 +300,7 @@ import { BULLET_STYLES, NUMBER_STYLES, formatNumber } from '@/extension/text/lis
 import { MAX_COLUMNS, type AutoFitMode, type NumberStyle } from '@/extension/text/richTextTypes'
 import { bakedFontSize } from '@/extension/effects/paintLayers'
 
-// lucide-vue-next icons
+// @lucide/vue icons
 import {
   Bold,
   Italic,
@@ -327,7 +327,7 @@ import {
   SlidersHorizontal,
   Subscript,
   Superscript,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 
 

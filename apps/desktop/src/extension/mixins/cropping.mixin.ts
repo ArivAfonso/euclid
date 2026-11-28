@@ -56,7 +56,7 @@ function canvasMouseDown(e: TPointerEventInfo<TPointerEvent>) {
       { x: blS.x, y: blS.y }
     ];
     if (activeObject.__corner) return
-    const pointer = activeObject.canvas.getPointer(e, true);
+    const pointer = activeObject.canvas.getViewportPoint(e);
     const checkClickInside = containsPoint(pointer, vs)
     if (checkClickInside) {
       activeObject.resetCropModeAnchors();

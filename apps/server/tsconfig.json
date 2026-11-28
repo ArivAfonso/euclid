@@ -20,9 +20,7 @@
 		"noEmit": true,
 		"lib": ["es2022"],
 		"types": [
-			"./worker-configuration.d.ts",
-			"@types/node",
-			"@types/service-worker-mock"
+			"./worker-configuration.d.ts"
 		]
 	},
 	"exclude": ["node_modules", "dist", "tests"],

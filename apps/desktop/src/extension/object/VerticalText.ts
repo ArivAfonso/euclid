@@ -486,11 +486,11 @@ export class VerticalText extends IText {
   }
   
   getLocalPointer(e: TPointerEvent, pointer?: Point) {
-    pointer = pointer || this.canvas!.getPointer(e);
+    pointer = pointer || this.canvas!.getScenePoint(e);
     let pClicked = new Point(pointer.x, pointer.y)
     const objectLeftTop = this._getLeftTopCoords();
     if (this.angle) {
-      pClicked = util.rotatePoint(pClicked, objectLeftTop, util.degreesToRadians(-this.angle));
+      pClicked = pClicked.rotate(util.degreesToRadians(-this.angle), objectLeftTop);
     }
     return {
       x: pClicked.x - objectLeftTop.x,

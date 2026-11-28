@@ -32,7 +32,7 @@
 
 <script lang="ts" setup>
 import { nextTick, onMounted, ref } from 'vue'
-import { ExternalLink, Unlink } from 'lucide-vue-next'
+import { ExternalLink, Unlink } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'

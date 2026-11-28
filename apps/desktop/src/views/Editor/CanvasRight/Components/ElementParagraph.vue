@@ -32,7 +32,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, IndentDecrease, IndentIncrease, List, ListOrdered } from 'lucide-vue-next'
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, IndentDecrease, IndentIncrease, List, ListOrdered } from '@lucide/vue'
 import { PropRow, PropSelect, PropIconButton, ICON_GROUP_CLASS } from '@/components/PropertyPanel'
 import useRichText from '@/hooks/useRichText'
 import { BULLET_STYLES, NUMBER_STYLES, formatNumber } from '@/extension/text/listMarkers'

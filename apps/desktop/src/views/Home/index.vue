@@ -84,7 +84,7 @@ import type { TemplateItem } from '@/utils/templateLoader'
 import { throttle } from 'lodash-es'
 import { PageSize } from "@/configs/size"
 import { useRouter } from 'vue-router'
-import { Minus as MinusIcon, Maximize2 as Maximize2Icon, Minimize2 as Minimize2Icon, X as XIcon } from 'lucide-vue-next'
+import { Minus as MinusIcon, Maximize2 as Maximize2Icon, Minimize2 as Minimize2Icon, X as XIcon } from '@lucide/vue'
 import { hasNativeWindowControls, isDesktop } from '@/platform/env'
 import { desktopWindow } from '@/platform/window'
 

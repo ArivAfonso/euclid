@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   Blend, Droplet, Maximize, Minus, Move, MoveHorizontal, PaintBucket, Palette, Route, SlidersHorizontal, Square,
   SquareDashed, SquareRoundCorner, Sun, Type,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { iconForLabel } from '../labelIcons'
 import { DropShadowIcon, LineHeightIcon, StrokeWeightIcon } from '../icons'
 

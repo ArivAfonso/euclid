@@ -32,7 +32,7 @@ import { disposeEditor, initEditor } from '@/views/Canvas/useCanvas'
 import { toast } from '@/components/ui/toast/use-toast'
 import useCanvasHotkey from '@/hooks/useCanvasHotkey'
 import useProjects from '@/hooks/useProjects'
-import { Loader2 } from 'lucide-vue-next'
+import { Loader2 } from '@lucide/vue'
 
 const fabricStore = useFabricStore()
 const mainStore = useMainStore()

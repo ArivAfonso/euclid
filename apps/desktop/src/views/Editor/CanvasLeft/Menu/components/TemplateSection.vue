@@ -60,7 +60,7 @@
 
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
-import { Loader2 } from 'lucide-vue-next'
+import { Loader2 } from '@lucide/vue'
 import { useRouter } from 'vue-router'
 
 import { Button } from '@/components/ui/button'

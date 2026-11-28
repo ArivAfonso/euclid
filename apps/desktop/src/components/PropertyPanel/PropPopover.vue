@@ -40,7 +40,7 @@
 <script lang="ts" setup>
 import type { HTMLAttributes } from 'vue'
 import { PopoverClose, type PopoverContentProps } from 'reka-ui'
-import { X } from 'lucide-vue-next'
+import { X } from '@lucide/vue'
 import { PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { ICON_BUTTON_CLASS } from './styles'

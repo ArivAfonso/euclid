@@ -342,7 +342,7 @@ import {
   Minimize2 as MinimizeIcon,
   Maximize2 as MaximizeIcon,
   Minus as MinusIcon,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import useCanvas from '@/views/Canvas/useCanvas'
 import useCanvasScale from '@/hooks/useCanvasScale'
 import useHandleElement from '@/hooks/useHandleElement'
@@ -380,7 +380,7 @@ const showSettingsModal = ref(false)
 
 // View toggle states (mirrors SettingsModal's localStorage keys)
 const autoSaveEnabled = ref(isAutosaveOn())
-const showGrid = ref(localStorage.getItem('showGrid') !== 'false')
+const showGrid = ref(localStorage.getItem('showGrid') === 'true')
 const showRulers = ref(localStorage.getItem('showRulers') !== 'false')
 const { showGuides, snapToGrid, guidesPanelOpen, setShowGuides } = useGuides()
 const { openPrintDialog, printingAvailable } = usePrintDialog()
@@ -767,7 +767,7 @@ const handleReportBug = () => {
 const handleAbout = async () => {
   const info = await getAppInfo().catch(() => undefined)
   const lines = [
-    `Euclid Canvas Editor v${info?.appVersion ?? '0.1.0'}`,
+    `Euclid Canvas Editor v${info?.appVersion ?? '0.2.0'}`,
     ...(info?.versions ?? []).map(([name, version]) => `${name}: ${version}`),
   ]
   toast({ title: 'About Euclid', description: lines.join('\n') })
@@ -1023,7 +1023,7 @@ onMounted(() => {
   stopSavingBeforeClose = desktopWindow.onCloseRequested(saveBeforeClose)
 
   autoSaveEnabled.value = isAutosaveOn()
-  showGrid.value = localStorage.getItem('showGrid') !== 'false'
+  showGrid.value = localStorage.getItem('showGrid') === 'true'
   showRulers.value = localStorage.getItem('showRulers') !== 'false'
 })
 </script>

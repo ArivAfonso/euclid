@@ -5,7 +5,7 @@ import {
   Minus, Move, MoveHorizontal, MoveVertical, PaintBucket, Palette, Play, RotateCw, Route,
   ScanLine, Scaling, Shapes, SlidersHorizontal, Sparkles, Spline, Square, SquareDashed,
   SquareRoundCorner, Sun, SwatchBook, Timer, Type, Underline, WandSparkles, Waves,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { DropShadowIcon, LetterSpacingIcon, LineHeightIcon, StrokeWeightIcon } from './icons'
 
 /**

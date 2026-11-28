@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import { Search } from "lucide-vue-next";
+import { Search } from "@lucide/vue";
 
 const searchSelect = ref<string>('1')
 </script>

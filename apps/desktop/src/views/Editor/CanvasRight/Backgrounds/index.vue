@@ -217,7 +217,7 @@ import useHistorySnapshot from "@/hooks/useHistorySnapshot";
 import GridFillControls from "./GridFillControls.vue";
 import FillTypeMenu from "./FillTypeMenu.vue";
 import { PanelSection, PropRow, PropNumber, PropSlider, PropColor, PropSelect, PropIconButton, PropPopover, AngleIcon, POPOVER_SECTION_CLASS } from "@/components/PropertyPanel";
-import { ImagePlus, Layers, Plus, Minus, SquareDashedMousePointer, ChevronDown } from 'lucide-vue-next';
+import { ImagePlus, Layers, Plus, Minus, SquareDashedMousePointer, ChevronDown } from '@lucide/vue';
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 
 const IMAGE_SIZE_OPTIONS = BackgroundFillImageMode.map((item) => ({ label: item.name, value: item.id }));

@@ -40,7 +40,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { ALargeSmall, ArrowUpDown, Bold, PaintBucket, Palette, Sigma, SquareDashed, SquareRoundCorner } from 'lucide-vue-next'
+import { ALargeSmall, ArrowUpDown, Bold, PaintBucket, Palette, Sigma, SquareDashed, SquareRoundCorner } from '@lucide/vue'
 import ColorField from '@/views/Editor/CanvasRight/Components/ColorField.vue'
 import SettingsCard from '@/components/ChartEditor/SettingsCard.vue'
 import { PropNumber, TEXT_BUTTON_CLASS, useCompactPanel } from '@/components/PropertyPanel'

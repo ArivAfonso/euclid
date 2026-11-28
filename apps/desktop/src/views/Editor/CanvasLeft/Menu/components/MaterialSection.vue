@@ -26,7 +26,7 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { Upload } from 'lucide-vue-next'
+import { Upload } from '@lucide/vue'
 
 import { HINT_CLASS, ICON_BUTTON_CLASS, PANEL_BAR_CLASS, PanelSection, PropSearch } from '@/components/PropertyPanel'
 import FileInput from '@/components/FileInput.vue'

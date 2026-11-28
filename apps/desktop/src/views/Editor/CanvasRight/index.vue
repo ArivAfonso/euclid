@@ -110,7 +110,7 @@ import {
   Download,
   Copy,
   Trash2
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import { saveAs } from '@/platform/files'
 
 const mainStore = useMainStore();

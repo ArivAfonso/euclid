@@ -1,5 +1,5 @@
 import { defineStore } from "pinia"
-import {  Point } from "fabric/fabric-impl"
+import type { Point } from "fabric"
 import { verticalLine, horizontalLine } from "@/types/elements"
 
 
@@ -30,8 +30,7 @@ export interface IFabricState {
   mouseY: number
 }
 
-export const useFabricStore = defineStore({
-  id: "fabricStore",
+export const useFabricStore = defineStore("fabricStore", {
   state: (): IFabricState => {
     return {
       wrapperRef: null,

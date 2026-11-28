@@ -12,7 +12,7 @@
   <a href="https://github.com/ArivAfonso/euclid"><img src="https://img.shields.io/github/stars/ArivAfonso/euclid?style=flat&logo=github&color=181717" alt="GitHub stars" /></a>
   <a href="https://github.com/ArivAfonso/euclid/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ArivAfonso/euclid?style=flat&color=green" alt="License" /></a>
   <br />
-  <img src="https://img.shields.io/badge/version-0.1.0-181717?style=flat&logo=github&logoColor=white" alt="Version 0.1.0" />
+  <img src="https://img.shields.io/badge/version-0.2.0-181717?style=flat&logo=github&logoColor=white" alt="Version 0.2.0" />
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat&logo=tauri&logoColor=white" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/Vue-3-42B883?style=flat&logo=vuedotjs&logoColor=white" alt="Vue 3" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -21,19 +21,25 @@
   <img src="https://img.shields.io/badge/Turborepo-EF4444?style=flat&logo=turborepo&logoColor=white" alt="Turborepo" />
 </p>
 
-Euclid is a full-featured visual editor that lets you create designs from a rich library of built-in templates, manipulate them on a canvas, and export your work — all in a fast, native desktop shell. It ships as a **monorepo** containing a desktop app (Tauri) and a serverless API (Cloudflare Workers) that powers stock-image and font search.
+Euclid is a full-featured visual editor for posters, social posts, documents and slides. Start from a library of built-in templates, edit everything on a canvas, and export to image, PDF, PowerPoint and more — all in a fast, native desktop shell. It ships as a **monorepo** containing the desktop app (Tauri 2) and a serverless API (Cloudflare Workers) that powers stock-image, icon and font search.
 
 ---
 
 ## ✨ Features
 
-- 🖼️ **Template library** — dozens of ready-made templates (weddings, business cards, food, fashion, books, and more) with live previews.
-- 🎨 **Canvas editor** — full design editing powered by **fabric.js** with selection, guides, rulers, distance guides, hover borders, history (undo/redo), and touch support.
-- 🧩 **Projects workspace** — create, organize, and reopen your designs.
-- 🔍 **Stock image & font search** — search CC0 images (Unsplash, Pixabay, Flickr) and Google Fonts via the bundled Cloudflare Workers API.
-- 🌗 **Dark / light mode** — automatic OS theme detection with a polished UI (Tailwind CSS + shadcn-style components).
-- 🔄 **Auto-updates** — background update checks with in-app download & restart prompts (via the Tauri updater + signed GitHub releases).
-- 📤 **Export** — PNG, JPG, WebP, TIFF, SVG, PDF (searchable text, clickable links, print mode with bleed and crop marks), editable PowerPoint, and JSON.
+- 🖼️ **Template library** — 39 ready-made templates (posters, social posts, book covers, invitations, menus, and more) with live previews.
+- 🗂️ **Projects workspace** — create, search, organize into folders, bulk-import, and reopen your designs in a grid or list view. Projects autosave locally.
+- 🎨 **Canvas editor** — powered by **fabric.js**: selection and multi-select, layers panel, alignment tools, rulers, guides and grid with snapping, distance guides, hover borders, and touch support.
+- 🔤 **Text** — a rich text box with links, arc, curved, vertical and hollow text, warp effects, and a font picker with previews, favorites, custom fonts and system fonts.
+- 🧩 **Shapes and paths** — rectangles, ellipses, polygons, lines with arrowheads, editable polylines and Bézier curves, and reference lines.
+- 🌈 **Fills** — solid colors plus linear, radial and conic gradients you adjust right on the canvas.
+- 📊 **Charts and tables** — 22 chart types (bar, line, combo, pie, scatter, bubble, radar, funnel, treemap, heatmap, waterfall, histogram, box plot, candlestick, dumbbell, bullet, gauge, pictogram, Sankey, chord, sunburst and parallel coordinates) built in a data grid you can paste into, plus styled tables.
+- 🧮 **Math, QR codes and barcodes** — LaTeX formulas (KaTeX), custom-styled QR codes, and barcodes.
+- 📷 **Images** — crop to a free shape or a shape mask, image effects (shadow, stroke, masks), animated GIFs, and warp.
+- 🔍 **Stock search** — CC0 images (Unsplash, Pixabay, Flickr) and Iconify icons through the bundled Cloudflare Workers API.
+- 🌗 **Dark / light mode** — follows your OS theme or your own choice.
+- 📤 **Export** — PNG, JPG, WebP, TIFF, SVG, PDF (searchable text, clickable links, print mode with bleed and crop marks), editable PowerPoint, and JSON. Also a print dialog and a presentation mode.
+- 🔄 **Auto-updates** — background update checks with in-app download and restart prompts (Tauri updater + signed GitHub releases).
 - 🖥️ **Cross-platform** — Windows (NSIS), macOS (DMG), and Linux (AppImage) installers.
 
 ---
@@ -42,41 +48,45 @@ Euclid is a full-featured visual editor that lets you create designs from a rich
 
 ### Projects
 
-<!-- Add screenshot: apps/desktop/public/img/previews/home.png -->
 <p align="center">
-  <img src="docs/projects.png" alt="Euclid Projects" width="720" />
+  <img src="docs/projects.png" alt="Euclid Projects page showing saved designs as thumbnails" width="720" />
 </p>
 
 ### Canvas Editor
 
-<!-- Add screenshot: apps/desktop/public/img/previews/editor.png -->
+Select anything to get a floating toolbar on the canvas and a full property panel on the right.
+
 <p align="center">
-  <img src="docs/editor.png" alt="Euclid Editor" width="720" />
+  <img src="docs/editor.png" alt="Euclid editor with a text layer selected, showing the floating toolbar and the typography properties" width="720" />
 </p>
 
-### Workspace Controls
+### Templates
 
-<!-- Add screenshot: apps/desktop/public/img/previews/projects.png -->
 <p align="center">
-  <img src="docs/controls.png" alt="Euclid Workplace Controls" width="720" />
+  <img src="docs/templates.png" alt="Euclid template gallery open beside a design" width="720" />
+</p>
+
+### Light Mode
+
+<p align="center">
+  <img src="docs/editor-light.png" alt="Euclid editor in light mode with an image selected, showing crop, effects and warp options" width="720" />
 </p>
 
 ---
 
 ## 🧱 Tech Stack
 
-| Layer      | Technology                                                        |
-| ---------- | ----------------------------------------------------------------- |
-| Desktop    | Tauri 2 (Rust), WebView2 / WebKit, tauri-plugin-updater           |
-| Frontend   | Vue 3, TypeScript, Vue Router, Pinia                              |
-| Canvas     | fabric.js                                                         |
-| Styling    | Tailwind CSS, SCSS, shadcn-style Vue components                   |
-| Backend    | Cloudflare Workers, Hono, chanfana, zod                           |
-| Tooling    | Turborepo, npm workspaces, ESLint                                 |
-| Testing    | Vitest, Vue Test Utils, Playwright (Chromium, WebKit, Tauri)      |
+| Layer      | Technology                                                                 |
+| ---------- | -------------------------------------------------------------------------- |
+| Desktop    | Tauri 2 (Rust), WebView2 / WebKit, tauri-plugin-updater                    |
+| Frontend   | Vue 3, TypeScript, Vue Router, Pinia, Vite                                 |
+| Canvas     | fabric.js 7, Apache ECharts (charts), KaTeX (math)                         |
+| Styling    | Tailwind CSS, SCSS, shadcn-style components on reka-ui                     |
+| Backend    | Cloudflare Workers, Hono, chanfana, zod                                    |
+| Tooling    | Turborepo, npm workspaces                                                  |
+| Testing    | Vitest, Vue Test Utils, Playwright (Chromium, WebKit, Tauri)               |
 
 Unit tests run with `npm run test`; the browser suite with `npm run test:e2e` (and `test:e2e:webkit`); the desktop smoke test, which builds the app and drives it over WebView2's DevTools port, with `npm run test:e2e:tauri` (Windows).
-
 
 ---
 
@@ -84,8 +94,8 @@ Unit tests run with `npm run test`; the browser suite with `npm run test:e2e` (a
 
 ### Prerequisites
 
-- **Node.js** `>= 18.0.0` (the repo pins `18.19.0` via Volta)
-- **npm** `>= 8.0.0`
+- **Node.js** `22.22+`, `24.15+` or `26+` (the repo pins `26.13.1` via Volta)
+- **npm** `>= 10`
 - **Git**
 - **Rust** (stable, via [rustup](https://rustup.rs)) for the desktop app
 - Platform tools for Tauri: on **Windows**, Visual Studio Build Tools with C++ and the WebView2 runtime (preinstalled on Windows 11); on **Linux**, `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`; on **macOS**, the Xcode command line tools
@@ -100,17 +110,18 @@ npm install
 
 ### 2. Configure the API (optional)
 
-The desktop app talks to the Cloudflare Workers API for stock images and fonts. Copy the example env file and point it at your deployed worker (or use the local dev server):
+The desktop app talks to the Cloudflare Workers API (`apps/server`) for stock image and icon search. In development it uses a local `wrangler dev` on `http://localhost:8787` unless you point it at a deployed worker:
 
 ```bash
 cd apps/desktop
-copy .env.example .env
+cp .env.example .env   # on Windows: copy .env.example .env
 ```
 
 ```env
-VITE_CF_WORKERS_API=https://stock-image-api.your-domain.workers.dev
-# VITE_CF_WORKERS_API=http://localhost:8787   # for local dev
+VITE_CF_WORKERS_API=https://euclid-api.example.com
 ```
+
+Release builds have no fallback: set `VITE_CF_WORKERS_API` to the worker's `https://` URL, or stock search is unavailable. The release workflow fails without it.
 
 ### 3. Run in development
 
@@ -160,6 +171,8 @@ cd apps/server
 npm run dev       # local dev (wrangler)
 npm run deploy    # deploy to Cloudflare
 ```
+
+See [`apps/server/README.md`](apps/server/README.md) for the API keys, the rate limit and caching, and deploying it on a custom domain.
 
 ---
 
@@ -230,8 +243,19 @@ Updates are signed with the project's updater key and refused if the signature d
 
 ## 🧪 Useful Scripts
 
-| Command                  | Description                                  |
-| ------------------------ | -------------------------------------------- |
+| Command                    | Description                                              |
+| -------------------------- | -------------------------------------------------------- |
+| `npm run dev`              | Run all workspaces in dev mode                           |
+| `npm run dev:desktop`      | Run the desktop app only                                 |
+| `npm run dev:server`       | Run the API server only                                  |
+| `npm run dev:with-server`  | Run the desktop app and the API server together          |
+| `npm run build`            | Build all workspaces                                     |
+| `npm run build:desktop`    | Build the desktop app + installer                        |
+| `npm run test`             | Run the unit and component tests (Vitest)                |
+| `npm run test:e2e`         | Run the browser end-to-end tests (Playwright, Chromium)  |
+| `npm run test:e2e:webkit`  | Run the same tests in WebKit                             |
+
+------------------------ | -------------------------------------------- |
 | `npm run dev`            | Run all workspaces in dev mode               |
 | `npm run dev:desktop`    | Run the desktop app only                     |
 | `npm run dev:server`     | Run the API server only                      |

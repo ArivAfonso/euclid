@@ -53,9 +53,8 @@ const router = createRouter({
   scrollBehavior: () => ({ left: 0, top: 0 }),
 });
 
-router.beforeResolve((to: any, from: any, next: any) => {
+router.beforeResolve((to: any) => {
   window.document.title = to.meta.title
-  next()
 })
 
 /**

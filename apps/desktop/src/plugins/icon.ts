@@ -1,4 +1,4 @@
-// Lucide Vue Next Icons
+// Lucide icons (@lucide/vue)
 // https://lucide.dev/icons/
 
 import { App } from 'vue'
@@ -56,7 +56,6 @@ import {
   Link2,
   BringToFront as BringToFrontOne,
   SendToBack as SentToBack,
-  Github,
   PieChart,
   BarChart3,
   BarChart4,
@@ -187,7 +186,7 @@ import {
   LayoutList as ViewList,
   Sigma,
   Frame
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 export const icons = {
   IconPlayOne: Play,
@@ -242,7 +241,6 @@ export const icons = {
   IconConnection: Link2,
   IconBringToFrontOne: BringToFrontOne,
   IconSentToBack: SentToBack,
-  IconGithub: Github,
   IconChartProportion: PieChart,
   IconChartHistogram: BarChart3,
   IconChartHistogramOne: BarChart4,

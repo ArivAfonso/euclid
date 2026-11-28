@@ -86,7 +86,7 @@ import {
   Crop,
   Hand,
   SquareDashed
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 const mainStore = useMainStore()
 const { poolShow } = storeToRefs(mainStore)

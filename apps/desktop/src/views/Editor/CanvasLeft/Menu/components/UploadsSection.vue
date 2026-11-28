@@ -66,7 +66,7 @@
 
 <script lang="ts" setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
-import { Upload, Plus, Trash2, X, ImageIcon } from 'lucide-vue-next'
+import { Upload, Plus, Trash2, X, ImageIcon } from '@lucide/vue'
 
 import { HINT_CLASS, ICON_BUTTON_CLASS, PANEL_BAR_CLASS, RED_BUTTON_CLASS, THUMB_CLASS } from '@/components/PropertyPanel'
 import { cn } from '@/lib/utils'

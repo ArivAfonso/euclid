@@ -46,7 +46,7 @@ import {
   PanelSection, PropRow, PropNumber, PropColor, PropIconButton, StrokeWeightIcon,
   JoinMiterIcon, JoinRoundIcon, JoinBevelIcon,
 } from '@/components/PropertyPanel'
-import { Minus, Plus } from 'lucide-vue-next'
+import { Minus, Plus } from '@lucide/vue'
 
 defineProps<{ hasStroke?: boolean }>()
 

@@ -64,7 +64,7 @@ export class WheelScroll extends Disposable {
 
         const A = new Point(24, 24)
         const B = new Point(this.canvas.width, this.canvas.height).subtract(A)
-        const [pos, distance] = this.judgePosition(event.absolutePointer, A, B)
+        const [pos, distance] = this.judgePosition(event.scenePoint, A, B)
         if (pos === 0) return
 
         let deltaPoint = new Point()

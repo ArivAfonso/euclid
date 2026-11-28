@@ -44,7 +44,6 @@ import LayerSection from './components/LayerSection.vue'
 import CodeSection from './components/CodeSection.vue'
 import PagesSection from './components/PagesSection.vue'
 import UploadsSection from './components/UploadsSection.vue'
-import AdminSection from './components/AdminSection.vue'
 import TableSection from './components/TableSection.vue'
 
 const mainStore = useMainStore()
@@ -61,7 +60,6 @@ const leftMap: Record<string, any> = {
   'layer': LayerSection,
   'pages': PagesSection,
   'uploads': UploadsSection,
-  'admin': AdminSection,
   'table': TableSection,
 }
 const currentComponent = computed(() => {

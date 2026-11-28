@@ -255,7 +255,8 @@ export declare module 'fabric' {
 
   export declare interface GroupProps extends FabricObjectProps, GroupOwnProps { }
 
-  export declare class Control extends FabricControl {
+  // Merge into fabric's Control class (a `class` here would hide its constructor)
+  export declare interface Control {
     pointIndex?: number
   }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "euclid"
-version = "0.1.0"
+version = "0.2.0"
 description = "Euclid desktop app"
 authors = ["Euclid"]
 license = ""
@@ -22,13 +22,13 @@ name = "euclid_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.4", features = [] }
+tauri-build = { version = "2.7.6", features = [] }
 
 [dependencies]
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.12.5", features = [] }
+tauri = { version = "2.12.7", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2.8.4"
 tauri-plugin-updater = "2.14.1"
@@ -36,7 +36,7 @@ tauri-plugin-opener = "2.7.3"
 tauri-plugin-process = "2.4.0"
 percent-encoding = "2"
 # Finds installed font files by family name (system_font_file)
-fontdb = "0.23"
+fontdb = "0.24"
 
 # Used to reach WebView2's settings directly (browser accelerator keys).
 # Keep these on the same versions Tauri's wry uses, or the COM types won't match.

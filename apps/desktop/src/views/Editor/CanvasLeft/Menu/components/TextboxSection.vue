@@ -74,7 +74,7 @@
 
 <script lang="ts" setup>
 import { computed, ref, onMounted } from 'vue'
-import { MoveDown, MoveRight } from 'lucide-vue-next'
+import { MoveDown, MoveRight } from '@lucide/vue'
 
 import { Switch } from '@/components/ui/switch'
 import {

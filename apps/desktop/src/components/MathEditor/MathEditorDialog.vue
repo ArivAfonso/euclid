@@ -157,7 +157,7 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { AlertCircle, Eraser, Redo2, Undo2 } from 'lucide-vue-next'
+import { AlertCircle, Eraser, Redo2, Undo2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'

@@ -51,7 +51,7 @@ import { useTemplatesStore } from '@/store'
 import { Template } from "@/types/canvas"
 import { getImageDataURL, getImageText } from '@/utils/image'
 import useCanvas from '@/views/Canvas/useCanvas'
-import { UploadCloud } from 'lucide-vue-next'
+import { UploadCloud } from '@lucide/vue'
 import { Object as FabricObject, Image, loadSVGFromString } from 'fabric'
 import { nanoid } from 'nanoid'
 import { ref, watch } from 'vue'

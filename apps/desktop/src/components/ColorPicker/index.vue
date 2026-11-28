@@ -89,7 +89,7 @@ import Saturation from './Saturation.vue'
 import EditableInput from './EditableInput.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Pipette } from 'lucide-vue-next'
+import { Pipette } from '@lucide/vue'
 
 import { toast } from '@/components/ui/toast/use-toast'
 

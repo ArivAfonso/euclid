@@ -430,9 +430,8 @@ import useProjects, { SavedProject, ProjectFolder } from '@/hooks/useProjects'
 import { useMainStore, useTemplatesStore, useOnboardingStore } from '@/store'
 import { toast } from '@/components/ui/toast/use-toast'
 import OnboardingTour from '@/components/OnboardingTour.vue'
-import axios from 'axios'
 
-const CF_WORKERS_API = import.meta.env.VITE_CF_WORKERS_API || 'https://stock-image-api.your-domain.workers.dev'
+import { ensureCrossOriginImages } from '@/utils/projectImport'
 
 // shadcn/ui components
 import { Button } from '@/components/ui/button'
@@ -449,7 +448,7 @@ import {
 } from '@/components/ui/dialog'
 
 // icons
-import { Type, FileText, Upload, Palette } from 'lucide-vue-next'
+import { Type, FileText, Upload, Palette } from '@lucide/vue'
 
 const router = useRouter()
 const mainStore = useMainStore()
@@ -680,37 +679,12 @@ const handleFileImport = (event: Event) => {
   reader.onload = async (e) => {
     try {
       const json = JSON.parse(e.target?.result as string)
-      
-      // Process via server to fix CORS issues
-      toast({ title: 'Processing', description: 'Converting resources to Base64...' })
-      try {
-        const response = await axios.post(`${CF_WORKERS_API}/api/utils/import-json`, json)
-        importedJson.value = response.data
-        toast({ title: 'Success', description: 'JSON file imported and processed successfully' })
-      } catch (serverError) {
-        console.error('Server processing failed, falling back to local', serverError)
-        importedJson.value = json
-        
-        // Fallback: Ensure crossOrigin is set to anonymous for all images in local JSON
-        const ensureCrossOrigin = (obj: any) => {
-          if (!obj || typeof obj !== 'object') return
-          if (Array.isArray(obj)) {
-            obj.forEach(ensureCrossOrigin)
-            return
-          }
-          // Handle both lowercase 'image' and capitalized 'Image'
-          if ((obj.type === 'image' || obj.type === 'Image') && obj.src && typeof obj.src === 'string' && obj.src.startsWith('http')) {
-            obj.crossOrigin = 'anonymous'
-          }
-          Object.keys(obj).forEach(key => {
-            if (typeof obj[key] === 'object') ensureCrossOrigin(obj[key])
-          })
-        }
-        ensureCrossOrigin(importedJson.value)
-        
-        toast({ title: 'Warning', description: 'Server processing failed. Some images might not load due to CORS.', variant: 'destructive' })
-      }
-      
+
+      // Remote images load with CORS, so they can't taint the canvas
+      ensureCrossOriginImages(json)
+      importedJson.value = json
+      toast({ title: 'Success', description: 'JSON file imported' })
+
       // Auto-fill name if available
       if (json.name && !newProjectName.value) {
         newProjectName.value = json.name

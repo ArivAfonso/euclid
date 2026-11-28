@@ -139,7 +139,7 @@ import {
   AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
   ArrowUpToLine, ArrowDownToLine, ChevronUp, ChevronDown,
   RotateCw, RotateCcw, FlipHorizontal2, FlipVertical2, Link2, Unlink2,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 const templatesStore = useTemplatesStore();
 const { alignElement, layerElement } = useHandleTool();

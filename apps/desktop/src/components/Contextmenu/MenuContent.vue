@@ -112,7 +112,7 @@ import {
   Play,
   Globe,
   GlobeLock,
-} from "lucide-vue-next"
+} from "@lucide/vue"
 
 const iconMap: Record<string, any> = {
   Scissors,

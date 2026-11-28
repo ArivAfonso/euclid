@@ -120,7 +120,7 @@ import useHistorySnapshot from "@/hooks/useHistorySnapshot";
 import useCanvasScale from '@/hooks/useCanvasScale'
 
 import { PanelSection, PropRow, PropField, PropNumber, PropSlider, PropSelect, PropIconButton } from "@/components/PropertyPanel";
-import { Link2, Scissors, ShieldCheck, SquareRoundCorner, Unlink2 } from 'lucide-vue-next';
+import { Link2, Scissors, ShieldCheck, SquareRoundCorner, Unlink2 } from '@lucide/vue';
 import { CANVAS_SIZES } from '@/configs/canvasSizes';
 
 const UNIT_OPTIONS = DesignUnitMode.map((item) => ({ label: item.name, value: item.id }));

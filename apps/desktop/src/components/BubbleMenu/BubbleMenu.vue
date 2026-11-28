@@ -69,7 +69,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { FabricObject } from 'fabric'
-import { Check } from 'lucide-vue-next'
+import { Check } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import {

@@ -137,7 +137,7 @@ import {
   PropField, PropNumber, PropRow, TEXT_BUTTON_CLASS, TILE_CLASS,
 } from '@/components/PropertyPanel'
 import { cn } from '@/lib/utils'
-import { ArrowLeft, Rows3, Columns3, Plus, CalendarDays, Scale, Wallet } from 'lucide-vue-next'
+import { ArrowLeft, Rows3, Columns3, Plus, CalendarDays, Scale, Wallet } from '@lucide/vue'
 import { TablePresets, getTablePreset, DefaultTablePreset } from '@/configs/table'
 import useHandleCreate from '@/hooks/useHandleCreate'
 import { useMainStore } from '@/store'

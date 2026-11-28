@@ -1,142 +1,116 @@
-# Stock Image API - Cloudflare Workers
+# Euclid API (Cloudflare Worker)
 
-A Cloudflare Worker API that searches and retrieves CC0/free stock images from Unsplash, Pixabay, and Flickr, plus Google Fonts. Built with OpenAPI 3.1 using [chanfana](https://github.com/cloudflare/chanfana) and [Hono](https://github.com/honojs/hono).
+The Worker behind the Euclid app's stock image and icon search. It keeps the
+upstream API keys off users' machines and answers two read-only searches.
+Built with [Hono](https://github.com/honojs/hono) and
+[chanfana](https://github.com/cloudflare/chanfana).
 
-## Features
+## Endpoints
 
-- 🔍 Search stock images across multiple platforms
-- 📸 Support for Unsplash, Pixabay, and Flickr (CC0 only)
-- 🎨 Google Fonts integration with caching
-- 🔑 API key validation and graceful fallbacks
-- 📋 OpenAPI 3.1 compliant with auto-generated documentation
-- ⚡ Fast serverless deployment on Cloudflare Workers
-- 💾 Built-in caching for improved performance
+| Endpoint | Parameters |
+| --- | --- |
+| `GET /api/images/search` | `query` (1–100 characters), `page` (1–50), `per_page` (10–30), `sources` (repeat it: `sources=unsplash&sources=pixabay`; any of `unsplash`, `pixabay`, `flickr`, `iconify`) |
+| `GET /api/icons/search` | `query` (1–100 characters), `page` (1–10), `per_page` (1–64) |
 
-## API Endpoints
+Both return `{ success, result: { images | icons, total, page, per_page, has_more } }`.
+Page with `has_more`: `total` only sums what the upstream APIs report. Every
+other path is a 404. Invalid or unknown parameters get a 400.
 
-### Image Search
+## How it's protected
 
-- `GET /api/images/search` - Search for stock images
-  - Query parameters: `query`, `page`, `per_page`, `sources`
-  - Returns aggregated results from enabled sources
+The app ships to users' machines, so it can't hold a secret that proves a
+request came from it. Instead, each request is cheap, bounded and not worth
+abusing:
 
-### Image Details
+- **No proxying.** The Worker only calls Unsplash, Pixabay, Flickr and Iconify,
+  with URLs it builds itself, and returns metadata, never file contents. Image
+  URLs it passes on are `https://` only.
+- **Bounded input.** Search text, page numbers and page sizes have limits, and
+  unknown parameters are rejected.
+- **Rate limit.** 60 requests a minute per IPv4 address or IPv6 /64, through
+  the `RATE_LIMITER` binding in `wrangler.jsonc`. Over the limit gets a 429
+  with `Retry-After`.
+- **Caching.** Results are cached for an hour (and 10 minutes in the app's
+  webview), so repeat searches don't reach the upstream APIs or use their
+  quotas. A response is only cached when every source answered.
+- **CORS** only allows the Euclid app's origins (`tauri://localhost`,
+  `http://tauri.localhost`, `https://tauri.localhost`, and `localhost:5174`
+  for development), so other websites can't use their visitors' browsers to
+  call it.
+- **Timeouts.** An upstream API gets 8 seconds to answer.
 
-- `GET /api/images/{imageId}` - Get detailed information about a specific image
-  - Returns full image metadata including license info
+### Deploy it on a custom domain
 
-## Setup & Installation
+Two of these protections need the Worker on a domain in your Cloudflare
+account rather than on `workers.dev`:
 
-### 1. Clone and Install
+- The Cache API does nothing on `workers.dev`, so every search reaches the
+  upstream APIs.
+- WAF rate limiting rules, which stop abusive traffic before it runs (and
+  bills) the Worker, only apply to a zone.
+
+Add a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+(for example `api.your-domain.com`), set `"workers_dev": false` in
+`wrangler.jsonc`, and add a rate limiting rule for `/api/*`. Also set up
+[billing notifications](https://developers.cloudflare.com/billing/manage/billing-notifications/)
+so unusual usage doesn't go unnoticed.
+
+## Setup
 
 ```bash
-git clone <your-repo>
-cd <your-repo>
 npm install
+cp .env.example .dev.vars   # on Windows: copy .env.example .dev.vars
 ```
 
-### 2. Configure API Keys
-
-Copy the example environment file and add your API keys:
-
-```bash
-copy .env.example .env
-```
-
-Edit `.env` and add your API keys:
+Put your keys in `.dev.vars` (git-ignored). A source without a key is skipped.
 
 ```env
-UNSPLASH_ACCESS_KEY=your_unsplash_access_key_here
-PIXABAY_API_KEY=your_pixabay_api_key_here
-FLICKR_API_KEY=your_flickr_api_key_here
-GOOGLE_FONTS_API_KEY=your_google_fonts_api_key_here
+UNSPLASH_ACCESS_KEY=...
+PIXABAY_API_KEY=...
+FLICKR_API_KEY=...
 ```
 
-### 3. Get API Keys (Free)
+Free keys: [Unsplash](https://unsplash.com/developers),
+[Pixabay](https://pixabay.com/api/docs/),
+[Flickr](https://www.flickr.com/services/api/). Iconify needs no key.
 
-- **Unsplash**: [https://unsplash.com/developers](https://unsplash.com/developers)
-- **Pixabay**: [https://pixabay.com/api/docs/](https://pixabay.com/api/docs/)
-- **Flickr**: [https://www.flickr.com/services/api/](https://www.flickr.com/services/api/)
-
-## Running Locally
-
-### Development Server
+## Running locally
 
 ```bash
 npm run dev
-# or
-wrangler dev
+curl "http://localhost:8787/api/icons/search?query=home"
+curl "http://localhost:8787/api/images/search?query=nature&sources=unsplash&sources=pixabay"
 ```
 
-The API will be available at `http://localhost:8787/`
+`wrangler dev` simulates the rate limiter and the cache locally.
 
-### View API Documentation
-
-Open `http://localhost:8787/` in your browser to see the interactive Swagger UI where you can test all endpoints.
-
-### Test the API
+## Deploying
 
 ```bash
-# Search for nature images
-curl "http://localhost:8787/api/images/search?query=nature&per_page=10"
-
-# Get details for a specific image
-curl "http://localhost:8787/api/images/unsplash-abc123"
-```
-
-## Deployment
-
-### Deploy to Cloudflare Workers
-
-1. Login to Cloudflare:
-
-```bash
-wrangler login
-```
-
-2. Set environment variables:
-
-```bash
-wrangler secret put UNSPLASH_ACCESS_KEY
-wrangler secret put PIXABAY_API_KEY
-wrangler secret put FLICKR_API_KEY
-```
-
-3. Deploy:
-
-```bash
+npx wrangler secret put UNSPLASH_ACCESS_KEY
+npx wrangler secret put PIXABAY_API_KEY
+npx wrangler secret put FLICKR_API_KEY
 npm run deploy
-# or
-wrangler deploy
 ```
 
-## Project Structure
+Then set the app's `VITE_CF_WORKERS_API` repository variable to the Worker's
+`https://` URL; the release workflow fails without it.
+
+## Project structure
 
 ```
 src/
-├── index.ts              # Main router and OpenAPI setup
-├── types.ts              # TypeScript types and Zod schemas
+├── index.ts            # Routes, CORS, rate limit, cache
+├── middleware.ts       # The CORS allowlist, rate limiter and edge cache
+├── sources.ts          # The Unsplash, Pixabay, Flickr and Iconify searches
+├── types.ts            # Parameter and result schemas
 └── endpoints/
-    ├── imageSearch.ts    # Image search endpoint
-    ├── imageDetails.ts   # Image details endpoint
-    └── task*.ts          # Example task endpoints
+    ├── imageSearch.ts  # GET /api/images/search
+    └── iconSearch.ts   # GET /api/icons/search
 ```
 
-## API Key Validation
+## Licenses
 
-The API gracefully handles missing API keys:
-
-- If an API key is missing, that service is skipped
-- Warnings are logged to help with debugging
-- Other services continue to work normally
-- No errors are thrown to the client
-
-## License & Usage
-
-This API only returns CC0 (Creative Commons Zero) and free-to-use images:
-
-- **Unsplash**: Unsplash License (free for commercial use)
-- **Pixabay**: CC0 Public Domain
-- **Flickr**: CC0 Public Domain only
-
-Always verify license information before using images in production.
+Results are limited to free-to-use images: the Unsplash License, the Pixabay
+License, and Flickr photos marked CC0 or Public Domain. Check an image's
+license before using it in production.

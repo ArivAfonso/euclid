@@ -184,7 +184,7 @@ import {
   SEGMENTED_CLASS, SEGMENT_CLASS, POPOVER_SECTION_CLASS,
 } from "@/components/PropertyPanel";
 import ColorPicker from "@/components/ColorPicker/index.vue";
-import { Grid3x3, Image as ImageIcon, ImagePlus, Plus } from "lucide-vue-next";
+import { Grid3x3, Image as ImageIcon, ImagePlus, Plus } from "@lucide/vue";
 import useRichText from "@/hooks/useRichText";
 import {
   EFFECT_FILL, supportsPaintLayer, isPaintHidden, hiddenPaint, hidePaint, showPaint, dropHiddenPaint,

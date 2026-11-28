@@ -5,7 +5,7 @@ import {
   WorkSpaceSafeType, 
 } from "@/configs/canvas"
 import { CanvasElement } from "@/types/canvas"
-import { Canvas } from "fabric/fabric-impl"
+import type { Canvas } from "fabric"
 
 export default () => {
   const setZindex = (canvas: Canvas) => {

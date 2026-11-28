@@ -251,7 +251,7 @@ import { computed } from 'vue'
 import {
   Braces, Contrast, Copy, Crop, Download, FileImage, FileText, Files, FolderArchive, Gauge, Grid3x3, Lock, Minimize2,
   PaintBucket, Palette, Printer, SquareDashed, Type, User,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import {

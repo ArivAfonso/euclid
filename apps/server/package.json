@@ -10,16 +10,12 @@
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
-    "chanfana": "^2.6.3",
-    "hono": "^4.6.20",
-    "zod": "^3.24.1"
+    "chanfana": "^3.7.0",
+    "hono": "^4.13.22",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@euclid/typescript-config": "*",
-    "@euclid/eslint-config": "*",
-    "@types/node": "22.13.0",
-    "@types/service-worker-mock": "^2.0.4",
-    "typescript": "^5.8.3",
-    "wrangler": "^4.24.4"
+    "typescript": "^7.0.2",
+    "wrangler": "^4.168.0"
   }
 }

@@ -215,7 +215,7 @@
           <Label class="text-xs font-medium">Snap to guides</Label>
           <p class="text-[10px] text-muted-foreground">Edges and centers snap while moving</p>
         </div>
-        <Switch :checked="snapToGuides" @update:checked="setSnapToGuides" />
+        <Switch :checked="snapToGuides" :class="SMALL_SWITCH_CLASS" @update:checked="setSnapToGuides" />
       </div>
     </div>
   </FloatingDialog>
@@ -224,12 +224,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Eye, EyeOff, Lock, LockOpen, Plus, Trash2, X } from 'lucide-vue-next'
+import { Eye, EyeOff, Lock, LockOpen, Plus, Trash2, X } from '@lucide/vue'
 import FloatingDialog from '@/components/ui/floating-dialog/FloatingDialog.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { SMALL_SWITCH_CLASS } from '@/components/PropertyPanel'
 import { toast } from '@/components/ui/toast'
 import { useMainStore } from '@/store'
 import { DesignUnitMode } from '@/configs/background'

@@ -150,7 +150,7 @@ import {
 import {
   Plus, Folder, FolderOpen, FolderPlus,
   Pencil, Trash2, Palette, FileText, Home, Folder as FolderIcon
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 const props = defineProps<{
   subfolders: ProjectFolder[]

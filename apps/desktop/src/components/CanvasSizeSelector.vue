@@ -171,7 +171,7 @@ import { ref, computed } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Monitor, Smartphone, FileImage, Plus, Check } from 'lucide-vue-next'
+import { Monitor, Smartphone, FileImage, Plus, Check } from '@lucide/vue'
 import { CANVAS_SIZES, type CanvasSize } from '@/configs/canvasSizes'
 
 interface Props {

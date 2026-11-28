@@ -67,13 +67,13 @@ export default ({ command, mode }: ConfigEnv): UserConfigExport => {
       },
       preprocessorOptions: {
         scss: {
-          additionalData: `@import "src/assets/style/variable.scss";@import "src/assets/style/mixin.scss";`,
+          additionalData: `@use "@/assets/style/variable.scss" as *;@use "@/assets/style/mixin.scss" as *;`,
         },
       },
     },
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "src"),
+        "@": path.resolve(import.meta.dirname, "src"),
       },
       extensions: [".js", ".ts", ".jsx", ".tsx", ".vue", ".json"],
     },
@@ -81,7 +81,7 @@ export default ({ command, mode }: ConfigEnv): UserConfigExport => {
       // Desktop: WebView2 is evergreen Chromium; macOS/Linux use WebKit
       // (Tauri's recommended floors). The web build keeps its old target.
       target: isTauri ? (tauriPlatform === 'windows' ? 'chrome105' : 'safari13') : "es2015",
-      outDir: path.resolve(__dirname, "dist"),
+      outDir: path.resolve(import.meta.dirname, "dist"),
       minify: "terser",
       terserOptions: {
         compress: {
@@ -95,21 +95,18 @@ export default ({ command, mode }: ConfigEnv): UserConfigExport => {
       // Enable sourcemaps for production debugging (desktop: debug builds only,
       // since the bundle is embedded in the executable)
       sourcemap: isTauri ? tauriDebug : true,
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          // chunkFileNames: 'js/[name]-[hash].js', 
-          // entryFileNames: 'js/[name]-[hash].js',  
-          // assetFileNames: '[ext]/[name]-[hash].[ext]', 
-          manualChunks: {
-            vue: ['vue'],
-            fabric: ['fabric'],
-            'lodash-es': ['lodash-es'],
-            'opentype.js': ['opentype.js'],
-            'clipper-lib': ['clipper-lib']
+          // Large libraries get their own chunks
+          codeSplitting: {
+            groups: [
+              { name: 'vue', test: /[\\/]node_modules[\\/]@?vue[\\/]/ },
+              { name: 'fabric', test: /[\\/]node_modules[\\/]fabric[\\/]/ },
+              { name: 'lodash-es', test: /[\\/]node_modules[\\/]lodash-es[\\/]/ },
+              { name: 'opentype.js', test: /[\\/]node_modules[\\/]opentype\.js[\\/]/ },
+              { name: 'clipper-lib', test: /[\\/]node_modules[\\/]clipper-lib[\\/]/ },
+            ],
           },
-          // manualChunks(id, any): string {
-          //   return id
-          // }
         }
       }
     },

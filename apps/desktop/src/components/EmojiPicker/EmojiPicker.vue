@@ -120,7 +120,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { Search } from 'lucide-vue-next'
+import { Search } from '@lucide/vue'
 import { searchEmoji, getRecentEmojis, clearRecentEmojis } from '@/lib/emoji/emojiSearch'
 import {
   EMOJI_CATEGORIES,

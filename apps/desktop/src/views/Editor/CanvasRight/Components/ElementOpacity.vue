@@ -100,7 +100,7 @@
 <script lang="ts" setup>
 import { computed, defineComponent, h, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Droplet, Eye, EyeOff } from 'lucide-vue-next'
+import { Droplet, Eye, EyeOff } from '@lucide/vue'
 import { useMainStore, useTemplatesStore } from '@/store'
 import { BlendModes } from '@/configs/images'
 import useCanvas from '@/views/Canvas/useCanvas'

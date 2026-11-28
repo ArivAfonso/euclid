@@ -1,62 +1,40 @@
 import { fromHono } from "chanfana";
 import { Hono } from "hono";
-import { TaskCreate } from "./endpoints/taskCreate";
-import { TaskDelete } from "./endpoints/taskDelete";
-import { TaskFetch } from "./endpoints/taskFetch";
-import { TaskList } from "./endpoints/taskList";
-import { ImageSearch } from "./endpoints/imageSearch";
-import { ImageDetails } from "./endpoints/imageDetails";
+import { HTTPException } from "hono/http-exception";
 import { IconSearch } from "./endpoints/iconSearch";
-import { IconDetails } from "./endpoints/iconDetails";
-import { FontAll } from "./endpoints/fontAll";
-import { FontDetails } from "./endpoints/fontDetails";
-import { AnimationSearch } from "./endpoints/animationSearch";
-import { AnimationAll } from "./endpoints/animationAll";
-import { AnimationDetails } from "./endpoints/animationDetails";
-import { JsonImport } from "./endpoints/jsonImport";
-import { PixeliedImport } from "./endpoints/pixeliedImport";
-import { cors } from "hono/cors";
+import { ImageSearch } from "./endpoints/imageSearch";
+import { appCors, edgeCache, NOT_CACHEABLE, rateLimit } from "./middleware";
 
-// Start a Hono app
+// The API only serves the Euclid app: two read-only searches, no proxying.
+// CORS answers first (including preflights), then the rate limit, then the
+// cache, so cached responses still count against a client's limit.
 const app = new Hono<{ Bindings: Env }>();
 
-// Enable CORS for all origins
-app.use("*", cors());
+app.use("/api/*", appCors);
+app.use("/api/*", rateLimit);
+app.use("/api/*", edgeCache);
 
-// Setup OpenAPI registry
+// No Swagger UI or OpenAPI document: nothing public to browse
 const openapi = fromHono(app, {
-  docs_url: "/",
+  docs_url: null,
+  redoc_url: null,
+  openapi_url: null,
 });
 
-// Register OpenAPI endpoints
-openapi.get("/api/tasks", TaskList);
-openapi.post("/api/tasks", TaskCreate);
-openapi.get("/api/tasks/:taskSlug", TaskFetch);
-openapi.delete("/api/tasks/:taskSlug", TaskDelete);
-
-// Image endpoints
 openapi.get("/api/images/search", ImageSearch);
-openapi.get("/api/images/:imageId", ImageDetails);
-
-// Icon endpoints
 openapi.get("/api/icons/search", IconSearch);
-openapi.get("/api/icons/:iconId", IconDetails);
 
-// Font endpoints
-openapi.get("/api/fonts/all", FontAll);
-openapi.get("/api/fonts/:fontFamily", FontDetails);
+app.notFound((c) => {
+  c.header("Cache-Control", NOT_CACHEABLE);
+  return c.json({ success: false, error: "Not found" }, 404);
+});
 
-// Animation endpoints
-openapi.get("/api/animations/search", AnimationSearch);
-openapi.get("/api/animations/all", AnimationAll);
-openapi.get("/api/animations/:animationId", AnimationDetails);
+app.onError((error, c) => {
+  // chanfana reports invalid input as an HTTPException carrying its 400 response
+  if (error instanceof HTTPException) return error.getResponse();
+  console.error("Unhandled error:", error);
+  c.header("Cache-Control", NOT_CACHEABLE);
+  return c.json({ success: false, error: "Internal error" }, 500);
+});
 
-// Utility endpoints
-openapi.post("/api/utils/import-json", JsonImport);
-openapi.get("/api/utils/pixelied-import", PixeliedImport);
-
-// You may also register routes for non OpenAPI directly on Hono
-// app.get('/test', (c) => c.text('Hono!'))
-
-// Export the Hono app
 export default app;

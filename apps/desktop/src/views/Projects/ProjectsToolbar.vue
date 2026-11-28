@@ -89,7 +89,7 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
-import { Search, LayoutGrid, List, FolderPlus, Plus, Home, ChevronRight, Upload } from 'lucide-vue-next'
+import { Search, LayoutGrid, List, FolderPlus, Plus, Home, ChevronRight, Upload } from '@lucide/vue'
 
 defineProps<{
   folderPath: { id: string; name: string }[]

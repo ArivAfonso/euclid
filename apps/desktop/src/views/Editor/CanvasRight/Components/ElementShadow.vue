@@ -91,7 +91,7 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
 import { Shadow } from 'fabric'
-import { Plus } from 'lucide-vue-next'
+import { Plus } from '@lucide/vue'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,

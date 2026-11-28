@@ -54,7 +54,7 @@
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
 import * as simpleIcons from 'simple-icons'
-import { Loader2 } from 'lucide-vue-next'
+import { Loader2 } from '@lucide/vue'
 import { HINT_CLASS, PANEL_BAR_CLASS, PropSearch, SEGMENTED_CLASS, SEGMENT_CLASS } from '@/components/PropertyPanel'
 import useCanvas from '@/views/Canvas/useCanvas'
 import { loadSVGFromString, Group } from 'fabric'

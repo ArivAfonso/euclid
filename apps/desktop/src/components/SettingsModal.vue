@@ -366,7 +366,7 @@ import {
   Share2,
   SlidersHorizontal,
   Sun,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import type { ExportTypes } from '@/types/common'
 import { DesignUnitMode } from '@/configs/background'
 import { DefaultUnitMode } from '@/utils/image'
@@ -519,7 +519,7 @@ const { isDarkMode, disableHotkeys, unitMode, exportType } = storeToRefs(mainSto
 
 // Local state for settings
 const autoSaveEnabled = ref(isAutosaveOn())
-const showGrid = ref(localStorage.getItem('showGrid') !== 'false')
+const showGrid = ref(localStorage.getItem('showGrid') === 'true')
 const gridDensity = ref(Number(localStorage.getItem('gridDensity')) || 2)
 const gridDensityOptions = [
   { value: 1, label: 'Sparse' },
@@ -559,7 +559,7 @@ watch(() => props.open, (value) => {
     if (value) {
       // Reload persisted state when opening
       autoSaveEnabled.value = isAutosaveOn()
-      showGrid.value = localStorage.getItem('showGrid') !== 'false'
+      showGrid.value = localStorage.getItem('showGrid') === 'true'
       gridDensity.value = Number(localStorage.getItem('gridDensity')) || 2
       showRulers.value = localStorage.getItem('showRulers') !== 'false'
       showRulerSelection.value = localStorage.getItem('rulerSelectionHighlight') === 'true'

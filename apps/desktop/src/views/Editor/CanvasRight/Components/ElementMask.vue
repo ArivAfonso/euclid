@@ -42,7 +42,7 @@ import { useMainStore } from "@/store";
 import { filters, Image } from "fabric";
 import useCanvas from "@/views/Canvas/useCanvas";
 import { PanelSection, PropRow, PropNumber, PropColor, PropSelect, PropIconButton, OpacityIcon } from '@/components/PropertyPanel'
-import { Minus, Plus } from 'lucide-vue-next';
+import { Minus, Plus } from '@lucide/vue';
 
 const MODE_OPTIONS = [
   'add', 'difference', 'subtract', 'multiply', 'screen', 'lighten', 'darken', 'overlay', 'exclusion', 'tint',

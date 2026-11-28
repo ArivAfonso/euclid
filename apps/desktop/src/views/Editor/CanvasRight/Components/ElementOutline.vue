@@ -50,7 +50,7 @@ import { useMainStore } from "@/store";
 import useCanvas from "@/views/Canvas/useCanvas";
 import type { FabricObject } from "fabric";
 import { PanelSection, PropRow, PropNumber, PropColor, PropSelect, PropIconButton, StrokeWeightIcon } from '@/components/PropertyPanel'
-import { Ellipsis, Minus, Plus } from 'lucide-vue-next';
+import { Ellipsis, Minus, Plus } from '@lucide/vue';
 
 const STYLE_OPTIONS = [
   { label: 'Solid', value: 0 },

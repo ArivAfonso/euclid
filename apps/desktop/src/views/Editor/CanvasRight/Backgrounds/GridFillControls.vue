@@ -64,7 +64,7 @@ import { computed, ref } from 'vue'
 import { GridColorLibs } from '@/configs/colorGrid'
 import { BackgroundFillGridMode } from '@/configs/background'
 import { PropRow, PropSelect, PropSlider, PropIconButton, SEGMENTED_CLASS, SEGMENT_CLASS } from '@/components/PropertyPanel'
-import { Dices, Plus, Shuffle } from 'lucide-vue-next'
+import { Dices, Plus, Shuffle } from '@lucide/vue'
 
 type GridMode = 'interpolateLinear' | 'sparkle' | 'shadows'
 

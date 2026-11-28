@@ -56,11 +56,14 @@ export const projectNameFromFileName = (fileName: string): string => {
   return base.replace(/\.json$/i, '').trim() || 'Untitled Project'
 }
 
+const isRemote = (value: unknown): boolean =>
+  typeof value === 'string' && value.startsWith('http')
+
 /**
- * Recursively marks remote images in a serialized template as
- * `crossOrigin: 'anonymous'` so fabric.js can load (and export) them without
- * tainting the canvas. Mirrors the local fallback of the single-file import
- * flow in `views/Projects/index.vue`.
+ * Recursively marks remote images and pattern fills in a serialized template
+ * as `crossOrigin: 'anonymous'`, so fabric.js loads them with CORS and they
+ * don't taint the canvas and block exports. Every JSON import goes through
+ * this; an image from a host without CORS headers won't load.
  */
 export const ensureCrossOriginImages = (value: unknown): void => {
   if (!value || typeof value !== 'object') return
@@ -71,11 +74,10 @@ export const ensureCrossOriginImages = (value: unknown): void => {
   }
 
   const record = value as Record<string, unknown>
-  if (
-    (record.type === 'image' || record.type === 'Image') &&
-    typeof record.src === 'string' &&
-    record.src.startsWith('http')
-  ) {
+  if ((record.type === 'image' || record.type === 'Image') && isRemote(record.src)) {
+    record.crossOrigin = 'anonymous'
+  }
+  if ((record.type === 'pattern' || record.type === 'Pattern') && isRemote(record.source)) {
     record.crossOrigin = 'anonymous'
   }
 

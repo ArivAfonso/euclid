@@ -105,7 +105,7 @@
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Plus, Copy, Trash2, ListChecks, Play } from 'lucide-vue-next'
+import { Plus, Copy, Trash2, ListChecks, Play } from '@lucide/vue'
 import Draggable from 'vuedraggable'
 
 import { ICON_BUTTON_CLASS, PANEL_BAR_CLASS, THUMB_CLASS } from '@/components/PropertyPanel'

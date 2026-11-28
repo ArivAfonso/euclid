@@ -248,7 +248,7 @@
 
 <script lang="ts" setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { ArrowDownAZ, Barcode, ChartColumnBig, CircleDot, Heading1, Heading2, PencilLine, Pilcrow, QrCode, Rainbow, Sigma, SprayCan, Table as TableIcon, TypeOutline } from 'lucide-vue-next'
+import { ArrowDownAZ, Barcode, ChartColumnBig, CircleDot, Heading1, Heading2, PencilLine, Pilcrow, QrCode, Rainbow, Sigma, SprayCan, Table as TableIcon, TypeOutline } from '@lucide/vue'
 import * as fabric from 'fabric'
 import { nanoid } from 'nanoid'
 

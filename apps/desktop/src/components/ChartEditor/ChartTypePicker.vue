@@ -29,7 +29,7 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { Search } from 'lucide-vue-next'
+import { Search } from '@lucide/vue'
 import { Input } from '@/components/ui/input'
 import { CHART_GROUPS, CHART_PRESETS } from '@/utils/chart/presets'
 import { CHART_KINDS } from '@/utils/chart/kinds'

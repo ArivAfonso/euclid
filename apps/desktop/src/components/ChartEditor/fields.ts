@@ -6,7 +6,7 @@ import { niceTickStep } from '@/utils/sliderTicks'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { ChevronDown } from 'lucide-vue-next'
+import { ChevronDown } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { ICON_GROUP_CLASS, PropSelect, SEGMENTED_CLASS, SEGMENT_CLASS, SMALL_SWITCH_CLASS, iconForLabel, useCompactPanel, useLabelIcons } from '@/components/PropertyPanel'
 

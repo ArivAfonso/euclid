@@ -53,7 +53,7 @@ import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import { PanelSection, PropIconButton } from '@/components/PropertyPanel'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { RefreshCw, Copy, Check, Pipette } from 'lucide-vue-next'
+import { RefreshCw, Copy, Check, Pipette } from '@lucide/vue'
 import { extractColorsFromImage } from '@/utils/colorExtraction'
 import type { Image as FabricImage } from 'fabric'
 

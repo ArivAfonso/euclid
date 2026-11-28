@@ -85,7 +85,7 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, ref, type Component, type HTMLAttributes } from 'vue'
-import { ChevronDown } from 'lucide-vue-next'
+import { ChevronDown } from '@lucide/vue'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 

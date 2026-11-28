@@ -140,7 +140,7 @@
 
 <script lang="ts" setup>
 import { computed, defineComponent, h, type Component, type PropType } from 'vue'
-import { ChartColumn, Columns3, Layers, ListChecks, Rows3, Tag } from 'lucide-vue-next'
+import { ChartColumn, Columns3, Layers, ListChecks, Rows3, Tag } from '@lucide/vue'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'

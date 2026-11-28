@@ -16,7 +16,7 @@
 
 <script lang="ts" setup>
 import { computed, ref, unref } from "vue";
-import { Search } from "lucide-vue-next";
+import { Search } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { useTemplatesStore } from "@/store";
 import { ElementNames } from "@/types/elements";

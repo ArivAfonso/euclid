@@ -12,7 +12,7 @@ import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import { RightStates } from "@/types/elements";
 import { PanelSection, PropIconButton } from '@/components/PropertyPanel'
-import { ChevronRight } from 'lucide-vue-next'
+import { ChevronRight } from '@lucide/vue'
 
 const { rightState } = storeToRefs(useMainStore())
 

@@ -136,7 +136,7 @@ import {
 } from '@/components/PropertyPanel'
 import {
   AlignCenter, AlignLeft, AlignRight, ALargeSmall, Bold, Italic, Strikethrough, Underline,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 const STYLE_OPTIONS = [
   { label: 'Solid', value: 0 },

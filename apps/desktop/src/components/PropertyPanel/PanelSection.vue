@@ -41,7 +41,7 @@
 
 <script lang="ts" setup>
 import { computed, ref, useSlots, type HTMLAttributes } from 'vue'
-import { ChevronRight } from 'lucide-vue-next'
+import { ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 
 const props = withDefaults(defineProps<{

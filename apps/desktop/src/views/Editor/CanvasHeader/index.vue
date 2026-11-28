@@ -186,9 +186,7 @@ import useCanvasScale from '@/hooks/useCanvasScale'
 import { GUIDES_CHANGED_EVENT } from '@/hooks/useGuides'
 import useHandleElement from '@/hooks/useHandleElement'
 import useCanvasControls from '@/hooks/useCanvasControls'
-import axios from 'axios'
-
-const CF_WORKERS_API = import.meta.env.VITE_CF_WORKERS_API || 'https://stock-image-api.your-domain.workers.dev'
+import { ensureCrossOriginImages } from '@/utils/projectImport'
 
 // components
 import PresentationMode from '@/components/PresentationMode.vue'
@@ -236,7 +234,7 @@ import {
   Crop,
   Hand,
   SquareDashed,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 
 const router = useRouter()
 const fabricStore = useFabricStore();
@@ -417,36 +415,9 @@ const handleImportJson = (event: Event) => {
       const json = JSON.parse(e.target?.result as string)
       const [canvas] = useCanvas()
       if (canvas) {
-        // Process via server to fix CORS issues
-        toast({ title: 'Processing', description: 'Converting resources to Base64...' })
-        let processedJson = json
-        try {
-          const response = await axios.post(`${CF_WORKERS_API}/api/utils/import-json`, json)
-          processedJson = response.data
-          toast({ title: 'Success', description: 'JSON processed successfully' })
-        } catch (serverError) {
-          console.error('Server processing failed, falling back to local', serverError)
-          toast({ title: 'Warning', description: 'Server processing failed. Some images might not load due to CORS.', variant: 'destructive' })
-          
-          // Fallback: Ensure crossOrigin is set to anonymous for all images in local JSON
-          const ensureCrossOrigin = (obj: any) => {
-            if (!obj || typeof obj !== 'object') return
-            if (Array.isArray(obj)) {
-              obj.forEach(ensureCrossOrigin)
-              return
-            }
-            // Handle both lowercase 'image' and capitalized 'Image'
-            if ((obj.type === 'image' || obj.type === 'Image') && obj.src && typeof obj.src === 'string' && obj.src.startsWith('http')) {
-              obj.crossOrigin = 'anonymous'
-            }
-            Object.keys(obj).forEach(key => {
-              if (typeof obj[key] === 'object') ensureCrossOrigin(obj[key])
-            })
-          }
-          ensureCrossOrigin(processedJson)
-        }
-
-        await canvas.loadFromJSON(processedJson)
+        // Remote images load with CORS, so they can't taint the canvas
+        ensureCrossOriginImages(json)
+        await canvas.loadFromJSON(json)
         canvas.renderAll()
         toast({ title: 'Success', description: 'JSON imported successfully' })
       }

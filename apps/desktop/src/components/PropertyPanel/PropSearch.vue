@@ -41,7 +41,7 @@
 
 <script lang="ts" setup>
 import { ref, type HTMLAttributes } from 'vue'
-import { Search, X } from 'lucide-vue-next'
+import { Search, X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 
 const props = withDefaults(defineProps<{

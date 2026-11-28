@@ -75,7 +75,7 @@ import type { Group, Object as FabricObject } from 'fabric'
 import {
   Barcode, ChartColumnBig, ChevronRight, Circle, Crop, Eye, EyeOff, Film, Group as GroupIcon, Image, Lock, LockOpen,
   Minus, MoveRight, Pentagon, QrCode, Rainbow, Shapes, Sigma, Spline, Square, SquareDashed, Table, Trash2, Type, Video,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { useMainStore } from '@/store'
 import useHandleElement from '@/hooks/useHandleElement'
 

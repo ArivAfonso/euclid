@@ -45,7 +45,7 @@ import { useFabricStore, useMainStore, useTemplatesStore } from '@/store'
 import { WorkSpaceDrawType } from '@/configs/canvas'
 import { DesignUnitMode } from '@/configs/background'
 import { px2inch, px2mm } from '@/utils/image'
-import { Check, LoaderCircle, TriangleAlert } from 'lucide-vue-next'
+import { Check, LoaderCircle, TriangleAlert } from '@lucide/vue'
 import { useSaveIndicator } from '@/hooks/useSaveIndicator'
 
 const fabricStore = useFabricStore()

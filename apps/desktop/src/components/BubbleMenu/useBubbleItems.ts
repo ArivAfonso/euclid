@@ -7,7 +7,7 @@ import {
   BetweenVerticalEnd, Bold, BringToFront, ChartColumn, Copy, CopyPlus, Crop, Download, Ellipsis, FlipHorizontal2,
   FlipVertical2, Group, ImageUp, Italic, Lock, MoveRight, PaintBucket, Paintbrush, Pause, PenLine, Play, RotateCcw,
   SendToBack, Sigma, Spline, Square, SquareDashed, TableCellsMerge, Trash2, Underline, Ungroup, Unlock,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { AlignCommand, ElementNames, LayerCommand } from '@/types/elements'
 import { useMainStore, useTemplatesStore } from '@/store'
 import useHandleElement from '@/hooks/useHandleElement'

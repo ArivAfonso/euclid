@@ -112,7 +112,7 @@ import {
   PropRow, PropSlider, TEXT_BUTTON_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, POPOVER_SECTION_CLASS, TILE_CLASS,
   providePropInline,
 } from '@/components/PropertyPanel'
-import { Eclipse, RotateCcw, WandSparkles, X } from 'lucide-vue-next'
+import { Eclipse, RotateCcw, WandSparkles, X } from '@lucide/vue'
 
 type GrayscaleMode = 'average' | 'luminosity' | 'lightness'
 const GRAYSCALE_MODES: { value: GrayscaleMode; label: string }[] = [

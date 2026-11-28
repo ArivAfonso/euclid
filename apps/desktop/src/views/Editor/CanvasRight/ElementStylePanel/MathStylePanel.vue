@@ -71,7 +71,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { debounce } from 'lodash-es'
-import { Maximize2, RefreshCw } from 'lucide-vue-next'
+import { Maximize2, RefreshCw } from '@lucide/vue'
 import { useMainStore } from '@/store'
 import { ElementNames } from '@/types/elements'
 import { PropIconButton, TEXT_BUTTON_CLASS } from '@/components/PropertyPanel'

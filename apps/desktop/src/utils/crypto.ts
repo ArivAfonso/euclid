@@ -1,5 +1,5 @@
 import CryptoJS from 'crypto-js'
-import pako from 'pako'
+import * as pako from 'pako'
 const CRYPTO_KEY = 'euclid'
 
 /**

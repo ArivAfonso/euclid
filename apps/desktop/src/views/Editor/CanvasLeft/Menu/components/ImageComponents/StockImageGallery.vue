@@ -41,7 +41,8 @@
       </div>
 
       <p v-if="loading && images.length > 0" class="py-3 text-center" :class="HINT_CLASS">Loading more…</p>
-      <p v-if="images.length === 0 && !loading" class="py-6 text-center" :class="HINT_CLASS">
+      <p v-if="error" class="py-6 text-center" :class="HINT_CLASS" role="alert">{{ error }}</p>
+      <p v-else-if="images.length === 0 && !loading" class="py-6 text-center" :class="HINT_CLASS">
         Search Unsplash, Pixabay and Flickr for photos.
       </p>
     </div>
@@ -50,12 +51,12 @@
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-import { Loader2 } from 'lucide-vue-next'
+import { Loader2 } from '@lucide/vue'
 import { HINT_CLASS, PANEL_BAR_CLASS, PropSearch, PropSelect, THUMB_CLASS } from '@/components/PropertyPanel'
 import { cn } from '@/lib/utils'
 import useHandleCreate from '@/hooks/useHandleCreate'
-
-const CF_WORKERS_API = import.meta.env.VITE_CF_WORKERS_API || 'http://localhost:8787'
+import usePagedSearch from '@/hooks/usePagedSearch'
+import { getFromWorker, resultHasMore, type StockAsset, type WorkerSearchResult } from '@/utils/workerApi'
 
 const { createImageElement } = useHandleCreate()
 
@@ -65,79 +66,24 @@ const SOURCE_OPTIONS = [
   { label: 'Pixabay', value: 'pixabay' },
   { label: 'Flickr', value: 'flickr' },
 ]
+const ALL_SOURCES = ['unsplash', 'pixabay', 'flickr']
+const PER_PAGE = 20
 
-const loading = ref(false)
 const searchQuery = ref('')
-const images = ref<any[]>([])
-const currentPage = ref(1)
-const totalPages = ref(1)
 const selectedSource = ref<string>('all')
 const scrollContainer = ref<HTMLDivElement>()
 
-const performSearch = async () => {
-  if (!searchQuery.value.trim()) return
+const { items: images, loading, error, search, loadMore } = usePagedSearch<StockAsset>(async (query, page) => {
+  const params = new URLSearchParams({ query, page: String(page), per_page: String(PER_PAGE) })
+  // One parameter per source: the worker reads ?sources=unsplash&sources=pixabay
+  const sources = selectedSource.value === 'all' ? ALL_SOURCES : [selectedSource.value]
+  sources.forEach((source) => params.append('sources', source))
 
-  loading.value = true
-  currentPage.value = 1
+  const result = await getFromWorker<WorkerSearchResult & { images?: StockAsset[] }>('/api/images/search', params)
+  return { items: result.images ?? [], hasMore: resultHasMore(result, page, PER_PAGE) }
+})
 
-  try {
-    const sources = selectedSource.value === 'all'
-      ? ['unsplash', 'pixabay', 'flickr']
-      : [selectedSource.value]
-
-    const params = new URLSearchParams({
-      query: searchQuery.value.trim(),
-      page: String(currentPage.value),
-      per_page: '20',
-      sources: sources.join(','),
-    })
-
-    const response = await fetch(`${CF_WORKERS_API}/api/images/search?${params}`)
-    const data = await response.json()
-
-    if (data.success && data.result) {
-      images.value = data.result.images || []
-      totalPages.value = Math.ceil((data.result.total || 0) / 20)
-    }
-  } catch (error) {
-    console.error('Stock image search failed:', error)
-    images.value = []
-  } finally {
-    loading.value = false
-  }
-}
-
-const loadMore = async () => {
-  if (loading.value || currentPage.value >= totalPages.value) return
-  if (!searchQuery.value.trim()) return
-
-  loading.value = true
-  currentPage.value++
-
-  try {
-    const sources = selectedSource.value === 'all'
-      ? ['unsplash', 'pixabay', 'flickr']
-      : [selectedSource.value]
-
-    const params = new URLSearchParams({
-      query: searchQuery.value.trim(),
-      page: String(currentPage.value),
-      per_page: '20',
-      sources: sources.join(','),
-    })
-
-    const response = await fetch(`${CF_WORKERS_API}/api/images/search?${params}`)
-    const data = await response.json()
-
-    if (data.success && data.result) {
-      images.value = [...images.value, ...(data.result.images || [])]
-    }
-  } catch (error) {
-    console.error('Stock image load more failed:', error)
-  } finally {
-    loading.value = false
-  }
-}
+const performSearch = () => search(searchQuery.value)
 
 const handleScroll = () => {
   const el = scrollContainer.value
@@ -154,7 +100,7 @@ const handleSourceChange = (value: string) => {
   }
 }
 
-const createImage = async (image: any) => {
+const createImage = async (image: StockAsset) => {
   if (image?.url) {
     createImageElement(image.url)
   }

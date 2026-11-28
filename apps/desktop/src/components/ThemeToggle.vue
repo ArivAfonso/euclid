@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { useMainStore } from '@/store'
 import { Button } from '@/components/ui/button'
-import { Sun, Moon } from 'lucide-vue-next'
+import { Sun, Moon } from '@lucide/vue'
 
 const mainStore = useMainStore()
 

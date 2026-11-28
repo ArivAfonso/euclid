@@ -30,7 +30,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src'),
+      '@': resolve(import.meta.dirname, 'src'),
     },
     extensions: ['.js', '.ts', '.jsx', '.tsx', '.vue', '.json'],
   },
@@ -38,7 +38,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     include: ['src/**/*.spec.ts'],
-    setupFiles: [resolve(__dirname, 'src/__tests__/setup.ts')],
+    setupFiles: [resolve(import.meta.dirname, 'src/__tests__/setup.ts')],
     css: false,
     clearMocks: true,
     restoreMocks: true,

@@ -181,7 +181,7 @@ import { Switch } from '@/components/ui/switch';
 import SliderWithTicks from '@/components/ui/slider/SliderWithTicks.vue';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Blend, Paintbrush, Grid3x3 } from 'lucide-vue-next';
+import { Blend, Paintbrush, Grid3x3 } from '@lucide/vue';
 
 const [canvas] = useCanvas();
 const { canvasObject } = storeToRefs(useMainStore());

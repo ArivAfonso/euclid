@@ -110,7 +110,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Upload, CircleCheck, CircleAlert, X } from 'lucide-vue-next'
+import { Upload, CircleCheck, CircleAlert, X } from '@lucide/vue'
 import useProjects, { type SavedProject } from '@/hooks/useProjects'
 import { parseTemplateJson, type ImportedProjectDraft } from '@/utils/projectImport'
 

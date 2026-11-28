@@ -7,7 +7,7 @@ export default {
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { ArrowLeft, Compass, Home } from 'lucide-vue-next'
+import { ArrowLeft, Compass, Home } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import AppTitlebar from '@/components/AppTitlebar.vue'
 import { isDesktop } from '@/platform/env'

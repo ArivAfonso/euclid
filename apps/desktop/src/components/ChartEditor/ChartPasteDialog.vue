@@ -71,7 +71,7 @@
 
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
-import { ClipboardPaste } from 'lucide-vue-next'
+import { ClipboardPaste } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import CrispDialogContent from './CrispDialogContent.vue'

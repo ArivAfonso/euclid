@@ -19,7 +19,7 @@ Under **Settings → Secrets and variables → Actions**:
 |---|---|---|
 | `TAURI_SIGNING_PRIVATE_KEY` | Secret | The full contents of the updater private key file (one base64 line) |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret | That key's password |
-| `VITE_CF_WORKERS_API` | Variable | The hosted Cloudflare Workers API URL |
+| `VITE_CF_WORKERS_API` | Variable | The hosted Cloudflare Workers API URL (`https://`). Required: the release fails without it |
 
 The release stops at its first job if the signing key is missing.
 

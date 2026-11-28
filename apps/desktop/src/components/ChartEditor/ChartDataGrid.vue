@@ -221,7 +221,7 @@ import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, rea
 import {
   ArrowDownAZ, ArrowDownZA, ArrowLeftRight, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd,
   BetweenVerticalStart, ChevronDown, Columns3, Eraser, Eye, EyeOff, Heading, Minus, Plus, Redo2, Rows3, Tag, Trash2, Undo2,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'

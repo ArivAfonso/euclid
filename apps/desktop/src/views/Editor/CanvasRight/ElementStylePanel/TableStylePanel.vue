@@ -244,7 +244,7 @@ import {
   ALargeSmall, ArrowDownToLine, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart,
   Bold, Columns2, Columns3, Eraser, FoldVertical, Grid2x2, Grid3x3, Italic, Minus,
   Pencil, RotateCcw, Rows2, Rows3, Scan, SquareDashed, Strikethrough, TableCellsMerge, TableCellsSplit, Underline,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 const FONT_SIZES = [8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96]
 const LINE_HEIGHTS = [0.8, 1, 1.16, 1.25, 1.5, 1.75, 2, 2.5, 3]

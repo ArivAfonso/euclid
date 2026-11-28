@@ -120,7 +120,7 @@ import {
   PanelSection, PropRow, PropNumber, PropColor, PropIconButton,
   JoinMiterIcon, JoinRoundIcon, JoinBevelIcon,
 } from '@/components/PropertyPanel'
-import { AlignJustify, ChevronLeft, Droplet, Eye, EyeOff, Minus, Plus } from 'lucide-vue-next'
+import { AlignJustify, ChevronLeft, Droplet, Eye, EyeOff, Minus, Plus } from '@lucide/vue'
 
 const JOIN_STYLES = [
   { label: 'Miter', value: 'miter', icon: JoinMiterIcon },

@@ -1,5 +1,5 @@
 import { CanvasElement } from '@/types/canvas'
-import { Point } from 'fabric/fabric-impl'
+import type { Point } from 'fabric'
 import { customAlphabet } from 'nanoid'
 import NP from 'number-precision'
 NP.enableBoundaryChecking(false); // default param is true

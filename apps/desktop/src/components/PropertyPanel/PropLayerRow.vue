@@ -21,7 +21,7 @@
 
 <script lang="ts" setup>
 import type { HTMLAttributes } from 'vue'
-import { Eye, EyeOff, Minus } from 'lucide-vue-next'
+import { Eye, EyeOff, Minus } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import PropIconButton from './PropIconButton.vue'
 

@@ -75,7 +75,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { debounce } from 'lodash-es'
-import { ChartColumnBig, ChevronDown, ClipboardPaste, Eraser, Maximize2, Upload } from 'lucide-vue-next'
+import { ChartColumnBig, ChevronDown, ClipboardPaste, Eraser, Maximize2, Upload } from '@lucide/vue'
 import { useMainStore } from '@/store'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toast } from '@/components/ui/toast'

@@ -159,7 +159,7 @@ import {
 } from '@/components/PropertyPanel'
 import {
   Check, Cylinder, Globe, PenTool, RectangleHorizontal, Rotate3d, RotateCcw, Spline, WandSparkles,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 type NumericKey = 'rotateX' | 'rotateY' | 'perspective' | 'curvature' | 'shading'
 

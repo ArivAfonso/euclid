@@ -1,5 +1,5 @@
-import type { Fn } from '@vueuse/shared'
-import { tryOnScopeDispose } from '@vueuse/shared'
+import type { Fn } from '@vueuse/core'
+import { tryOnScopeDispose } from '@vueuse/core'
 import { CanvasEvents, ObjectEvents } from 'fabric'
 import useCanvas from '@/views/Canvas/useCanvas'
 

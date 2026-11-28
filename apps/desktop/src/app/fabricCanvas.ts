@@ -1,11 +1,18 @@
 import { useMainStore } from '@/store'
 import { check } from '@/utils/check'
 import { nonid } from '@/utils/common'
-import { Canvas, FabricImage, FabricObject, Point, TMat2D } from 'fabric'
+import { Canvas, FabricImage, FabricObject, Point, StaticCanvas, TMat2D } from 'fabric'
 import { shallowRef } from 'vue'
 import { toRef } from './attribute/toRef'
 import type { FabricRuler } from './fabricRuler'
 import { WorkSpaceDrawType } from '@/configs/canvas'
+
+type ToCanvasElementOptions = Parameters<StaticCanvas['toCanvasElement']>[1]
+
+/** Off-screen 1×1 context that overlays draw into while the canvas is exported */
+let scratchContext: CanvasRenderingContext2D | undefined
+const getScratchContext = () =>
+  (scratchContext ??= document.createElement('canvas').getContext('2d')!)
 
 export class FabricCanvas extends Canvas {
   public rulerInstance?: FabricRuler
@@ -30,6 +37,33 @@ export class FabricCanvas extends Canvas {
   // @ts-ignore
   override _isSelectionKeyPressed(e: any) {
     return e.shiftKey || e.ctrlKey || e.metaKey;
+  }
+
+  /**
+   * Renders the canvas into a new element (behind toDataURL, used for
+   * thumbnails and exports).
+   *
+   * Fabric 7 removes the top context while it does this, so nothing is painted
+   * on the visible canvas. The editor's overlays (guides, hover borders) draw
+   * on that context from render events, so they would throw, and the canvas
+   * would be left at the export size: every later render then only cleared
+   * the export-sized corner. Give the overlays a scratch context instead, and
+   * put the canvas back if the render fails anyway.
+   */
+  override toCanvasElement(multiplier?: number, options?: ToCanvasElementOptions): HTMLCanvasElement {
+    const { upper } = this.elements
+    const topContext = upper.ctx
+    const { width, height, viewportTransform, enableRetinaScaling, skipControlsDrawing } = this
+    upper.ctx = getScratchContext()
+    try {
+      return StaticCanvas.prototype.toCanvasElement.call(this, multiplier, options)
+    } catch (error) {
+      Object.assign(this, { width, height, viewportTransform, enableRetinaScaling, skipControlsDrawing })
+      this.calcViewportBoundaries()
+      throw error
+    } finally {
+      upper.ctx = topContext
+    }
   }
 
   override add(...objects: FabricObject[]): number {

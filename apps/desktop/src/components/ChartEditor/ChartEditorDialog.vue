@@ -182,7 +182,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { downloadFile } from '@/utils/download'
 import {
   ClipboardPaste, Download, Eraser, FileSpreadsheet, MoreHorizontal, Sparkles, Trash2, Upload,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import {

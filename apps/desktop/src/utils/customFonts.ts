@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
-import opentype, { Font } from 'opentype.js'
+import * as opentype from 'opentype.js'
+import type { Font } from 'opentype.js'
 import { nanoid } from 'nanoid'
 import type { CustomFontFamily, CustomFontFormat, CustomFontVariantMeta } from '@/types/fonts'
 import type { StoredCustomFont } from '@/utils/customFontStorage'

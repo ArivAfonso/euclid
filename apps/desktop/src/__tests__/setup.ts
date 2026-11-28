@@ -7,6 +7,8 @@
  */
 import 'fake-indexeddb/auto'
 import { beforeEach } from 'vitest'
+// The app's fabric object defaults (top-left origins), as main.ts installs them
+import '@/extension/fabricDefaults'
 
 // ─────────────────────────────────────────────────────────────
 // localStorage: start every test from a clean slate

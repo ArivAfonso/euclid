@@ -54,7 +54,7 @@ test.describe('projects bulk import', () => {
     await dialog.getByRole('button', { name: 'Import 2 Projects' }).click()
 
     await expect(dialog).toBeHidden()
-    const toast = page.getByRole('alert').filter({ hasText: 'Import complete' })
+    const toast = page.getByRole('region', { name: /Notifications/ }).getByRole('listitem').filter({ hasText: 'Import complete' })
     await expect(toast).toBeVisible()
     await expect(toast).toContainText('2 projects created')
 
@@ -102,7 +102,7 @@ test.describe('projects bulk import', () => {
     await expect(dialog).toBeHidden()
     await expect(page.locator('.project-card-name')).toHaveCount(1)
     await expect(page.locator('.project-card-name')).toHaveText('Good One')
-    const toast = page.getByRole('alert').filter({ hasText: 'Import complete' })
+    const toast = page.getByRole('region', { name: /Notifications/ }).getByRole('listitem').filter({ hasText: 'Import complete' })
     await expect(toast).toContainText('2 files skipped')
 
     const stored = await readStoredProjects(page)

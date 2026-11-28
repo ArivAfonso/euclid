@@ -7,8 +7,7 @@ declare namespace Cloudflare {
     UNSPLASH_SECRET_KEY: string;
     PIXABAY_API_KEY: string;
     FLICKR_API_KEY: string;
-    GOOGLE_FONTS_API_KEY: string;
-    CACHE: KVNamespace;
+    RATE_LIMITER: RateLimit;
   }
 }
 interface Env extends Cloudflare.Env {}

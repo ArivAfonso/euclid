@@ -131,7 +131,7 @@ import { getImageDataURL } from "@/utils/image";
 import { propertiesToInclude } from "@/configs/canvas";
 import { Image } from "fabric";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
-import { Crop, ImageUp, RotateCcw, Shapes, Wand2 } from "lucide-vue-next";
+import { Crop, ImageUp, RotateCcw, Shapes, Wand2 } from "@lucide/vue";
 import {
   PanelSection, PropRow, PropIconButton, PropPopover,
   ICON_BUTTON_CLASS, TEXT_BUTTON_CLASS, SEGMENTED_CLASS, SEGMENT_CLASS, POPOVER_SECTION_CLASS,

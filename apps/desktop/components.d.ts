@@ -23,7 +23,6 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     Saturation: typeof import('./src/components/ColorPicker/Saturation.vue')['default']
-    SvgIcon: typeof import('./src/components/SvgIcon/index.vue')['default']
     SwipeInput: typeof import('./src/components/SwipeInput.vue')['default']
   }
 }

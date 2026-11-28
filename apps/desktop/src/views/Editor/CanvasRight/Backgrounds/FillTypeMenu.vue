@@ -30,7 +30,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { Check, ChevronDown, Grid3x3, Image } from 'lucide-vue-next'
+import { Check, ChevronDown, Grid3x3, Image } from '@lucide/vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { GradientFillIcon, ICON_BUTTON_CLASS, SolidFillIcon } from '@/components/PropertyPanel'
 

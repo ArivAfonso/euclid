@@ -150,7 +150,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { Plus, SlidersHorizontal } from 'lucide-vue-next'
+import { Plus, SlidersHorizontal } from '@lucide/vue'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import {
   PanelSection, PropRow, PropNumber, PropColor, PropIconButton, PropPopover, PropLayerRow,

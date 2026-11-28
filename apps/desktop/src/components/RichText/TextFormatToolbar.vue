@@ -152,7 +152,7 @@ import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Baseline, Bold, Braces, CaseSensitive, Check, ChevronDown, Ellipsis,
   Highlighter, IndentDecrease, IndentIncrease, Italic, Link2, List, ListOrdered, RemoveFormatting, Strikethrough, Subscript,
   Superscript, Underline,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {

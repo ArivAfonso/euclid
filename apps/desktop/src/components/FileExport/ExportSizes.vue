@@ -88,7 +88,7 @@
 
 <script lang="ts" setup>
 import { PopoverClose } from 'reka-ui'
-import { ChevronDown, Minus, Plus, Scaling } from 'lucide-vue-next'
+import { ChevronDown, Minus, Plus, Scaling } from '@lucide/vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ICON_BUTTON_CLASS, TEXT_INPUT_CLASS } from '@/components/PropertyPanel'
 import { SCALE_PRESETS, type ExportSize, type ScaleSpec } from '@/utils/export/exportOptions'
