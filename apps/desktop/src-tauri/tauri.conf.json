@@ -64,7 +64,7 @@
       "endpoints": [
         "https://github.com/ArivAfonso/euclid/releases/latest/download/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFGRjgxQUMwOEM1NUY0MTgKUldRWTlGV013QnI0cjlRcW1acyswL3liUC96M0FjQjhUKzEvQUpTUU10czVORkpJTis1SERGVTQK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZGOTg4QzNBQzk2QjUwNDQKUldSRVVHdkpPb3lZYjg1bDJyNlY4b0c3cFRJSVJVTGFyQi8xUE1wVXpMRnBldHFoaytuenoxR3UK",
       "requireSignedVersion": true
     }
   }
