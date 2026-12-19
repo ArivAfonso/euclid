@@ -22,6 +22,7 @@ import { getTableFromObject, commitTableChange, startTableCellEditing, type Tabl
 import { check } from '@/utils/check'
 import { getImageDataURL } from '@/utils/image'
 import type { BubbleItem, BubbleMenuEntry } from './types'
+import { elementDownloadFormats } from '@/configs/downloadFormats'
 
 export type BubbleKind =
   | 'text' | 'image' | 'gif' | 'shape' | 'line' | 'code' | 'math' | 'chart' | 'table' | 'group' | 'selection' | 'element'
@@ -166,11 +167,11 @@ export default function useBubbleItems(target: ShallowRef<FabricObject | null>, 
     kind: 'menu',
     label: 'Download',
     icon: Download,
-    entries: [
-      { label: 'PNG', onSelect: () => downloadElementAsFormat('png') },
-      { label: 'JPEG', onSelect: () => downloadElementAsFormat('jpeg') },
-      { label: 'SVG', onSelect: () => downloadElementAsFormat('svg') },
-    ],
+    entries: elementDownloadFormats().map(({ label, icon, format }) => ({
+      label,
+      icon,
+      onSelect: () => downloadElementAsFormat(format),
+    })),
   })
 
   const commonItems = (obj: FabricObject): BubbleItem[] => {

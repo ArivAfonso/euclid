@@ -1,5 +1,6 @@
 mod files;
 mod fonts;
+mod menu_symbols;
 
 use std::{
   sync::atomic::{AtomicBool, Ordering},
@@ -199,6 +200,7 @@ pub fn run() {
       files::open_file_dialog,
       files::save_file_dialog,
       fonts::system_font_file,
+      menu_symbols::set_menu_symbols,
     ])
     .on_window_event(|window, event| {
       if let WindowEvent::CloseRequested { api, .. } = event {

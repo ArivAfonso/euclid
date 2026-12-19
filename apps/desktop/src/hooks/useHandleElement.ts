@@ -8,6 +8,15 @@ import useCanvas from "@/views/Canvas/useCanvas"
 import { useActiveElement } from '@vueuse/core'
 import { FabricObject, Group, Path } from 'fabric'
 import { downloadFile } from '@/utils/download'
+import { toast } from '@/components/ui/toast'
+import { DefaultDPI } from '@/configs/size'
+import type { ElementDownloadFormat } from '@/configs/downloadFormats'
+import { encodeCanvas, flattenCanvas } from '@/utils/export/encodeImage'
+import { RASTER_FORMATS } from '@/utils/export/exportOptions'
+import { renderSelectionBitmap, renderSelectionSVG } from '@/utils/export/renderPage'
+
+/** Element downloads render at twice the design size, like before */
+const ELEMENT_DOWNLOAD_SCALE = 2
 import { nanoid } from "nanoid"
 import { storeToRefs } from "pinia"
 import useCanvasZindex from "./useCanvasZindex"
@@ -245,29 +254,30 @@ export default () => {
     downloadElementAsFormat('png')
   }
 
-  const downloadElementAsFormat = (format: string) => {
-    const activeObject = canvasObject.value
-    if (!activeObject || typeof activeObject.toDataURL !== 'function') return
+  const downloadElementAsFormat = async (format: ElementDownloadFormat) => {
+    const activeObject = canvasObject.value as FabricObject | undefined
+    if (!activeObject) return
 
     const baseName = (activeObject.name || activeObject.type || 'element').replace(/[^a-zA-Z0-9-_]+/g, '-').toLowerCase()
 
-    if (format === 'svg') {
-      if (typeof activeObject.toSVG !== 'function') return
-      const svgString = activeObject.toSVG()
-      const blob = new Blob([svgString], { type: 'image/svg+xml' })
-      downloadFile(blob, `${baseName}.svg`)
-      return
-    }
+    try {
+      if (format === 'svg') {
+        const blob = new Blob([renderSelectionSVG(activeObject)], { type: 'image/svg+xml' })
+        await downloadFile(blob, `${baseName}.svg`)
+        return
+      }
 
-    const quality = format === 'jpeg' ? 1 : undefined
-    const dataURL = activeObject.toDataURL({
-      format: format === 'jpeg' ? 'jpeg' : 'png',
-      quality,
-      multiplier: 2,
-      enableRetinaScaling: true,
-    })
-    const ext = format === 'jpeg' ? 'jpg' : 'png'
-    downloadFile(dataURL, `${baseName}.${ext}`)
+      const canvas = renderSelectionBitmap(activeObject, ELEMENT_DOWNLOAD_SCALE)
+
+      // JPEG has no alpha: see-through pixels would turn black
+      if (format === 'jpeg') flattenCanvas(canvas, '#ffffff')
+      const blob = await encodeCanvas(canvas, format, { quality: 0.92, dpi: DefaultDPI * ELEMENT_DOWNLOAD_SCALE })
+      await downloadFile(blob, `${baseName}.${RASTER_FORMATS[format].ext}`)
+    }
+    catch (err) {
+      console.error('Element download failed:', err)
+      toast({ title: 'Download failed', description: err instanceof Error ? err.message : String(err), variant: 'destructive' })
+    }
   }
 
   const combineElements = async () => {

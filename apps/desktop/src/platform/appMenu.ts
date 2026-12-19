@@ -4,6 +4,7 @@
  * AppTitlebar describes each page's menus; this turns the description into
  * a native menu. Does nothing on Windows, Linux and in the browser.
  */
+import { invoke } from '@tauri-apps/api/core'
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu'
 import { hasNativeWindowControls } from './env'
 
@@ -33,6 +34,11 @@ export interface AppMenuCommand {
   enabled?: boolean
   /** Shows a checkmark; the item toggles */
   checked?: boolean
+  /**
+   * SF Symbol shown beside it on macOS 26+, which gives the standard items
+   * (Undo, Copy...) symbols by itself; without one this item sits bare among them.
+   */
+  symbol?: string
   action: () => unknown
 }
 
@@ -123,6 +129,11 @@ export async function setAppMenu(sections: AppMenuSection[]): Promise<AppMenu | 
     if (section.role === 'window') await submenus[index].setAsWindowsMenuForNSApp()
     if (section.role === 'help') await submenus[index].setAsHelpMenuForNSApp()
   }
+
+  // Tauri's menu API can't set SF Symbols; the app sets them on the installed menu (src-tauri/src/menu_symbols.rs)
+  const symbols = sections.flatMap((section) =>
+    section.items.filter(isCommand).filter((entry) => entry.symbol).map((entry) => ({ menu: section.title, item: entry.text, symbol: entry.symbol })))
+  if (symbols.length) await invoke('set_menu_symbols', { symbols }).catch((err) => console.error('Menu symbols failed:', err))
 
   return {
     async update(next) {

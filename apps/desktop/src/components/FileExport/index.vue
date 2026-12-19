@@ -264,7 +264,6 @@ import {
   DPI_OPTIONS, PDF_DEFAULT_DPI, PDF_DPI_OPTIONS, RASTER_FORMATS, fileCountLabel,
   type BackgroundMode, type ExportFormat, type PageScope, type PdfKind, type RasterFormat,
 } from '@/utils/export/exportOptions'
-import { canEncodeWebP } from '@/utils/export/encodeImage'
 import ExportSizes from './ExportSizes.vue'
 import { useDownload } from './useDownload'
 
@@ -278,18 +277,15 @@ const {
 
 
 const TABS: { key: ExportFormat; label: string; title: string }[] = [
-  { key: 'image', label: 'Image', title: 'PNG, JPG, WebP or TIFF' },
+  { key: 'image', label: 'Image', title: 'PNG, JPG, WebP, TIFF or ICO' },
   { key: 'svg', label: 'SVG', title: 'Scalable vector graphics' },
   { key: 'pdf', label: 'PDF', title: 'For sharing and print' },
   { key: 'pptx', label: 'PPT', title: 'PowerPoint slides' },
   { key: 'json', label: 'JSON', title: 'Editable page data' },
 ]
 
-// WebP only where the engine can write it (not every WebKit build can)
 const IMAGE_FORMAT_OPTIONS = (Object.entries(RASTER_FORMATS) as [RasterFormat, (typeof RASTER_FORMATS)[RasterFormat]][])
-  .filter(([value]) => value !== 'webp' || canEncodeWebP())
   .map(([value, info]) => ({ value, label: info.label }))
-if (prefs.value.imageFormat === 'webp' && !canEncodeWebP()) prefs.value.imageFormat = 'png'
 
 const DPI_LABELS: Record<number, string> = { 72: 'Screen', 96: 'Web', 150: 'Draft print', 300: 'Print', 600: 'High-res print' }
 const DPI_SELECT_OPTIONS = DPI_OPTIONS.map((dpi) => ({ value: String(dpi), label: `${dpi} · ${DPI_LABELS[dpi]}` }))

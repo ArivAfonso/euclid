@@ -38,6 +38,12 @@ percent-encoding = "2"
 # Finds installed font files by family name (system_font_file)
 fontdb = "0.24"
 
+# SF Symbols on the menu bar's commands (menu_symbols.rs). Same versions as Tauri's muda/tao.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSProcessInfo"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSMenu", "NSMenuItem", "NSImage"] }
+
 # Used to reach WebView2's settings directly (browser accelerator keys).
 # Keep these on the same versions Tauri's wry uses, or the COM types won't match.
 [target.'cfg(windows)'.dependencies]

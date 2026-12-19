@@ -78,7 +78,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import tinycolor, { ColorFormats } from 'tinycolor2'
 import { debounce } from 'lodash-es'
-import { toCanvas } from 'html-to-image'
 import useCanvas from '@/views/Canvas/useCanvas'
 import { WorkSpaceThumbType } from '@/configs/canvas'
 import { FabricObject } from 'fabric'
@@ -343,82 +342,170 @@ const browserEyeDropper = () => {
   })
 }
 
-// Canvas-based custom eyedropper
+// Pick from the editor canvas. WebKit (the Tauri webview on macOS) has no native EyeDropper,
+// so read the pixel under the pointer straight from Fabric's render canvas.
+let stopPicking: (() => void) | null = null
+onUnmounted(() => stopPicking?.())
+
+// The first opaque background behind the canvas: what transparent pixels show through to
+const backdropColor = (el: HTMLElement | null) => {
+  for (; el; el = el.parentElement) {
+    const bg = tinycolor(getComputedStyle(el).backgroundColor)
+    if (bg.getAlpha() > 0) return bg.toRgb()
+  }
+  return { r: 255, g: 255, b: 255, a: 1 }
+}
+
+// Loupe geometry: an odd grid so one pixel sits in the middle
+const LOUPE_GRID = 15
+const LOUPE_CELL = 8
+const LOUPE_SIZE = LOUPE_GRID * LOUPE_CELL
+
 const customEyeDropper = () => {
-  const targetRef: HTMLElement | null = document.querySelector('.canvas')
-  if (!targetRef) return
-
-  const maskRef = document.createElement('div')
-  maskRef.style.cssText = 'position: fixed; top: 0; left: 0; bottom: 0; right: 0; z-index: 9999; cursor: wait;'
-  document.body.appendChild(maskRef)
-
-  const colorBlockRef = document.createElement('div')
-  colorBlockRef.style.cssText = 'position: absolute; top: -100px; left: -100px; width: 16px; height: 16px; border: 1px solid #000; z-index: 999'
-  maskRef.appendChild(colorBlockRef)
-
-  const { left, top, width, height } = targetRef.getBoundingClientRect()
-
-  const filter = (node: HTMLElement) => {
-    if (node.tagName && node.tagName.toUpperCase() === 'FOREIGNOBJECT') return false
-    if (node.classList && node.classList.contains('operate')) return false
-    return true
+  stopPicking?.()
+  const source = canvasInstance?.lowerCanvasEl
+  const ctx = source?.getContext('2d')
+  if (!source || !ctx) {
+    toast({ title: 'Eyedropper unavailable', description: 'Open a design to pick colors from the canvas', variant: 'destructive' })
+    return
   }
 
-  toCanvas(targetRef, { filter, fontEmbedCSS: '', width, height, canvasWidth: width, canvasHeight: height, pixelRatio: 1 }).then(canvasRef => {
-    canvasRef.style.cssText = `position: absolute; top: ${top}px; left: ${left}px; cursor: crosshair;`
-    maskRef.style.cursor = 'default'
-    maskRef.appendChild(canvasRef)
+  const rect = source.getBoundingClientRect()
+  const scaleX = source.width / rect.width
+  const scaleY = source.height / rect.height
+  const backdrop = backdropColor(source.parentElement)
 
-    const ctx = canvasRef.getContext('2d')
-    if (!ctx) return
-
-    let currentColor = ''
-    const handleMousemove = (e: MouseEvent) => {
-      const x = e.x
-      const y = e.y
-
-      const mouseX = x - left
-      const mouseY = y - top
-
-      const [r, g, b, a] = ctx.getImageData(mouseX, mouseY, 1, 1).data
-      currentColor = `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(2)})`
-
-      colorBlockRef.style.left = x + 10 + 'px'
-      colorBlockRef.style.top = y + 10 + 'px'
-      colorBlockRef.style.backgroundColor = currentColor
+  // Returns the color as seen on screen (composited over the backdrop), or null off-canvas
+  // The canvas pixel under the pointer, or null off-canvas
+  const pixelAt = (e: PointerEvent) => {
+    const x = Math.floor((e.clientX - rect.left) * scaleX)
+    const y = Math.floor((e.clientY - rect.top) * scaleY)
+    return x < 0 || y < 0 || x >= source.width || y >= source.height ? null : { x, y }
+  }
+  const sample = (e: PointerEvent): ColorFormats.RGBA | null => {
+    const pixel = pixelAt(e)
+    if (!pixel) return null
+    const { x, y } = pixel
+    try {
+      const [r, g, b, a] = ctx.getImageData(x, y, 1, 1).data
+      const alpha = a / 255
+      const mix = (c: number, bg: number) => Math.round(c * alpha + bg * (1 - alpha))
+      return { r: mix(r, backdrop.r), g: mix(g, backdrop.g), b: mix(b, backdrop.b), a: 1 }
     }
-    const handleMouseleave = () => {
-      currentColor = ''
-      colorBlockRef.style.left = '-100px'
-      colorBlockRef.style.top = '-100px'
-      colorBlockRef.style.backgroundColor = ''
+    catch {
+      return null // canvas tainted by a cross-origin image
     }
-    const handleMousedown = (e: MouseEvent) => {
-      if (currentColor && e.button === 0) {
-        const tColor = tinycolor(currentColor)
-        hue.value = tColor.toHsl().h
-        color.value = tColor.toRgb()
+  }
 
-        updateRecentColorsCache()
-      }
-      document.body.removeChild(maskRef)
-      
-      canvasRef.removeEventListener('mousemove', handleMousemove)
-      canvasRef.removeEventListener('mouseleave', handleMouseleave)
-      window.removeEventListener('mousedown', handleMousedown)
+  // Covers the whole window so clicks never reach the canvas or close the popover
+  const mask = document.createElement('div')
+  mask.style.cssText = 'position: fixed; inset: 0; z-index: 9999; cursor: default;'
+
+  // Loupe: the pixels around the pointer, magnified, with the one that will be picked outlined
+  const dpr = window.devicePixelRatio || 1
+  const loupe = document.createElement('div')
+  loupe.style.cssText = 'position: absolute; display: none; pointer-events: none; transform: translate(-50%, -50%);'
+  const lens = document.createElement('canvas')
+  lens.width = lens.height = LOUPE_SIZE * dpr
+  lens.style.cssText = `display: block; width: ${LOUPE_SIZE}px; height: ${LOUPE_SIZE}px; border-radius: 9999px; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 6px 20px rgba(0,0,0,.35); box-sizing: content-box;`
+  const label = document.createElement('div')
+  label.style.cssText = 'position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); padding: 2px 8px; border-radius: 9999px; background: rgba(0,0,0,.75); color: #fff; font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap;'
+  loupe.append(lens, label)
+  mask.appendChild(loupe)
+  document.body.appendChild(mask)
+
+  const lensCtx = lens.getContext('2d')!
+  lensCtx.scale(dpr, dpr)
+  lensCtx.imageSmoothingEnabled = false
+  const half = Math.floor(LOUPE_GRID / 2)
+
+  const drawLens = (px: number, py: number) => {
+    // The backdrop under transparent pixels and beyond the canvas edge, as on screen
+    lensCtx.fillStyle = tinycolor(backdrop).toRgbString()
+    lensCtx.fillRect(0, 0, LOUPE_SIZE, LOUPE_SIZE)
+    // Copy only the part of the grid that lies on the canvas, so cells stay aligned at the edges
+    const sx = Math.max(0, px - half)
+    const sy = Math.max(0, py - half)
+    const sw = Math.min(source.width, px + half + 1) - sx
+    const sh = Math.min(source.height, py + half + 1) - sy
+    if (sw > 0 && sh > 0) {
+      lensCtx.drawImage(source, sx, sy, sw, sh, (sx - px + half) * LOUPE_CELL, (sy - py + half) * LOUPE_CELL, sw * LOUPE_CELL, sh * LOUPE_CELL)
     }
+    lensCtx.lineWidth = 1 / dpr
+    lensCtx.strokeStyle = 'rgba(128,128,128,.25)'
+    lensCtx.beginPath()
+    for (let i = 1; i < LOUPE_GRID; i++) {
+      const p = i * LOUPE_CELL
+      lensCtx.moveTo(p, 0)
+      lensCtx.lineTo(p, LOUPE_SIZE)
+      lensCtx.moveTo(0, p)
+      lensCtx.lineTo(LOUPE_SIZE, p)
+    }
+    lensCtx.stroke()
+    // The picked pixel: a white square inside a dark one, visible on any color
+    const c = half * LOUPE_CELL
+    lensCtx.lineWidth = 1
+    lensCtx.strokeStyle = 'rgba(0,0,0,.7)'
+    lensCtx.strokeRect(c - 0.5, c - 0.5, LOUPE_CELL + 1, LOUPE_CELL + 1)
+    lensCtx.strokeStyle = '#fff'
+    lensCtx.strokeRect(c + 0.5, c + 0.5, LOUPE_CELL - 1, LOUPE_CELL - 1)
+  }
 
-    canvasRef.addEventListener('mousemove', handleMousemove)
-    canvasRef.addEventListener('mouseleave', handleMouseleave)
-    window.addEventListener('mousedown', handleMousedown)
-  }).catch(() => {
-    toast({
-      title: 'Error',
-      description: 'Failed to initialize eyedropper',
-      variant: 'destructive'
-    })
-    document.body.removeChild(maskRef)
-  })
+  const onMove = (e: PointerEvent) => {
+    const pixel = pixelAt(e)
+    const picked = sample(e)
+    // The loupe's center stands in for the cursor over the canvas
+    mask.style.cursor = pixel ? 'none' : 'default'
+    loupe.style.display = pixel ? 'block' : 'none'
+    if (!pixel) return
+    loupe.style.left = e.clientX + 'px'
+    loupe.style.top = e.clientY + 'px'
+    drawLens(pixel.x, pixel.y)
+    label.textContent = picked ? tinycolor(picked).toHexString().toUpperCase() : ''
+    label.style.display = picked ? 'block' : 'none'
+  }
+
+  // Capture-phase handlers on window run before the popover's outside-click detection
+  const swallow = (e: Event) => {
+    e.stopPropagation()
+    e.preventDefault()
+  }
+  const onDown = (e: PointerEvent) => {
+    swallow(e)
+    const picked = e.button === 0 ? sample(e) : null
+    if (picked) {
+      hue.value = tinycolor(picked).toHsl().h
+      color.value = picked
+      updateRecentColorsCache()
+    }
+    // Keep the mask until the press ends, so the release doesn't land on the canvas
+    window.addEventListener('pointerup', onUp, true)
+  }
+  const onUp = (e: PointerEvent) => {
+    swallow(e)
+    setTimeout(cleanup)
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    swallow(e)
+    cleanup()
+  }
+
+  const cleanup = () => {
+    mask.remove()
+    mask.removeEventListener('pointermove', onMove)
+    mask.removeEventListener('contextmenu', swallow)
+    window.removeEventListener('pointerdown', onDown, true)
+    window.removeEventListener('pointerup', onUp, true)
+    window.removeEventListener('keydown', onKey, true)
+    stopPicking = null
+  }
+
+  mask.addEventListener('pointermove', onMove)
+  mask.addEventListener('contextmenu', swallow)
+  window.addEventListener('pointerdown', onDown, true)
+  window.addEventListener('keydown', onKey, true)
+  stopPicking = cleanup
 }
 </script>
 

@@ -112,6 +112,11 @@ import {
   Play,
   Globe,
   GlobeLock,
+  Image as ImageIcon,
+  Printer,
+  PenTool,
+  FileText,
+  AppWindow,
 } from "@lucide/vue"
 
 const iconMap: Record<string, any> = {
@@ -146,6 +151,11 @@ const iconMap: Record<string, any> = {
   Play,
   Globe,
   GlobeLock,
+  ImageIcon,
+  Printer,
+  PenTool,
+  FileText,
+  AppWindow,
 }
 
 const SUBMENU_WIDTH = 140

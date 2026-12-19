@@ -5,6 +5,7 @@ const include = [
   'lodash-es'
 ]
 
-const exclude = []
+// Loads its .wasm through import.meta.url, which pre-bundling would break
+const exclude = ['@jsquash/webp']
 
 export { include, exclude }

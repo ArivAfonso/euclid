@@ -52,6 +52,26 @@ describe('macOS menu bar', () => {
     expect(callsTo(invoke, 'plugin:menu|set_as_windows_menu_for_nsapp')).toHaveLength(1)
   })
 
+  it('asks the app to set SF Symbols on the commands that name one, after installing the menu', async () => {
+    const { setAppMenu, invoke } = await loadMacAppMenu()
+    const withSymbols = sections(true, false)
+    Object.assign(withSymbols[1].items[0] as object, { symbol: 'ruler' })
+
+    await setAppMenu(withSymbols)
+
+    const order = invoke.mock.calls.map(([cmd]) => cmd)
+    expect(order.indexOf('set_menu_symbols')).toBeGreaterThan(order.indexOf('plugin:menu|set_as_app_menu'))
+    expect(callsTo(invoke, 'set_menu_symbols').map(([, args]) => args.symbols)).toEqual([
+      [{ menu: 'View', item: 'Hide Rulers', symbol: 'ruler' }],
+    ])
+  })
+
+  it('skips the symbols call when no command names one', async () => {
+    const { setAppMenu, invoke } = await loadMacAppMenu()
+    await setAppMenu(sections(true, false))
+    expect(callsTo(invoke, 'set_menu_symbols')).toHaveLength(0)
+  })
+
   it('updates only what changed, in place', async () => {
     const { setAppMenu, invoke } = await loadMacAppMenu()
     const menu = await setAppMenu(sections(true, false))

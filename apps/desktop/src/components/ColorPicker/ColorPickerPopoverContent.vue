@@ -29,6 +29,11 @@ const COLLISION_PADDING = { top: 40, right: 8, bottom: 8, left: 8 }
     a side-placed popover can slide anywhere along that height, so this is exactly the
     room it has, and unlike the popover's available-height variable it is known on the
     first paint.
+
+    The glass itself only clips; an inner div scrolls. WebKit (the macOS app)
+    stops drawing backdrop-filter on an element that is its own scroll
+    container, which left this popover flat instead of frosted. PropPopover
+    is built the same way.
   -->
   <PopoverContent
     :side="props.side"
@@ -37,10 +42,12 @@ const COLLISION_PADDING = { top: 40, right: 8, bottom: 8, left: 8 }
     :side-offset="8"
     :collision-padding="COLLISION_PADDING"
     :class="cn(
-      'w-[256px] p-0 max-h-[calc(100vh-48px)] overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar]:bg-transparent',
+      'flex w-[256px] flex-col overflow-hidden p-0 max-h-[calc(100vh-48px)]',
       props.class,
     )"
   >
-    <slot />
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar]:bg-transparent">
+      <slot />
+    </div>
   </PopoverContent>
 </template>

@@ -1032,6 +1032,9 @@ version = "0.2.0"
 dependencies = [
  "fontdb",
  "log",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "percent-encoding",
  "serde",
  "serde_json",

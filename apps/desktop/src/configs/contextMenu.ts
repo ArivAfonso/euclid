@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { useMainStore, useTemplatesStore } from '@/store'
 import useHandleElement from '@/hooks/useHandleElement'
 import useHandleTool from '@/hooks/useHandleTool'
+import { elementDownloadFormats } from '@/configs/downloadFormats'
 export const contextMenuThumbnails = (): ContextMenu[] => {
   const { pasteElement } = useHandleElement()
   return [
@@ -104,29 +105,16 @@ export const contextMenus = (): ContextMenu[] => {
     { divider: true },
   ]
 
-  if (element.type === ElementNames.IMAGE) {
-    baseMenuItems.push({
-      text: 'Download',
-      icon: 'Download',
-      children: [
-        { text: 'PNG', icon: 'FileImage', handler: () => downloadElementAsFormat('png') },
-        { text: 'JPEG', icon: 'FileImage', handler: () => downloadElementAsFormat('jpeg') },
-        { text: 'SVG', icon: 'FileImage', handler: () => downloadElementAsFormat('svg') },
-      ],
-    })
-    baseMenuItems.push({ divider: true })
-  } else {
-    baseMenuItems.push({
-      text: 'Download',
-      icon: 'Download',
-      children: [
-        { text: 'PNG', icon: 'FileImage', handler: () => downloadElementAsFormat('png') },
-        { text: 'JPEG', icon: 'FileImage', handler: () => downloadElementAsFormat('jpeg') },
-        { text: 'SVG', icon: 'FileImage', handler: () => downloadElementAsFormat('svg') },
-      ],
-    })
-    baseMenuItems.push({ divider: true })
-  }
+  baseMenuItems.push({
+    text: 'Download',
+    icon: 'Download',
+    children: elementDownloadFormats().map(({ label, iconName, format }) => ({
+      text: label,
+      icon: iconName,
+      handler: () => downloadElementAsFormat(format),
+    })),
+  })
+  baseMenuItems.push({ divider: true })
 
   return [
     ...baseMenuItems,

@@ -1,7 +1,8 @@
 /**
  * Turns a rendered bitmap into a file: PNG, JPG and WebP through the canvas
- * encoder (with the DPI written into PNG / JPG metadata), TIFF through a
- * small baseline encoder of our own. Plus the pixel passes exports offer:
+ * encoder (with the DPI written into PNG / JPG metadata), WebP through a
+ * WebAssembly libwebp where the engine can't write it (WebKit), TIFF and ICO
+ * through small encoders of our own. Plus the pixel passes exports offer:
  * grayscale and flattening onto a matte color.
  */
 import { changeDpiBlob } from 'changedpi'
@@ -79,12 +80,90 @@ export async function encodeCanvas(canvas: HTMLCanvasElement, format: RasterForm
     const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
     return new Blob([encodeTIFF(data, canvas.width, canvas.height, options.dpi ?? 72)], { type: info.mime })
   }
+  if (format === 'ico') return encodeICO(canvas)
+  if (format === 'webp' && !canEncodeWebP()) return encodeWebPWasm(canvas, options.quality)
 
   const blob = await toBlob(canvas, info.mime, info.quality ? options.quality : undefined)
   // Engines fall back to PNG for types they can't write
   if (blob.type && blob.type !== info.mime) throw new Error(`This app can't write ${info.label} files`)
   if (info.dpi && options.dpi) return changeDpiBlob(blob, options.dpi) as Promise<Blob>
   return blob
+}
+
+// ─── WebP (WebAssembly) ───────────────────────────────────────
+
+/** libwebp compiled to WebAssembly, loaded on first use: WebKit's canvas can't write WebP */
+async function encodeWebPWasm(canvas: HTMLCanvasElement, quality = 0.9): Promise<Blob> {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) throw new Error('The image could not be read for WebP')
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const { default: encode } = await import('@jsquash/webp/encode')
+  const buffer = await encode(image, { quality: Math.round(Math.min(1, Math.max(0, quality)) * 100) })
+  return new Blob([buffer], { type: RASTER_FORMATS.webp.mime })
+}
+
+// ─── ICO ──────────────────────────────────────────────────────
+
+/** The sizes Windows and browsers look for, each stored as a PNG inside the icon */
+export const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256] as const
+
+/** The image fitted into a size × size square, centered on transparency, scaled down in halving steps so it stays smooth */
+function iconBitmap(source: HTMLCanvasElement, size: number): HTMLCanvasElement {
+  let current = source
+  const fit = Math.min(size / source.width, size / source.height)
+  const targetWidth = Math.max(1, Math.round(source.width * fit))
+  const targetHeight = Math.max(1, Math.round(source.height * fit))
+  // One big downscale skips pixels; halving until close averages them
+  while (current.width / 2 >= targetWidth && current.height / 2 >= targetHeight) {
+    const half = document.createElement('canvas')
+    half.width = Math.max(1, Math.floor(current.width / 2))
+    half.height = Math.max(1, Math.floor(current.height / 2))
+    const hctx = half.getContext('2d')!
+    hctx.imageSmoothingQuality = 'high'
+    hctx.drawImage(current, 0, 0, half.width, half.height)
+    current = half
+  }
+  const out = document.createElement('canvas')
+  out.width = out.height = size
+  const octx = out.getContext('2d')!
+  octx.imageSmoothingQuality = 'high'
+  octx.drawImage(current, Math.floor((size - targetWidth) / 2), Math.floor((size - targetHeight) / 2), targetWidth, targetHeight)
+  return out
+}
+
+/** A Windows icon holding every ICO_SIZES square as a PNG (supported since Windows Vista and by every browser) */
+export async function encodeICO(source: HTMLCanvasElement): Promise<Blob> {
+  const images = await Promise.all(ICO_SIZES.map(async (size) => {
+    const png = await toBlob(iconBitmap(source, size), 'image/png')
+    return { size, bytes: new Uint8Array(await png.arrayBuffer()) }
+  }))
+  return new Blob([packICO(images)], { type: RASTER_FORMATS.ico.mime })
+}
+
+/** The ICO container: a 6-byte header, a 16-byte entry per image, then the images */
+export function packICO(images: { size: number; bytes: Uint8Array }[]): Uint8Array<ArrayBuffer> {
+  const headerSize = 6 + images.length * 16
+  const total = headerSize + images.reduce((sum, image) => sum + image.bytes.length, 0)
+  const out = new Uint8Array(total)
+  const view = new DataView(out.buffer)
+  view.setUint16(0, 0, true) // reserved
+  view.setUint16(2, 1, true) // type: icon
+  view.setUint16(4, images.length, true)
+  let offset = headerSize
+  images.forEach(({ size, bytes }, i) => {
+    const at = 6 + i * 16
+    view.setUint8(at, size >= 256 ? 0 : size) // 0 means 256
+    view.setUint8(at + 1, size >= 256 ? 0 : size)
+    view.setUint8(at + 2, 0) // no palette
+    view.setUint8(at + 3, 0) // reserved
+    view.setUint16(at + 4, 1, true) // color planes
+    view.setUint16(at + 6, 32, true) // bits per pixel
+    view.setUint32(at + 8, bytes.length, true)
+    view.setUint32(at + 12, offset, true)
+    out.set(bytes, offset)
+    offset += bytes.length
+  })
+  return out
 }
 
 // ─── TIFF ─────────────────────────────────────────────────────

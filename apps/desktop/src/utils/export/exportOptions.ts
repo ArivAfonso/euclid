@@ -8,7 +8,7 @@ import { DefaultDPI, DefaultRatio } from '@/configs/size'
 import { MAX_RENDER_PIXELS, parsePageRange } from '@/utils/print/printLayout'
 
 export type ExportFormat = 'image' | 'svg' | 'pdf' | 'pptx' | 'json'
-export type RasterFormat = 'png' | 'jpeg' | 'webp' | 'tiff'
+export type RasterFormat = 'png' | 'jpeg' | 'webp' | 'tiff' | 'ico'
 export type PageScope = 'current' | 'all' | 'custom' | 'selection'
 /** The page's own background, nothing (alpha), or a solid matte color under the design */
 export type BackgroundMode = 'page' | 'transparent' | 'color'
@@ -38,6 +38,7 @@ export const RASTER_FORMATS: Record<RasterFormat, RasterFormatInfo> = {
   jpeg: { label: 'JPG', ext: 'jpg', mime: 'image/jpeg', alpha: false, quality: true, dpi: true },
   webp: { label: 'WebP', ext: 'webp', mime: 'image/webp', alpha: true, quality: true, dpi: false },
   tiff: { label: 'TIFF', ext: 'tif', mime: 'image/tiff', alpha: true, quality: false, dpi: true },
+  ico: { label: 'ICO', ext: 'ico', mime: 'image/x-icon', alpha: true, quality: false, dpi: false },
 }
 
 export const DPI_OPTIONS = [72, 96, 150, 300, 600] as const
