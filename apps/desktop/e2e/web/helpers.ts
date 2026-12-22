@@ -270,14 +270,17 @@ export const addQrCode = async (page: Page, content: string) => {
   await expect(dialog).toBeHidden({ timeout: 30_000 })
 }
 
-/** Adds a KaTeX math element through the "Math" dialog (rasterized via html2canvas). */
+/** The LaTeX textarea of the formula editor dialog (MathEditorDialog.vue) */
+export const mathEditorInput = (page: Page) => page.getByRole('dialog').getByPlaceholder('e.g. x = \\frac')
+
+/** Adds a KaTeX math element through the formula editor dialog. */
 export const addMathFormula = async (page: Page, expression: string) => {
   await openLeftPanel(page, 'editor')
   await page.getByRole('button', { name: 'Math', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  await dialog.getByPlaceholder('E = mc^2', { exact: true }).fill(expression)
-  await dialog.getByRole('button', { name: 'Insert Formula' }).click()
+  await mathEditorInput(page).fill(expression)
+  await dialog.getByRole('button', { name: 'Add formula to page' }).click()
   await expect(dialog).toBeHidden({ timeout: 45_000 })
 }
 

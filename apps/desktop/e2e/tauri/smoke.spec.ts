@@ -40,6 +40,26 @@ interface RunningApp {
   exited: Promise<void>
 }
 
+/** What one launch left behind, for the error message and the report */
+interface Launch {
+  pid: number | undefined
+  port: number
+  profileDir: string
+  startedAt: number
+  /** The tail of the app's stdout and stderr (debug builds log there, and panics go to stderr) */
+  output: string
+  exit?: { code: number | null; signal: NodeJS.Signals | null }
+  spawnError?: Error
+  /** Length of euclid.log when the launch started, so only this launch's lines are shown */
+  logOffset: number
+}
+
+/** How much of the app's output to keep: the end is where a crash shows */
+const OUTPUT_LIMIT = 64 * 1024
+
+/** Every launch in the current test (the restart test launches twice) */
+let launches: Launch[] = []
+
 type InvokeResult = { ok: true; value: unknown } | { ok: false; error: string }
 
 const freePort = () =>
@@ -60,6 +80,69 @@ const endpointUp = async (endpoint: string) => {
   }
 }
 
+const tail = (text: string, max: number) => (text.length > max ? `…${text.slice(-max)}` : text)
+
+/**
+ * Whether WebView2 got as far as listening for DevTools. Chromium writes
+ * DevToolsActivePort (the port, then the browser target's path) into its user
+ * data folder once it listens; WebView2 keeps that folder in EBWebView. No file
+ * means the --remote-debugging-port switch didn't take effect.
+ */
+function devToolsActivePort(profileDir: string): string {
+  for (const file of [path.join(profileDir, 'EBWebView', 'DevToolsActivePort'), path.join(profileDir, 'DevToolsActivePort')]) {
+    if (fs.existsSync(file)) {
+      const [port, target] = fs.readFileSync(file, 'utf8').split(/\r?\n/)
+      return `${file}: port ${port}, target ${target || '(none)'}`
+    }
+  }
+  return 'none written (WebView2 is not listening for DevTools)'
+}
+
+/** The test profile's contents, two levels deep: shows whether WebView2 used it at all */
+function listProfile(profileDir: string): string {
+  if (!fs.existsSync(profileDir)) return '(gone)'
+  try {
+    const top = fs.readdirSync(profileDir, { withFileTypes: true })
+    if (!top.length) return '(empty: WebView2 never used it)'
+    return top
+      .map((entry) => {
+        if (!entry.isDirectory()) return entry.name
+        const children = fs.readdirSync(path.join(profileDir, entry.name))
+        return `${entry.name}/ ${children.slice(0, 40).join(', ')}${children.length > 40 ? ', …' : ''}`
+      })
+      .join('\n')
+  } catch (err) {
+    return `(could not read: ${err})`
+  }
+}
+
+/** Everything known about a launch, for an error message or the report */
+function describeLaunch(launch: Launch, { outputChars = OUTPUT_LIMIT } = {}): string {
+  const seconds = ((Date.now() - launch.startedAt) / 1000).toFixed(1)
+  const state = launch.spawnError
+    ? `failed to start: ${launch.spawnError.message}`
+    : launch.exit
+      ? `exited after ${seconds}s with code ${launch.exit.code}${launch.exit.signal ? `, signal ${launch.exit.signal}` : ''}`
+      : `still running after ${seconds}s`
+  const log = readLog().slice(launch.logOffset)
+  return [
+    `exe: ${exe}`,
+    `pid: ${launch.pid ?? 'none'}, DevTools port: ${launch.port}`,
+    `app: ${state}`,
+    `profile: ${launch.profileDir}`,
+    `DevToolsActivePort: ${devToolsActivePort(launch.profileDir)}`,
+    '',
+    '── profile contents ──',
+    listProfile(launch.profileDir),
+    '',
+    '── app stdout/stderr ──',
+    launch.output ? tail(launch.output, outputChars) : '(nothing)',
+    '',
+    `── ${logFile} (this launch) ──`,
+    log ? tail(log, outputChars) : '(nothing)',
+  ].join('\n')
+}
+
 /** Starts the app with its DevTools endpoint open and returns its page */
 async function launchApp(profileDir: string): Promise<RunningApp> {
   const port = await freePort()
@@ -71,28 +154,74 @@ async function launchApp(profileDir: string): Promise<RunningApp> {
       // Keeps test data out of the developer's own profile
       WEBVIEW2_USER_DATA_FOLDER: profileDir,
     },
-    stdio: 'ignore',
+    // Piped, not ignored: when the app dies on startup its output says why.
+    // Reading it also keeps the pipes drained, so the app never blocks on them.
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
-  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+  const launch: Launch = { pid: child.pid, port, profileDir, startedAt: Date.now(), output: '', logOffset: readLog().length }
+  launches.push(launch)
+  const record = (chunk: Buffer) => {
+    launch.output = (launch.output + chunk.toString('utf8')).slice(-OUTPUT_LIMIT)
+  }
+  child.stdout?.on('data', record)
+  child.stderr?.on('data', record)
+  // Without a listener a failed spawn would crash the worker instead of failing the test
+  child.once('error', (err) => {
+    launch.spawnError = err
+  })
+  const exited = new Promise<void>((resolve) => {
+    child.once('exit', (code, signal) => {
+      launch.exit = { code, signal }
+      resolve()
+    })
+    child.once('error', () => resolve())
+  })
 
-  await expect.poll(() => endpointUp(endpoint), { timeout: 30_000, message: 'WebView2 DevTools endpoint' }).toBe(true)
-  const browser = await chromium.connectOverCDP(endpoint)
+  const fail = async (reason: string): Promise<never> => {
+    // Don't leave it running: it would hold the profile and the port
+    if (!launch.exit && !launch.spawnError) child.kill()
+    throw new Error(`${reason}\n\n${describeLaunch(launch, { outputChars: 4000 })}`)
+  }
+
+  // Wait for the endpoint, but stop as soon as the app is gone: no point
+  // waiting out the timeout for a process that has already exited
+  const deadline = Date.now() + 30_000
+  for (;;) {
+    if (launch.spawnError) return fail('The app could not be started.')
+    if (launch.exit) return fail('The app exited before its WebView2 DevTools endpoint came up.')
+    if (await endpointUp(endpoint)) break
+    if (Date.now() > deadline) return fail(`The WebView2 DevTools endpoint (${endpoint}) did not come up within 30s.`)
+    await delay(250)
+  }
+
+  let browser: Browser
+  try {
+    browser = await chromium.connectOverCDP(endpoint)
+  } catch (err) {
+    return fail(`Could not attach to ${endpoint}: ${err instanceof Error ? err.message : err}`)
+  }
 
   let page: Page | undefined
-  await expect
-    .poll(
-      () => {
-        page = browser
-          .contexts()
-          .flatMap((context) => context.pages())
-          .find((candidate) => candidate.url().startsWith(APP_ORIGIN))
-        return !!page
-      },
-      { timeout: 30_000, message: 'app page' },
-    )
-    .toBe(true)
-  await page!.waitForLoadState('domcontentloaded')
-  return { child, browser, page: page!, endpoint, exited }
+  const pageDeadline = Date.now() + 30_000
+  for (;;) {
+    page = browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .find((candidate) => candidate.url().startsWith(APP_ORIGIN))
+    if (page) break
+    if (launch.exit) {
+      await browser.close().catch(() => undefined)
+      return fail(`The app exited before a page from ${APP_ORIGIN} opened.`)
+    }
+    if (Date.now() > pageDeadline) {
+      const urls = browser.contexts().flatMap((context) => context.pages().map((candidate) => candidate.url()))
+      await browser.close().catch(() => undefined)
+      return fail(`No page from ${APP_ORIGIN} within 30s. Open pages: ${urls.length ? urls.join(', ') : 'none'}`)
+    }
+    await delay(250)
+  }
+  await page.waitForLoadState('domcontentloaded')
+  return { child, browser, page, endpoint, exited }
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -180,17 +309,30 @@ test.describe('tauri app', () => {
 
   test.beforeAll(() => {
     if (!fs.existsSync(exe)) {
-      throw new Error(`Missing ${exe}. Run "npm run test:e2e:tauri", which builds it first.`)
+      const dir = path.dirname(exe)
+      const found = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.toLowerCase().endsWith('.exe')) : []
+      throw new Error(
+        `Missing ${exe}. Run "npm run test:e2e:tauri", which builds it first.\n` +
+          (fs.existsSync(dir) ? `.exe files in ${dir}: ${found.length ? found.join(', ') : 'none'}` : `${dir} does not exist`),
+      )
     }
   })
 
   test.beforeEach(() => {
     profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'euclid-e2e-'))
+    launches = []
   })
 
-  test.afterEach(async () => {
+  test.afterEach(async ({}, testInfo) => {
     await stopApp(app)
     app = undefined
+    // On a failure, put each launch's output and log in the report
+    if (testInfo.status !== testInfo.expectedStatus) {
+      for (const [index, launch] of launches.entries()) {
+        await testInfo.attach(`app launch ${index + 1}`, { body: describeLaunch(launch), contentType: 'text/plain' })
+      }
+    }
+    launches = []
     await removeProfile(profileDir)
   })
 

@@ -10,6 +10,7 @@ import {
   buildProject,
   clearCanvasSelection,
   expectObjectCount,
+  mathEditorInput,
   openLeftPanel,
   openSeededProject,
   rightPanel,
@@ -63,14 +64,19 @@ test.describe('element creation & customization', () => {
 
     // Stroke settings popover: Solid -> Dashed
     await panel.getByRole('button', { name: 'Stroke settings' }).click()
-    const dashed = page.getByRole('button', { name: 'Dashed', exact: true })
+    // (the floating "Line actions" toolbar has a "Dashed" button too)
+    const strokeSettings = page.getByRole('dialog', { name: 'Stroke settings' })
+    const dashed = strokeSettings.getByRole('button', { name: 'Dashed', exact: true })
     await dashed.click()
     await expect(dashed).toHaveAttribute('data-active', 'true')
     await page.keyboard.press('Escape')
+    await expect(strokeSettings).toBeHidden()
 
     // Endpoint select: End point -> Arrow
-    await panel.getByRole('combobox', { name: 'End point' }).click()
+    const endPoint = panel.getByRole('combobox', { name: 'End point' })
+    await endPoint.click()
     await page.getByRole('option', { name: 'Arrow', exact: true }).click()
+    await expect(endPoint).toContainText('Arrow')
   })
 
   test('adds a QR code through the dialog and edits its content', async ({ page }) => {
@@ -89,17 +95,18 @@ test.describe('element creation & customization', () => {
     await addMathFormula(page, 'a^2 + b^2 = c^2')
     await expectObjectCount(page, 1)
 
-    const panel = rightPanel(page)
-    await expect(panel.getByText('Math Formula', { exact: true })).toBeVisible()
+    const panel = page.locator('.math-style-panel')
+    await expect(panel).toBeVisible()
+    await expect(panel.getByText('Formula', { exact: true }).first()).toBeVisible()
 
-    // The formula is echoed back into the read-only expression field
-    await expect(panel.locator('input[placeholder="No expression"]')).toHaveValue(/a\^2 \+ b\^2 = c\^2/)
+    // The formula is echoed back into the panel's quick-edit LaTeX field
+    await expect(panel.getByPlaceholder('LaTeX', { exact: true })).toHaveValue('a^2 + b^2 = c^2')
 
-    // The edit dialog re-opens with the existing expression
-    await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+    // The editor dialog re-opens with the existing expression
+    await panel.getByRole('button', { name: 'Open formula editor' }).first().click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByPlaceholder('e.g., E = mc^2')).toHaveValue('a^2 + b^2 = c^2')
+    await expect(mathEditorInput(page)).toHaveValue('a^2 + b^2 = c^2')
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(dialog).toBeHidden()
   })
@@ -138,12 +145,13 @@ test.describe('element creation & customization', () => {
 
     await openLeftPanel(page, 'layer')
 
-    // The panel lists the non-selectable workspace rect row plus the objects
-    await expect(page.locator('.layer-item')).toHaveCount(4)
-    await expect(page.locator('.layer-type-badge').filter({ hasText: 'RECT' })).toHaveCount(1)
+    // The panel lists the non-selectable workspace rect row plus the objects.
+    // Each row (LayerDraggableCom.vue) shows its type as the icon's title.
+    const rows = page.locator('.group\\/layer')
+    await expect(rows).toHaveCount(4)
 
-    for (const badge of ['TEXTBOX', 'PATH', 'POLYLINE']) {
-      await expect(page.locator('.layer-type-badge').filter({ hasText: badge })).toHaveCount(1)
+    for (const type of ['Rectangle', 'Text', 'Path', 'Line']) {
+      await expect(rows.locator(`[title="${type}"]`)).toHaveCount(1)
     }
 
     // The workspace rect does not count as an object

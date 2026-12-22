@@ -8,6 +8,7 @@ import {
   buildProject,
   clearCanvasSelection,
   expectObjectCount,
+  mathEditorInput,
   openLeftPanel,
   openSeededProject,
   readObjectCount,
@@ -62,8 +63,11 @@ test.describe('visual tour', () => {
     await capture('right panel — canvas size & background')
 
     await page.getByRole('button', { name: 'Download', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Export Image' })).toBeVisible()
-    await capture('right panel — export popover')
+    const download = page.getByRole('dialog', { name: 'Download' })
+    await expect(download.getByRole('button', { name: 'Export PNG' })).toBeVisible()
+    await capture('download dialog')
+    await download.getByRole('button', { name: 'Close' }).click()
+    await expect(download).toBeHidden()
     await clearCanvasSelection(page)
 
     await page.locator('[data-onboarding="left-sidebar"] button').last().click()
@@ -125,11 +129,8 @@ test.describe('visual tour', () => {
     await page.getByRole('button', { name: 'Math', exact: true }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await capture('math — latex editor dialog')
-    await page
-      .getByRole('dialog')
-      .getByPlaceholder('E = mc^2', { exact: true })
-      .fill('\\int_0^\\infty e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}')
-    await page.getByRole('dialog').getByRole('button', { name: 'Insert Formula' }).click()
+    await mathEditorInput(page).fill('\\int_0^\\infty e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}')
+    await page.getByRole('dialog').getByRole('button', { name: 'Add formula to page' }).click()
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 45_000 })
     await expectObjectCount(page, 5)
     await capture('math — rendered formula & panel')
