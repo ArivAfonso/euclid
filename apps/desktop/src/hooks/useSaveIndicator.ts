@@ -58,7 +58,7 @@ export const useSaveIndicator = () => {
           ? { status, label: 'Unsaved changes', title: 'Saved as soon as you finish editing. Click to save now.', actionable: true }
           : { status, label: 'Unsaved changes', title: `Autosave is off. Click or press ${shortcut} to save.`, actionable: true }
       case 'failed':
-        return { status, label: 'Couldn’t save', title: 'Storage is full, so your latest changes are not saved. Delete a project you no longer need, then click to try again.', actionable: true }
+        return { status, label: 'Couldn’t save', title: 'Your latest changes are not saved. Your disk may be full: free up some space, then click to try again.', actionable: true }
       case 'saved':
         return {
           status,

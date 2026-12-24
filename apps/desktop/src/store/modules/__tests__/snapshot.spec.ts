@@ -5,7 +5,8 @@ import { FabricCanvas } from '@/app/fabricCanvas'
 import { useSnapshotStore, useTemplatesStore } from '@/store'
 import type { Template } from '@/types/canvas'
 import { serializeProjectTemplates } from '@/utils/serializeProject'
-import { PROJECTS_STORAGE_KEY, invalidateProjects, readProjects, setAutosave, writeProjects } from '@/utils/projectStorage'
+import { addProjects, readProjectPages, setAutosave } from '@/utils/projectStorage'
+import { clearStoredProjects, readStoredProjects, refuseProjectWrites } from '@/__tests__/storedProjects'
 
 const h = vi.hoisted(() => ({ canvas: null as unknown }))
 
@@ -187,7 +188,7 @@ describe('store/snapshot', () => {
     await edit(() => find('box')!.set({ left: 222 }))
     // Saved, as on Ctrl+S / leaving the editor
     const saved = savedData()
-    await store.markSaved(projectId, saved)
+    await store.endSave(store.beginSave(projectId, saved), true)
     await store.closeProject()
 
     await showProject(saved)
@@ -230,26 +231,24 @@ describe('store/snapshot', () => {
 
   describe('autosave', () => {
     /** The project as stored, as the Projects page and reopening read it */
-    const storedBox = () => {
-      const projects = JSON.parse(localStorage.getItem(PROJECTS_STORAGE_KEY) ?? '[]')
-      const project = projects.find((p: any) => p.id === projectId)
-      return project?.canvasData[0].objects.find((o: any) => o.id === 'box')
+    const storedBox = async () => {
+      const project = (await readStoredProjects()).find((p) => p.id === projectId)
+      return project?.canvasData[0].objects.find((o: any) => o.id === 'box') as any
     }
 
     beforeEach(async () => {
-      localStorage.clear()
-      invalidateProjects()
+      await clearStoredProjects()
       setAutosave(true)
       const templates = [page('p1', [workspace, box])]
-      writeProjects([{ id: projectId, name: 'P', description: '', width: 800, height: 600, thumbnail: '', canvasData: templates, created: 1, modified: 1 }], true)
+      await addProjects([{ id: projectId, name: 'P', description: '', width: 800, height: 600, thumbnail: '', canvasData: templates, created: 1, modified: 1 }])
       // Open it again now that it is stored
-      await useSnapshotStore().openProject(projectId, readProjects()[0].canvasData)
+      await useSnapshotStore().openProject(projectId, (await readProjectPages(projectId))!)
     })
 
     it('saves an edit shortly after it, without waiting for the window to close', async () => {
       await edit(() => find('box')!.set({ left: 444 }))
       await wait(450)
-      expect(storedBox().left).toBe(444)
+      expect((await storedBox()).left).toBe(444)
     })
 
     it('does not save mid-drag, only once the drag ends', async () => {
@@ -257,11 +256,11 @@ describe('store/snapshot', () => {
       find('box')!.set({ left: 50 })
       canvas().fire('object:modified', { target: find('box') } as any)
       await wait(450)
-      expect(storedBox().left).toBe(10)
+      expect((await storedBox()).left).toBe(10)
 
       window.dispatchEvent(new Event('pointerup'))
       await wait(450)
-      expect(storedBox().left).toBe(50)
+      expect((await storedBox()).left).toBe(50)
     })
 
     it('saves undo and redo too', async () => {
@@ -270,15 +269,15 @@ describe('store/snapshot', () => {
       await wait(450)
       await store.unDo()
       await wait(100)
-      expect(storedBox().left).toBe(10)
+      expect((await storedBox()).left).toBe(10)
     })
 
     it('does not rewrite a project that was only opened', async () => {
-      const before = localStorage.getItem(PROJECTS_STORAGE_KEY)
+      const before = await readStoredProjects()
       find('box')!.set({ width: 51 }) // a follow-up change after loading, before any input
       await edit(() => {})
       await wait(450)
-      expect(localStorage.getItem(PROJECTS_STORAGE_KEY)).toBe(before)
+      expect(await readStoredProjects()).toEqual(before)
     })
 
     it('reopens an autosaved project with its history', async () => {
@@ -287,7 +286,7 @@ describe('store/snapshot', () => {
       await wait(450)
       await store.closeProject()
 
-      const saved = readProjects()[0].canvasData
+      const saved = (await readProjectPages(projectId))!
       await showProject(saved)
       await store.openProject(projectId, saved)
       expect(find('box')!.left).toBe(222)
@@ -299,7 +298,7 @@ describe('store/snapshot', () => {
     it('saves what is pending when the project closes', async () => {
       await edit(() => find('box')!.set({ left: 77 }))
       await useSnapshotStore().closeProject()
-      expect(storedBox().left).toBe(77)
+      expect((await storedBox()).left).toBe(77)
     })
 
     describe('save status', () => {
@@ -342,9 +341,9 @@ describe('store/snapshot', () => {
         await wait(450)
         expect(store.saveStatus).toBe('pending')
 
-        expect(store.saveNow()).toBe(true)
+        expect(await store.saveNow()).toBe(true)
         expect(store.saveStatus).toBe('saved')
-        expect(storedBox().left).toBe(555)
+        expect((await storedBox()).left).toBe(555)
 
         await edit(() => find('box')!.set({ left: 556 }))
         await wait(450)
@@ -352,66 +351,116 @@ describe('store/snapshot', () => {
         setAutosave(true) // writes what is waiting
         await wait(100)
         expect(store.saveStatus).toBe('saved')
-        expect(storedBox().left).toBe(556)
+        expect((await storedBox()).left).toBe(556)
       })
 
       it('says so when storage is full, and tries again on request', async () => {
         const store = useSnapshotStore()
         vi.spyOn(console, 'error').mockImplementation(() => {})
-        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
-        })
+        const refused = refuseProjectWrites()
         await edit(() => find('box')!.set({ left: 321 }))
         await wait(450)
         expect(store.saveStatus).toBe('failed')
 
         // Not hammered on every click while it can't work
-        const attempts = setItem.mock.calls.length
+        const attempts = refused.attempts()
         window.dispatchEvent(new Event('pointerup'))
         await wait(450)
-        expect(setItem.mock.calls.length).toBe(attempts)
+        expect(refused.attempts()).toBe(attempts)
         expect(store.saveStatus).toBe('failed')
 
-        expect(store.saveNow()).toBe(false)
+        expect(await store.saveNow()).toBe(false)
         expect(store.saveStatus).toBe('failed')
 
-        setItem.mockRestore()
-        expect(store.saveNow()).toBe(true)
+        refused.restore()
+        expect(await store.saveNow()).toBe(true)
         expect(store.saveStatus).toBe('saved')
-        expect(storedBox().left).toBe(321)
+        expect((await storedBox()).left).toBe(321)
       })
 
       it('retries by itself on the next change after a failure', async () => {
         const store = useSnapshotStore()
         vi.spyOn(console, 'error').mockImplementation(() => {})
-        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
-        })
+        const refused = refuseProjectWrites()
         await edit(() => find('box')!.set({ left: 100 }))
         await wait(450)
         expect(store.saveStatus).toBe('failed')
 
-        setItem.mockRestore()
+        refused.restore()
         await edit(() => find('box')!.set({ left: 101 }))
         await wait(450)
         expect(store.saveStatus).toBe('saved')
-        expect(storedBox().left).toBe(101)
+        expect((await storedBox()).left).toBe(101)
       })
 
       it('reports a failed full save, and nothing once the project is closed', async () => {
         const store = useSnapshotStore()
-        store.markSaveFailed(projectId)
+        await store.endSave(store.beginSave(projectId, savedData()), false)
         expect(store.saveStatus).toBe('failed')
         await store.closeProject()
         expect(store.saveStatus).toBe('none')
       })
     })
 
+    describe('edits made while a save is being written', () => {
+      it('are not taken for saved, and are saved next', async () => {
+        const store = useSnapshotStore()
+        await edit(() => find('box')!.set({ left: 100 }))
+        const save = store.beginSave(projectId, savedData())
+        await edit(() => find('box')!.set({ left: 200 }))
+        await wait(400)
+        expect(store.saveStatus).toBe('saving')
+        expect((await storedBox()).left).toBe(10) // waits for the save under way
+
+        await store.endSave(save, true)
+        await wait(100)
+        expect((await storedBox()).left).toBe(200)
+        expect(store.saveStatus).toBe('saved')
+      })
+
+      it('are saved when undone back to what was stored before it', async () => {
+        const store = useSnapshotStore()
+        await edit(() => find('box')!.set({ left: 100 }))
+        const writing = store.saveNow()
+        await store.unDo()
+        await writing
+        await wait(100)
+        expect((await storedBox()).left).toBe(10)
+      })
+
+      it('are saved when the project closes meanwhile', async () => {
+        const store = useSnapshotStore()
+        await edit(() => find('box')!.set({ left: 100 }))
+        void store.saveNow()
+        find('box')!.set({ left: 200 })
+        await store.closeProject()
+        expect((await storedBox()).left).toBe(200)
+
+        const saved = (await readProjectPages(projectId))!
+        await showProject(saved)
+        await store.openProject(projectId, saved)
+        await store.unDo()
+        expect(find('box')!.left).toBe(100)
+      })
+    })
+
+    it('lets a project be reopened while its last save is still landing', async () => {
+      const store = useSnapshotStore()
+      await edit(() => find('box')!.set({ left: 88 }))
+      void store.closeProject()
+      const saved = (await readProjectPages(projectId))!
+      expect((saved[0].objects as any[]).find((o) => o.id === 'box').left).toBe(88)
+
+      await showProject(saved)
+      await store.openProject(projectId, saved)
+      expect(store.canUndo).toBe(true)
+    })
+
     it('leaves the saved project alone when autosave is off', async () => {
       setAutosave(false)
       await edit(() => find('box')!.set({ left: 555 }))
       await wait(450)
-      expect(storedBox().left).toBe(10)
+      expect((await storedBox()).left).toBe(10)
       setAutosave(true)
     })
   })

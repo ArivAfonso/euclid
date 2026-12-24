@@ -33,10 +33,6 @@
                 <span class="ml-auto text-[10px] text-muted-foreground">{{ autoSaveEnabled ? 'On' : 'Off' }}</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator class="my-0.5" />
-              <DropdownMenuItem @click="handleImportPowerPoint" class="text-xs h-6 cursor-pointer my-1 text-muted-foreground">
-                <span>Import PowerPoint...</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator class="my-0.5" />
               <DropdownMenuItem @click="handleExport" class="text-xs h-6 cursor-pointer my-1 text-muted-foreground">
                 <span>Export</span>
                 <span class="ml-auto text-[10px] text-muted-foreground">Ctrl+E</span>
@@ -316,9 +312,10 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { desktopWindow } from '@/platform/window'
 import { hasNativeWindowControls } from '@/platform/env'
-import { isAutosaveOn, setAutosave } from '@/utils/projectStorage'
+import { isAutosaveOn, projectWritesDone, setAutosave } from '@/utils/projectStorage'
+import { createLeaveGuard } from '@/utils/leaveUnsaved'
 import { setAppMenu, type AppMenu, type AppMenuEntry, type AppMenuSection } from '@/platform/appMenu'
-import { openFile, saveAs } from '@/platform/files'
+import { saveAs } from '@/platform/files'
 import { openExternal } from '@/platform/external'
 import { getAppInfo } from '@/platform/appInfo'
 import useProjects from '@/hooks/useProjects'
@@ -328,7 +325,6 @@ import ThemeToggle from './ThemeToggle.vue'
 import DocumentationModal from './DocumentationModal.vue'
 import SystemInfoModal from './SystemInfoModal.vue'
 import SettingsModal from './SettingsModal.vue'
-import { importFromPPTX } from '@/utils/pptImport'
 import { toast } from '@/components/ui/toast'
 import {
   DropdownMenu,
@@ -430,16 +426,23 @@ const minimizeWindow = () => desktopWindow.minimize()
 
 const toggleMaximize = () => desktopWindow.toggleMaximize()
 
-/** Saves the open project, if there is one, before the window closes */
-const saveBeforeClose = async () => {
+const mayClose = createLeaveGuard('Closing Euclid again quits without saving.')
+
+/**
+ * Saves the open project, if there is one, before the window closes. False
+ * keeps the window open, because the project couldn't be saved.
+ */
+const saveBeforeClose = async (): Promise<boolean> => {
   const save = (window as any).__euclidSave
-  if (!save) return
-  mainStore.setSavingProject(true)
-  try {
-    await save()
-  } finally {
-    mainStore.setSavingProject(false)
+  if (!save) {
+    // On the Projects page: a rename or delete may still be on its way to storage
+    await projectWritesDone()
+    return true
   }
+  mainStore.setSavingProject(true)
+  const saved = await save()
+  mainStore.setSavingProject(false)
+  return mayClose(saved)
 }
 
 // Same path as the OS close button: saveBeforeClose runs first
@@ -469,10 +472,10 @@ const handleNewFile = async () => {
 const handleSave = async () => {
   if ((window as any).__euclidSave) {
     try {
-      await (window as any).__euclidSave()
+      if (!(await (window as any).__euclidSave())) throw new Error('Storage did not take the project')
       toast({ title: 'Saved', description: 'Project saved successfully.' })
     } catch {
-      toast({ title: 'Save Failed', description: 'Could not save the project.', variant: 'destructive' })
+      toast({ title: 'Save Failed', description: 'Could not save the project. Your disk may be full: free up some space, then try again.', variant: 'destructive' })
     }
   } else {
     toast({ title: 'Nothing to Save', description: 'Open a project first to save.' })
@@ -499,36 +502,6 @@ const handleAutoSave = () => {
     title: autoSaveEnabled.value ? 'Auto Save Enabled' : 'Auto Save Disabled',
     description: autoSaveEnabled.value ? 'Every change is saved as you make it.' : 'Changes are saved when you close the project.',
   })
-}
-
-const handleImportPowerPoint = async () => {
-  try {
-    const file = await openFile({
-      title: 'Import PowerPoint File',
-      filters: [{ name: 'PowerPoint presentation', extensions: ['pptx'] }],
-    })
-    if (!file) return
-
-    toast({ title: 'Importing', description: 'Converting PowerPoint file...' })
-
-    const templates = await importFromPPTX(file.data)
-
-    if (!templates || templates.length === 0) {
-      toast({ title: 'Error', description: 'No slides could be imported.', variant: 'destructive' })
-      return
-    }
-
-    const templatesStore = useTemplatesStore()
-    await templatesStore.changeTemplate(templates)
-
-    toast({
-      title: 'Success',
-      description: `Imported ${templates.length} slide(s) from PowerPoint.`,
-    })
-  } catch (err) {
-    console.error('PPT import failed:', err)
-    toast({ title: 'Import Failed', description: String(err), variant: 'destructive' })
-  }
 }
 
 const handleExport = () => {
@@ -835,8 +808,6 @@ const macMenuSections = computed((): AppMenuSection[] => {
         ? [
             { id: 'save-as', symbol: 'square.and.arrow.down.on.square', text: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', action: handleSaveAs },
             { id: 'auto-save', symbol: 'clock.arrow.circlepath', text: 'Auto Save', checked: autoSaveEnabled.value, action: handleAutoSave },
-            'separator',
-            { id: 'import-pptx', symbol: 'square.and.arrow.down', text: 'Import PowerPoint…', action: handleImportPowerPoint },
             'separator',
             { id: 'export', symbol: 'square.and.arrow.up', text: 'Export…', accelerator: 'CmdOrCtrl+E', action: handleExport },
             // ⌘P: the page's hotkey always takes it

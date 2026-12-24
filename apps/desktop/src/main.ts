@@ -19,6 +19,8 @@ import Directive from "@/plugins/directive"
 import { desktopWindow } from "@/platform/window"
 import { logUncaughtErrors } from "@/platform/log"
 import { hideOpeningFocusRing } from "@/utils/quietAutoFocus"
+import { loadProjects } from "@/utils/projectStorage"
+import { moveLegacyUploads } from "@/utils/uploadStorage"
 
 // Desktop builds write uncaught errors to the log file
 logUncaughtErrors();
@@ -31,10 +33,18 @@ app.use(createPinia());
 app.use(Icon);
 app.use(Component);
 app.use(Directive);
-app.mount("#app");
 
-// Tauri starts the window hidden; show it once the first frame has painted.
-// No-op in the browser.
-requestAnimationFrame(() => {
-  desktopWindow.show().catch((err) => console.warn('Could not show window:', err))
+// Frees the localStorage space old uploads take; nothing waits for it
+moveLegacyUploads();
+
+// The pages read the project list synchronously, so it has to be there first.
+// Never rejects: if the list can't be read, the Projects page says so.
+loadProjects().then(() => {
+  app.mount("#app");
+
+  // Tauri starts the window hidden; show it once the first frame has painted.
+  // No-op in the browser.
+  requestAnimationFrame(() => {
+    desktopWindow.show().catch((err) => console.warn('Could not show window:', err))
+  })
 });

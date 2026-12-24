@@ -102,6 +102,8 @@ export interface IDisposable {
    * (like a "Saving..." indicator) before the freeze.
    */
   export const yieldToPaint = (): Promise<void> => {
+    // A hidden or minimized window never paints, and quitting from there still has to save
+    if (document.hidden) return yieldToMain()
     return new Promise((resolve) => {
       requestAnimationFrame(() => {
         // Double rAF: the first fires before paint (layout complete),

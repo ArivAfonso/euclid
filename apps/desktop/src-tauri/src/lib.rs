@@ -1,10 +1,14 @@
 mod files;
 mod fonts;
+#[cfg(target_os = "macos")]
+mod macos_quit;
 mod menu_symbols;
+#[cfg(windows)]
+mod window_icons;
 
 use std::{
-  sync::atomic::{AtomicBool, Ordering},
-  time::Duration,
+  sync::Mutex,
+  time::{Duration, Instant},
 };
 
 use serde::Serialize;
@@ -21,16 +25,25 @@ const LIGHT_BACKGROUND: Color = Color(0xff, 0xff, 0xff, 0xff);
 /// script error, a slow first dev-server load), show it anyway after this long.
 const SHOW_FALLBACK: Duration = Duration::from_secs(3);
 
-/// How long the renderer gets to save after a close request before the window
-/// closes anyway.
+/// How long the renderer gets to answer a close request before the window
+/// closes anyway (it crashed, or never loaded).
 const CLOSE_GRACE: Duration = Duration::from_secs(4);
+
+/// How long it then gets to save. Only a save that hangs takes this long; the
+/// limit keeps the window closable.
+const SAVE_GRACE: Duration = Duration::from_secs(60);
 
 /// Log files rotate at this size, keeping one previous file.
 const LOG_FILE_SIZE: u128 = 5 * 1024 * 1024;
 
-/// Set once a close request has been sent to the renderer, so clicking Close
-/// again while it saves doesn't start a second save.
-static CLOSING: AtomicBool = AtomicBool::new(false);
+/// When the window closes even without the renderer's go-ahead. Set while a
+/// close request is with the renderer, so clicking Close again while it saves
+/// doesn't start a second save.
+static CLOSE_DEADLINE: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn close_deadline() -> std::sync::MutexGuard<'static, Option<Instant>> {
+  CLOSE_DEADLINE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 /// Opens the webview devtools (Help → Developer Tools), or brings them
 /// forward if already open. There's no toggle: WebView2 can't report or close
@@ -44,10 +57,41 @@ fn open_devtools(window: WebviewWindow) {
   let _ = window;
 }
 
+/// The renderer got `prepare-close` and starts saving: give it time to finish.
+#[tauri::command]
+fn close_saving() {
+  if let Some(deadline) = close_deadline().as_mut() {
+    *deadline = Instant::now() + SAVE_GRACE;
+  }
+}
+
+/// The renderer couldn't save after `prepare-close`, so the window stays open.
+/// It says so on the page, which has to be in view: the close can come from
+/// the menu bar or the taskbar with the window minimized.
+#[tauri::command]
+fn keep_open(window: WebviewWindow) {
+  *close_deadline() = None;
+  #[cfg(target_os = "macos")]
+  macos_quit::answer(window.app_handle(), false);
+  let _ = window.unminimize();
+  let _ = window.show();
+  let _ = window.set_focus();
+}
+
 /// The renderer has saved after `prepare-close`; close the window now.
 #[tauri::command]
 fn confirm_close(window: WebviewWindow) -> Result<(), String> {
-  window.destroy().map_err(|err| err.to_string())
+  finish_close(&window.as_ref().window()).map_err(|err| err.to_string())
+}
+
+/// Closes the window for good, which ends the app.
+fn finish_close(window: &Window) -> tauri::Result<()> {
+  // Quitting from the Dock: macOS is waiting to end the app itself
+  #[cfg(target_os = "macos")]
+  if macos_quit::answer(window.app_handle(), true) {
+    return Ok(());
+  }
+  window.destroy()
 }
 
 #[derive(Serialize)]
@@ -74,25 +118,39 @@ fn app_info(app: AppHandle) -> AppInfo {
 }
 
 /// Save before close, for the OS close button, Alt+F4 and the titlebar's own
-/// Close button (which asks for a close rather than destroying the window).
-/// The close is held while the renderer saves; it answers with
-/// `confirm_close`. If it doesn't answer in time, the window closes anyway.
+/// Close button (which asks for a close rather than destroying the window),
+/// and for quitting from the Dock (macos_quit.rs).
+/// The close is held while the renderer saves: it answers with `close_saving`,
+/// then `confirm_close`, or `keep_open` if the save failed. If it doesn't
+/// answer in time, the window closes anyway.
 fn handle_close_request(window: &Window) {
-  if CLOSING.swap(true, Ordering::SeqCst) {
-    return;
+  {
+    let mut deadline = close_deadline();
+    if deadline.is_some() {
+      return;
+    }
+    *deadline = Some(Instant::now() + CLOSE_GRACE);
   }
 
   if let Err(err) = window.emit_to(window.label(), "prepare-close", ()) {
     log::warn!("could not ask the renderer to save before closing: {err}");
-    let _ = window.destroy();
+    let _ = finish_close(window);
     return;
   }
 
   let window = window.clone();
   std::thread::spawn(move || {
-    std::thread::sleep(CLOSE_GRACE);
+    loop {
+      // Kept open: a later close request starts its own thread
+      let Some(deadline) = *close_deadline() else { return };
+      let left = deadline.saturating_duration_since(Instant::now());
+      if left.is_zero() {
+        break;
+      }
+      std::thread::sleep(left);
+    }
     log::warn!("renderer did not confirm the close in time; closing anyway");
-    let _ = window.destroy();
+    let _ = finish_close(&window);
   });
 }
 
@@ -195,7 +253,9 @@ pub fn run() {
     .plugin(tauri_plugin_updater::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
       app_info,
+      close_saving,
       confirm_close,
+      keep_open,
       open_devtools,
       files::open_file_dialog,
       files::save_file_dialog,
@@ -203,6 +263,13 @@ pub fn run() {
       menu_symbols::set_menu_symbols,
     ])
     .on_window_event(|window, event| {
+      // The icons are sized for one display scale
+      #[cfg(windows)]
+      if let WindowEvent::ScaleFactorChanged { .. } = event
+        && let Ok(hwnd) = window.hwnd()
+      {
+        window_icons::apply(hwnd);
+      }
       if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
         handle_close_request(window);
@@ -216,11 +283,17 @@ pub fn run() {
       let dark = matches!(window.theme(), Ok(Theme::Dark));
       window.set_background_color(Some(if dark { DARK_BACKGROUND } else { LIGHT_BACKGROUND }))?;
 
+      #[cfg(windows)]
+      window_icons::apply(window.hwnd()?);
+
       // Dev builds keep the shortcuts (reload and devtools are useful there)
       #[cfg(windows)]
       if !cfg!(debug_assertions) {
         disable_browser_accelerators(&window)?;
       }
+
+      #[cfg(target_os = "macos")]
+      macos_quit::install(app.handle());
 
       let fallback = window.clone();
       std::thread::spawn(move || {

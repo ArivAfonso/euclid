@@ -113,6 +113,7 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import { toast } from '@/components/ui/toast'
 import { getDesktopUpdater, scheduleBackgroundUpdateCheck, updateNeedsAdminPrompt, type UpdateStatus } from '@/platform/updater'
 
 // ─── State ──────────────────────────────────────────────
@@ -151,10 +152,14 @@ async function handleDownload() {
 async function handleInstall() {
   if (!updater) return
   // Installing quits the app without the usual save-before-close, so save first
-  try {
-    await (window as any).__euclidSave?.()
-  } catch (err) {
-    console.error('Save before update failed:', err)
+  const saved = await (window as any).__euclidSave?.()
+  if (saved === false) {
+    toast({
+      title: 'Update not installed',
+      description: 'Installing it restarts Euclid, and the open project could not be saved first. Your disk may be full: free up some space, then try again.',
+      variant: 'destructive',
+    })
+    return
   }
   await updater.install()
 }

@@ -466,7 +466,7 @@ const {
   getSubfolders,
   getFolderPath,
   updateFolderColor,
-  invalidateProjectsCache,
+  refreshProjects,
   generateMissingThumbnails
 } = useProjects()
 const templatesStore = useTemplatesStore()
@@ -789,10 +789,11 @@ const confirmRename = (projectId: string, currentName: string) => {
   showRenameDialog.value = true
 }
 
-const handleRename = () => {
+const handleRename = async () => {
   if (!renameProjectName.value.trim()) return
   
-  const success = renameProject(renameProjectId.value, renameProjectName.value)
+  showRenameDialog.value = false
+  const success = await renameProject(renameProjectId.value, renameProjectName.value)
   if (success) {
     toast({
       title: 'Project renamed',
@@ -806,10 +807,6 @@ const handleRename = () => {
       variant: 'destructive'
     })
   }
-  
-  showRenameDialog.value = false
-  renameProjectId.value = ''
-  renameProjectName.value = ''
 }
 
 const confirmDelete = (projectId: string, projectName: string) => {
@@ -818,8 +815,9 @@ const confirmDelete = (projectId: string, projectName: string) => {
   showDeleteDialog.value = true
 }
 
-const handleDelete = () => {
-  const success = deleteProject(deleteProjectId.value)
+const handleDelete = async () => {
+  showDeleteDialog.value = false
+  const success = await deleteProject(deleteProjectId.value)
   if (success) {
     toast({
       title: 'Project deleted',
@@ -833,10 +831,6 @@ const handleDelete = () => {
       variant: 'destructive'
     })
   }
-  
-  showDeleteDialog.value = false
-  deleteProjectId.value = ''
-  deleteProjectName.value = ''
 }
 
 // ==================== FOLDER HANDLERS ====================
@@ -917,17 +911,20 @@ const confirmDeleteFolder = (folderId: string, folderName: string) => {
   showDeleteFolderDialog.value = true
 }
 
-const handleDeleteFolder = () => {
-  const success = deleteFolder(deleteFolderId.value, deleteFolderContents.value)
+const handleDeleteFolder = async () => {
+  showDeleteFolderDialog.value = false
+  const folderId = deleteFolderId.value
+  const withContents = deleteFolderContents.value
+  const success = await deleteFolder(folderId, withContents)
   if (success) {
     toast({
       title: 'Folder deleted',
-      description: deleteFolderContents.value 
+      description: withContents
         ? 'The folder and its contents have been deleted.' 
         : 'The folder has been deleted and its contents moved to root.'
     })
     // If we're inside the deleted folder, go back to root
-    if (currentFolderId.value === deleteFolderId.value) {
+    if (currentFolderId.value === folderId) {
       currentFolderId.value = null
     }
     loadProjects()
@@ -938,10 +935,6 @@ const handleDeleteFolder = () => {
       variant: 'destructive'
     })
   }
-  
-  showDeleteFolderDialog.value = false
-  deleteFolderId.value = ''
-  deleteFolderName.value = ''
 }
 
 const handleFolderColorChange = (folderId: string, color: string) => {
@@ -951,8 +944,8 @@ const handleFolderColorChange = (folderId: string, color: string) => {
   }
 }
 
-const handleMoveProject = (projectId: string, folderId: string | null) => {
-  const success = moveProjectToFolder(projectId, folderId)
+const handleMoveProject = async (projectId: string, folderId: string | null) => {
+  const success = await moveProjectToFolder(projectId, folderId)
   if (success) {
     toast({
       title: 'Project moved',
@@ -981,12 +974,20 @@ const handleDropOnFolder = (event: DragEvent, folderId: string) => {
 }
 
 onMounted(() => {
-  // Invalidate the module-level project cache so we read fresh data from localStorage.
-  // This prevents stale data from appearing when navigating back from the editor.
-  // Also ensures the "projects got copied" scenario doesn't happen.
-  invalidateProjectsCache()
   loadProjects()
-  renderMissingThumbnails()
+  // Read the list again behind that: the editor's last save may still be landing,
+  // and in the web build another tab may have changed it
+  void refreshProjects().then((read) => {
+    loadProjects()
+    renderMissingThumbnails()
+    if (!read) {
+      toast({
+        title: 'Some projects could not be loaded',
+        description: 'They have not been deleted. Restart Euclid to try again.',
+        variant: 'destructive'
+      })
+    }
+  })
   // If the user navigated here from the editor, dismiss the "Saving project..." overlay
   // now that all data is loaded and the grid is about to render
   mainStore.setSavingProject(false)

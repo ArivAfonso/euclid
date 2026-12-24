@@ -76,8 +76,9 @@ export class HistoryStack {
     this.entries[this.cursor] = state
   }
 
-  markSaved() {
-    this.savedCursor = this.cursor
+  /** `state` is what the project's last save wrote; the current state may have moved on since */
+  markSaved(state = this.current) {
+    this.savedCursor = state ? this.entries.indexOf(state) : -1
   }
 
   undo(): HistoryStep | null {

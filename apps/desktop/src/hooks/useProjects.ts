@@ -14,7 +14,17 @@ import {
   type ImportedProjectDraft
 } from '@/utils/projectImport'
 import { renderTemplateThumbnail } from '@/utils/templateThumbnail'
-import { invalidateProjects, readProjects, writeProjects, type SavedProject } from '@/utils/projectStorage'
+import {
+  addProjects,
+  loadProjects,
+  readProjectPages,
+  readProjects,
+  removeProjects,
+  saveProjectPages,
+  updateProjects,
+  type NewProject,
+  type SavedProject
+} from '@/utils/projectStorage'
 
 export type { SavedProject } from '@/utils/projectStorage'
 
@@ -182,8 +192,10 @@ const loadFontsForTemplates = async (templates: Template[]) => {
   await Promise.allSettled(fontLoadPromises)
 }
 
-// The saved projects themselves (with their in-memory cache) live in utils/projectStorage
+// The saved projects themselves live in utils/projectStorage
 let _projectLoadRequest = 0
+// While a project's pages are being read, the canvas still shows the previous one
+let _readingPages = false
 
 // ── Background thumbnail rendering (Projects page) ──
 // One worker at a time, shared by every useProjects() instance. Projects it has
@@ -194,23 +206,19 @@ const _thumbnailAttempted = new Set<string>()
 const _thumbnailListeners = new Set<() => void>()
 
 const needsThumbnail = (project: SavedProject): boolean =>
-  !project.thumbnail &&
-  Array.isArray(project.canvasData) &&
-  project.canvasData.length > 0 &&
-  !_thumbnailAttempted.has(project.id)
+  !project.thumbnail && !_thumbnailAttempted.has(project.id)
 
 export default () => {
   const templatesStore = useTemplatesStore()
 
-  // All saved projects (parsed once, then served from memory; see utils/projectStorage)
+  // All saved projects, without their pages (see utils/projectStorage)
   const getSavedProjects = (): SavedProject[] => readProjects()
 
-  // Invalidate projects cache (call after any mutation)
-  const invalidateProjectsCache = () => invalidateProjects()
+  // Read the list from storage again; false if saved projects couldn't be read
+  const refreshProjects = (): Promise<boolean> => loadProjects()
 
-  // Save projects: memory at once, storage right away when `synchronous`
-  // (must survive navigation or close), otherwise when the browser is idle
-  const saveProjectsToStorage = (projects: SavedProject[], synchronous = false) => writeProjects(projects, synchronous)
+  // A project's pages as last saved; null if there is no such project
+  const getProjectPages = (projectId: string): Promise<Template[] | null> => readProjectPages(projectId)
 
   // Generate thumbnail from current canvas
   const generateThumbnail = async (): Promise<string> => {
@@ -265,7 +273,7 @@ export default () => {
     }
   }
 
-  // Save current project
+  // Save current project as a new one; null if it couldn't be stored
   const saveProject = async (name: string, description: string = ''): Promise<SavedProject | null> => {
     try {
       const { templates } = storeToRefs(templatesStore)
@@ -285,7 +293,7 @@ export default () => {
       const thumbnail = await generateThumbnail()
       const now = Date.now()
 
-      const project: SavedProject = {
+      const project: NewProject = {
         id: nanoid(),
         name,
         description,
@@ -297,68 +305,48 @@ export default () => {
         modified: now
       }
 
-      const projects = getSavedProjects()
-      projects.unshift(project) // Add to beginning
-      saveProjectsToStorage(projects, true) // synchronous — must survive navigation
-
-      return project
+      return (await addProjects([project])) ? getProject(project.id) : null
     } catch (error) {
       console.error('Error saving project:', error)
       return null
     }
   }
 
-  // Update existing project
+  // Save the open project's pages from the canvas, along with `updates`
   const updateProject = async (projectId: string, updates: Partial<SavedProject>): Promise<boolean> => {
     try {
-      const projects = getSavedProjects()
-      const index = projects.findIndex(p => p.id === projectId)
-      
-      if (index === -1) {
+      if (!getProject(projectId)) {
         return false
+      }
+
+      const { templates } = storeToRefs(templatesStore)
+      const [canvas] = useCanvas()
+      if (!canvas || _readingPages) {
+        return updateProjects([projectId], { ...updates, modified: Date.now() })
       }
 
       // ── Phase 1: Canvas serialization ──
-      if (updates.canvasData === undefined) {
-        const { templates } = storeToRefs(templatesStore)
-        const [canvas] = useCanvas()
-        
-        if (canvas) {
-          const canvasData = serializeProjectTemplates(canvas, templates.value, templatesStore.templateIndex)
-          updates.canvasData = canvasData
+      const canvasData = serializeProjectTemplates(canvas, templates.value, templatesStore.templateIndex)
+      const pagesJSON = JSON.stringify(canvasData)
+      // The artboard can be resized in the editor — keep the dimensions
+      // listed on the Projects page in sync with the template being saved.
+      const size = getTemplateArtboardSize(
+        canvasData[templatesStore.templateIndex] ?? canvasData[0]
+      )
 
-          // The artboard can be resized in the editor — keep the dimensions
-          // listed on the Projects page in sync with the template being saved.
-          const size = getTemplateArtboardSize(
-            canvasData[templatesStore.templateIndex] ?? canvasData[0]
-          )
-          if (updates.width === undefined) updates.width = size.width
-          if (updates.height === undefined) updates.height = size.height
-        }
-      }
-
-      // ── Phase 2: Persist to localStorage ──
+      // ── Phase 2: Persist ──
       // NOTE: Thumbnail is NOT generated here — it's deferred to
       // generateAndSaveThumbnail(), called only when the user leaves the editor
-      projects[index] = {
-        ...projects[index],
-        ...updates,
-        modified: Date.now()
-      }
-
-      // Write synchronously — this is called on explicit user save or navigate-away,
-      // so the data must survive navigation immediately
-      if (!saveProjectsToStorage(projects, true)) {
-        // Storage is full: the editor's save indicator must not say "saved"
-        if (updates.canvasData) useSnapshotStore().markSaveFailed(projectId)
-        return false
-      }
-      // Remember which undo step this save matches, so the history can be
-      // resumed when the project is opened again
-      if (updates.canvasData) {
-        await useSnapshotStore().markSaved(projectId, projects[index].canvasData)
-      }
-      return true
+      //
+      // The history notes which undo step this save matches, so it can be
+      // resumed when the project is opened again. It's told before the write:
+      // edits made while that runs are not part of this save.
+      const snapshotStore = useSnapshotStore()
+      const save = snapshotStore.beginSave(projectId, canvasData)
+      const written = await saveProjectPages(projectId, pagesJSON, { ...size, ...updates, modified: Date.now() })
+      // On a failure the editor's save indicator must not say "saved"
+      await snapshotStore.endSave(save, written)
+      return written
     } catch (error) {
       console.error('Error updating project:', error)
       return false
@@ -370,14 +358,9 @@ export default () => {
   // This keeps the expensive canvas.toDataURL() call out of the editing hot-path.
   const generateAndSaveThumbnail = async (projectId: string): Promise<boolean> => {
     try {
-      const projects = getSavedProjects()
-      const index = projects.findIndex(p => p.id === projectId)
-      if (index === -1) return false
+      if (!getProject(projectId)) return false
       const thumbnail = await generateThumbnail()
-      projects[index].thumbnail = thumbnail
-      projects[index].modified = Date.now()
-      saveProjectsToStorage(projects, true)
-      return true
+      return await updateProjects([projectId], { thumbnail, modified: Date.now() })
     } catch (error) {
       console.error('Error generating thumbnail:', error)
       return false
@@ -389,26 +372,29 @@ export default () => {
     const loadRequest = ++_projectLoadRequest
 
     try {
-      const projects = getSavedProjects()
-      const project = projects.find(p => p.id === projectId)
-      
-      if (!project) {
+      _readingPages = true
+      const pages = await getProjectPages(projectId)
+      // A newer navigation superseded this load while the pages were read.
+      if (loadRequest !== _projectLoadRequest) return true
+
+      if (!pages) {
         console.error('Project not found:', projectId)
         return false
       }
 
       // Ensure canvas data is valid
-      if (!project.canvasData || project.canvasData.length === 0) {
+      if (pages.length === 0) {
         console.error('Invalid project data')
         return false
       }
 
       // Validate/normalize each template (shared with the bulk import flow)
-      const validatedData = project.canvasData.map((template) => normalizeProjectTemplate(template))
+      const validatedData = pages.map((template) => normalizeProjectTemplate(template))
 
       // Replace project state before waiting for fonts so the old project's
       // templates cannot be serialized into the new project during loading.
       templatesStore.replaceProjectTemplates(validatedData)
+      _readingPages = false
       const [canvas] = useCanvas()
       if (canvas) {
         canvas.discardActiveObject()
@@ -426,42 +412,21 @@ export default () => {
     } catch (error) {
       console.error('Error loading project:', error)
       return false
+    } finally {
+      if (loadRequest === _projectLoadRequest) _readingPages = false
     }
   }
 
   // Delete project
-  const deleteProject = (projectId: string): boolean => {
-    try {
-      const projects = getSavedProjects()
-      const filtered = projects.filter(p => p.id !== projectId)
-      saveProjectsToStorage(filtered)
-      void deleteHistory(projectId)
-      return true
-    } catch (error) {
-      console.error('Error deleting project:', error)
-      return false
-    }
+  const deleteProject = async (projectId: string): Promise<boolean> => {
+    if (!(await removeProjects([projectId]))) return false
+    void deleteHistory(projectId)
+    return true
   }
 
   // Rename project
-  const renameProject = (projectId: string, newName: string): boolean => {
-    try {
-      const projects = getSavedProjects()
-      const index = projects.findIndex(p => p.id === projectId)
-      
-      if (index === -1) {
-        return false
-      }
-
-      projects[index].name = newName
-      projects[index].modified = Date.now()
-      saveProjectsToStorage(projects)
-      return true
-    } catch (error) {
-      console.error('Error renaming project:', error)
-      return false
-    }
-  }
+  const renameProject = (projectId: string, newName: string): Promise<boolean> =>
+    updateProjects([projectId], { name: newName, modified: Date.now() })
 
   // Get a single project
   const getProject = (projectId: string): SavedProject | null => {
@@ -470,24 +435,8 @@ export default () => {
   }
 
   // Move project to a folder
-  const moveProjectToFolder = (projectId: string, folderId: string | null): boolean => {
-    try {
-      const projects = getSavedProjects()
-      const index = projects.findIndex(p => p.id === projectId)
-      
-      if (index === -1) {
-        return false
-      }
-
-      projects[index].folderId = folderId
-      projects[index].modified = Date.now()
-      saveProjectsToStorage(projects)
-      return true
-    } catch (error) {
-      console.error('Error moving project to folder:', error)
-      return false
-    }
-  }
+  const moveProjectToFolder = (projectId: string, folderId: string | null): Promise<boolean> =>
+    updateProjects([projectId], { folderId, modified: Date.now() })
 
   // Get projects in a specific folder
   const getProjectsInFolder = (folderId: string | null): SavedProject[] => {
@@ -562,10 +511,9 @@ export default () => {
   }
 
   // Delete a folder and optionally its contents
-  const deleteFolder = (folderId: string, deleteContents: boolean = false): boolean => {
+  const deleteFolder = async (folderId: string, deleteContents: boolean = false): Promise<boolean> => {
     try {
       const folders = getFolders()
-      const projects = getSavedProjects()
 
       // Get all descendant folder IDs (recursive)
       const getDescendantFolderIds = (parentId: string): string[] => {
@@ -579,23 +527,17 @@ export default () => {
 
       const folderIdsToDelete = [folderId, ...getDescendantFolderIds(folderId)]
 
-      if (deleteContents) {
-        // Delete all projects in these folders
-        const filteredProjects = projects.filter(p => !folderIdsToDelete.includes(p.folderId || ''))
-        saveProjectsToStorage(filteredProjects)
-        projects
-          .filter(p => folderIdsToDelete.includes(p.folderId || ''))
-          .forEach(p => void deleteHistory(p.id))
-      } else {
-        // Move projects to root
-        const updatedProjects = projects.map(p => {
-          if (folderIdsToDelete.includes(p.folderId || '')) {
-            return { ...p, folderId: null }
-          }
-          return p
-        })
-        saveProjectsToStorage(updatedProjects)
-      }
+      const projectIds = getSavedProjects()
+        .filter(p => folderIdsToDelete.includes(p.folderId || ''))
+        .map(p => p.id)
+
+      // Delete the projects in these folders, or move them to root. If that
+      // fails the folders stay, so nothing ends up in a folder that's gone.
+      const done = deleteContents
+        ? await removeProjects(projectIds)
+        : await updateProjects(projectIds, { folderId: null })
+      if (!done) return false
+      if (deleteContents) projectIds.forEach(id => void deleteHistory(id))
 
       // Delete the folders
       const filteredFolders = folders.filter(f => !folderIdsToDelete.includes(f.id))
@@ -715,24 +657,21 @@ export default () => {
           _thumbnailAttempted.add(target.id)
 
           try {
-            const templates = target.canvasData.map((template) => normalizeProjectTemplate(template))
+            const pages = await getProjectPages(target.id)
+            if (!pages?.length) continue
+
+            const templates = pages.map((template) => normalizeProjectTemplate(template))
             // Text is measured when it is hydrated, so fonts have to be ready first
             await loadFontsForTemplates(templates)
             // The renderer normalizes on its own; hand it the saved template
             // so it can tell a real workspace rect from an injected one.
-            const thumbnail = await renderTemplateThumbnail(target.canvasData[0])
+            const thumbnail = await renderTemplateThumbnail(pages[0])
 
             if (thumbnail) {
-              // Re-read: the project may have been deleted or saved from the
+              // Look again: the project may have been deleted or saved from the
               // editor while this one was rendering.
-              const projects = getSavedProjects()
-              const index = projects.findIndex((p) => p.id === target.id)
-              if (index !== -1 && !projects[index].thumbnail) {
-                // NEW array, not an in-place edit — the Projects page holds a
-                // `ref` to the cached one and would never see a mutation.
-                saveProjectsToStorage(
-                  projects.map((p, i) => (i === index ? { ...p, thumbnail } : p))
-                )
+              const current = getProject(target.id)
+              if (current && !current.thumbnail && (await updateProjects([target.id], { thumbnail }))) {
                 _thumbnailListeners.forEach((listener) => listener())
               }
             }
@@ -760,15 +699,15 @@ export default () => {
   // Bulk import: create one project per parsed template file.
   // Used by the Projects page — there is no live canvas there, so thumbnails
   // start empty and are rendered afterwards by generateMissingThumbnails().
-  const importProjectsFromTemplates = (
+  // Null if they couldn't be stored: then none of them were.
+  const importProjectsFromTemplates = async (
     drafts: ImportedProjectDraft[],
     folderId: string | null = null
-  ): SavedProject[] => {
+  ): Promise<SavedProject[] | null> => {
     if (!drafts.length) return []
 
-    const projects = getSavedProjects()
     const now = Date.now()
-    const created: SavedProject[] = drafts.map((draft) => ({
+    const created: NewProject[] = drafts.map((draft) => ({
       id: nanoid(),
       name: draft.name,
       description: draft.description,
@@ -781,12 +720,9 @@ export default () => {
       folderId
     }))
 
-    // NOTE: store a NEW array instead of mutating the cached one in place.
-    // The Projects page holds a `ref` referencing the cached array — mutating
-    // it and re-assigning the same reference never triggers a re-render, so
-    // the grid would keep showing stale data after an import.
-    saveProjectsToStorage([...created, ...projects], true)
-    return created
+    if (!(await addProjects(created))) return null
+    const ids = created.map((project) => project.id)
+    return getSavedProjects().filter((project) => ids.includes(project.id))
   }
 
   return {
@@ -797,9 +733,10 @@ export default () => {
     deleteProject,
     renameProject,
     getProject,
+    getProjectPages,
     generateAndSaveThumbnail,
     generateMissingThumbnails,
-    invalidateProjectsCache,
+    refreshProjects,
     // Bulk import (Projects page)
     importProjectsFromTemplates,
     // Folder-related project operations

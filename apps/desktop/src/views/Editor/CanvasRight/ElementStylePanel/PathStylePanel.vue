@@ -13,7 +13,7 @@
             :data-active="editingPoints || undefined"
             @click="toggleEditPoints"
           >
-            <component :is="editingPoints ? Check : PenTool" /><span>{{ editingPoints ? 'Done' : 'Edit points' }}</span>
+            <Check v-if="editingPoints" /><span>{{ editingPoints ? 'Done' : 'Edit points' }}</span>
           </button>
         </PropField>
         <PropField label="Edges">
@@ -43,7 +43,7 @@ import ElementShadow from '../Components/ElementShadow.vue'
 import ElementStroke from '../Components/ElementStroke.vue'
 import ElementFill from '../Backgrounds/ElementFill.vue'
 import { PanelSection, PropRow, PropField, PropSelect, TEXT_BUTTON_CLASS } from '@/components/PropertyPanel'
-import { Check, PenTool } from '@lucide/vue'
+import { Check } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import type { Path } from '@/extension/object/Path'

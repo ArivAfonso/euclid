@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import useProjects from '@/hooks/useProjects'
 import { useSnapshotStore, useTemplatesStore } from '@/store'
-import type { SavedProject, ProjectFolder } from '@/hooks/useProjects'
+import type { ProjectFolder } from '@/hooks/useProjects'
+import type { NewProject } from '@/utils/projectStorage'
+import { clearStoredProjects, readStoredProjects, refuseProjectWrites } from '@/__tests__/storedProjects'
 
 // ─────────────────────────────────────────────────────────────
 // Hoisted mutable fixtures shared with the module mocks
@@ -68,8 +70,8 @@ vi.mock('@/store', async () => {
   })
 
   const snapshotStore = {
-    markSaved: vi.fn(async () => {}),
-    markSaveFailed: vi.fn(),
+    beginSave: vi.fn(() => 'pending save'),
+    endSave: vi.fn(async () => {}),
   }
 
   return {
@@ -112,7 +114,7 @@ const makeTemplatePayload = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
-const makeSavedProject = (overrides: Partial<SavedProject> = {}): SavedProject => ({
+const makeSavedProject = (overrides: Partial<NewProject> = {}): NewProject => ({
   id: 'project-1',
   name: 'Project 1',
   description: '',
@@ -135,23 +137,23 @@ describe('hooks/useProjects', () => {
     renderTemplate: ReturnType<typeof vi.fn>
   }
 
-  const readStoredProjects = (): SavedProject[] => JSON.parse(localStorage.getItem(PROJECTS_KEY) || '[]')
   const readStoredFolders = (): ProjectFolder[] => JSON.parse(localStorage.getItem(FOLDERS_KEY) || '[]')
 
-  const seedProjects = (projects: SavedProject[]) => {
+  /** As an earlier version left them in localStorage; reading the list moves them to the database */
+  const seedProjects = async (projects: NewProject[]) => {
     localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects))
-    api.invalidateProjectsCache()
+    await api.refreshProjects()
   }
 
   const seedFolders = (folders: ProjectFolder[]) => {
     localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders))
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     canvasMock = makeCanvasMock()
     h.canvas = canvasMock
     api = useProjects()
-    api.invalidateProjectsCache()
+    await clearStoredProjects()
     templatesStore.replaceProjectTemplates.mockClear()
     templatesStore.renderTemplate.mockClear()
   })
@@ -159,23 +161,13 @@ describe('hooks/useProjects', () => {
   // ═════════════════════════ Project storage ═════════════════════════
 
   describe('getSavedProjects', () => {
-    it('returns an empty list when nothing is stored', () => {
+    it('returns an empty list when nothing is stored', async () => {
       expect(api.getSavedProjects()).toEqual([])
-    })
-
-    it('recovers from corrupted JSON', () => {
-      localStorage.setItem(PROJECTS_KEY, '{not valid json')
-      api.invalidateProjectsCache()
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-      expect(api.getSavedProjects()).toEqual([])
-
-      consoleError.mockRestore()
     })
   })
 
   describe('stored dimensions', () => {
-    it('repairs projects saved with the zoomed template size', () => {
+    it('repairs projects saved with the zoomed template size', async () => {
       // Listed as 540×1220 although the artboard is 1080×2440
       const template = makeTemplatePayload({
         width: 540,
@@ -183,7 +175,7 @@ describe('hooks/useProjects', () => {
         zoom: 0.5,
         objects: [{ id: 'WorkSpaceDrawType', type: 'Rect', width: 1080, height: 2440 }],
       })
-      seedProjects([
+      await seedProjects([
         makeSavedProject({ id: 'zoomed', width: 540, height: 1220, canvasData: [template] as never }),
         makeSavedProject({ id: 'fine', width: 1920, height: 1080 }),
       ])
@@ -196,7 +188,7 @@ describe('hooks/useProjects', () => {
   })
 
   describe('saveProject', () => {
-    it('serializes the current template and persists the project synchronously', async () => {
+    it('serializes the current template and stores the project', async () => {
       const project = await api.saveProject('My Design', 'A description')
 
       expect(project).not.toBeNull()
@@ -207,16 +199,27 @@ describe('hooks/useProjects', () => {
       expect(project!.width).toBe(1920)
       expect(project!.height).toBe(1080)
       expect(project!.thumbnail).toBe('data:image/jpeg;base64,MOCKTHUMB')
-      expect(project!.canvasData).toHaveLength(1)
-      expect(project!.canvasData[0].objects).toHaveLength(1)
 
       // Live canvas data was used for the current template
       expect(canvasMock.toObject).toHaveBeenCalledTimes(1)
 
-      // Written through immediately (critical save)
-      const stored = readStoredProjects()
+      // Stored by the time it resolves
+      const stored = await readStoredProjects()
       expect(stored).toHaveLength(1)
       expect(stored[0].id).toBe(project!.id)
+      expect(stored[0].canvasData).toHaveLength(1)
+      expect(stored[0].canvasData[0].objects).toHaveLength(1)
+    })
+
+    it('returns null when storage could not take the project, and does not list it', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const refused = refuseProjectWrites()
+
+      expect(await api.saveProject('Lost')).toBeNull()
+      expect(api.getSavedProjects()).toEqual([])
+
+      refused.restore()
+      expect(await api.saveProject('Kept')).not.toBeNull()
     })
 
     it('unshifts new projects to the front of the list', async () => {
@@ -248,38 +251,49 @@ describe('hooks/useProjects', () => {
       ...overrides,
     })
 
-    it('creates one project per draft and persists them synchronously', () => {
-      const created = api.importProjectsFromTemplates([
+    it('creates one project per draft and stores them', async () => {
+      const created = await api.importProjectsFromTemplates([
         draft({ name: 'Poster A', description: 'First' }),
         draft({ name: 'Poster B', template: makeTemplatePayload({ id: 'template-2' }) }),
       ] as never)
 
       expect(created).toHaveLength(2)
-      expect(created[0].id).toBeTruthy()
-      expect(created[1].id).not.toBe(created[0].id)
-      expect(created[0].name).toBe('Poster A')
-      expect(created[0].description).toBe('First')
-      expect(created[0].width).toBe(1080)
-      expect(created[0].thumbnail).toBe('')
-      expect(created[0].canvasData).toHaveLength(1)
-      expect(created[0].folderId).toBeNull()
+      expect(created![0].id).toBeTruthy()
+      expect(created![1].id).not.toBe(created![0].id)
+      expect(created![0].name).toBe('Poster A')
+      expect(created![0].description).toBe('First')
+      expect(created![0].width).toBe(1080)
+      expect(created![0].thumbnail).toBe('')
+      expect(created![0].folderId).toBeNull()
 
-      // Written through immediately, batch keeps its order
-      const stored = readStoredProjects()
+      // Stored by the time it resolves, batch keeps its order
+      const stored = await readStoredProjects()
       expect(stored.map((p) => p.name)).toEqual(['Poster A', 'Poster B'])
     })
 
-    it('places imported projects in the given folder, in front of existing ones', () => {
-      seedProjects([makeSavedProject({ id: 'existing', name: 'Existing' })])
+    it('places imported projects in the given folder, in front of existing ones', async () => {
+      await seedProjects([makeSavedProject({ id: 'existing', name: 'Existing' })])
 
-      const created = api.importProjectsFromTemplates([draft({ name: 'New' })] as never, 'folder-1')
+      const created = await api.importProjectsFromTemplates([draft({ name: 'New' })] as never, 'folder-1')
 
-      expect(created[0].folderId).toBe('folder-1')
+      expect(created![0].folderId).toBe('folder-1')
       expect(api.getSavedProjects().map((p) => p.name)).toEqual(['New', 'Existing'])
     })
 
-    it('returns an empty list for empty input', () => {
-      expect(api.importProjectsFromTemplates([])).toEqual([])
+    it('returns null when storage could not take them, and lists none of them', async () => {
+      await seedProjects([makeSavedProject({ id: 'existing' })])
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const refused = refuseProjectWrites()
+
+      expect(await api.importProjectsFromTemplates([draft(), draft()] as never)).toBeNull()
+
+      refused.restore()
+      expect(api.getSavedProjects().map((p) => p.id)).toEqual(['existing'])
+      expect(await readStoredProjects()).toHaveLength(1)
+    })
+
+    it('returns an empty list for empty input', async () => {
+      expect(await api.importProjectsFromTemplates([])).toEqual([])
     })
   })
 
@@ -290,12 +304,12 @@ describe('hooks/useProjects', () => {
 
     it('merges updates, refreshes canvasData and bumps modified', async () => {
       const saved = makeSavedProject({ modified: 1 })
-      seedProjects([saved])
+      await seedProjects([saved])
 
       const ok = await api.updateProject(saved.id, { name: 'Renamed' })
 
       expect(ok).toBe(true)
-      const stored = readStoredProjects()[0]
+      const stored = (await readStoredProjects())[0]
       expect(stored.name).toBe('Renamed')
       expect(stored.modified).toBeGreaterThanOrEqual(saved.modified)
       // canvasData was re-serialized because none was provided
@@ -304,20 +318,21 @@ describe('hooks/useProjects', () => {
 
     it('reports a save that storage could not take, instead of calling it saved', async () => {
       const saved = makeSavedProject()
-      seedProjects([saved])
+      await seedProjects([saved])
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
-      })
+      const refused = refuseProjectWrites()
 
       expect(await api.updateProject(saved.id, { name: 'Renamed' })).toBe(false)
-      expect(useSnapshotStore().markSaveFailed).toHaveBeenCalledWith(saved.id)
-      expect(useSnapshotStore().markSaved).not.toHaveBeenCalled()
+      expect(useSnapshotStore().endSave).toHaveBeenLastCalledWith('pending save', false)
+
+      refused.restore()
+      expect(await api.updateProject(saved.id, { name: 'Renamed' })).toBe(true)
+      expect(useSnapshotStore().endSave).toHaveBeenLastCalledWith('pending save', true)
     })
 
     it('syncs the listed dimensions with the resized canvas', async () => {
       const saved = makeSavedProject({ width: 1920, height: 1080 })
-      seedProjects([saved])
+      await seedProjects([saved])
       const template = templatesStore.templates[0]
       const original = { width: template.width, height: template.height, zoom: template.zoom }
 
@@ -335,7 +350,7 @@ describe('hooks/useProjects', () => {
 
         expect(await api.updateProject(saved.id, { name: 'Resized' })).toBe(true)
 
-        const stored = readStoredProjects()[0]
+        const stored = (await readStoredProjects())[0]
         expect(stored.width).toBe(1080)
         expect(stored.height).toBe(2440)
         expect(api.getProject(saved.id)!.width).toBe(1080)
@@ -346,7 +361,7 @@ describe('hooks/useProjects', () => {
 
     it('derives the size from the zoom when the canvas has no workspace rect', async () => {
       const saved = makeSavedProject()
-      seedProjects([saved])
+      await seedProjects([saved])
       const template = templatesStore.templates[0]
       const original = { width: template.width, height: template.height, zoom: template.zoom }
 
@@ -357,7 +372,7 @@ describe('hooks/useProjects', () => {
 
         await api.updateProject(saved.id, { name: 'Resized' })
 
-        const stored = readStoredProjects()[0]
+        const stored = (await readStoredProjects())[0]
         expect(stored.width).toBeCloseTo(1080)
         expect(stored.height).toBeCloseTo(2440)
       } finally {
@@ -367,53 +382,53 @@ describe('hooks/useProjects', () => {
 
     it('lets explicit dimensions in the updates win over the template', async () => {
       const saved = makeSavedProject()
-      seedProjects([saved])
+      await seedProjects([saved])
 
       await api.updateProject(saved.id, { width: 500, height: 400 })
 
-      const stored = readStoredProjects()[0]
+      const stored = (await readStoredProjects())[0]
       expect(stored.width).toBe(500)
       expect(stored.height).toBe(400)
     })
 
     it('keeps updates working when the canvas is unavailable', async () => {
       const saved = makeSavedProject({ description: 'old' })
-      seedProjects([saved])
+      await seedProjects([saved])
       h.canvas = null
 
       const ok = await api.updateProject(saved.id, { description: 'new' })
 
       expect(ok).toBe(true)
-      const stored = readStoredProjects()[0]
+      const stored = (await readStoredProjects())[0]
       expect(stored.description).toBe('new')
       expect(stored.canvasData).toEqual(saved.canvasData)
     })
   })
 
   describe('renameProject / deleteProject / getProject', () => {
-    it('renames an existing project', () => {
-      seedProjects([makeSavedProject({ name: 'Old' })])
+    it('renames an existing project', async () => {
+      await seedProjects([makeSavedProject({ name: 'Old' })])
 
-      expect(api.renameProject('project-1', 'New')).toBe(true)
+      expect(await api.renameProject('project-1', 'New')).toBe(true)
       expect(api.getProject('project-1')!.name).toBe('New')
     })
 
-    it('refuses to rename an unknown project', () => {
-      expect(api.renameProject('nope', 'New')).toBe(false)
+    it('refuses to rename an unknown project', async () => {
+      expect(await api.renameProject('nope', 'New')).toBe(false)
     })
 
-    it('deletes a project without touching the others', () => {
-      seedProjects([
+    it('deletes a project without touching the others', async () => {
+      await seedProjects([
         makeSavedProject({ id: 'a', name: 'A' }),
         makeSavedProject({ id: 'b', name: 'B' }),
       ])
 
-      expect(api.deleteProject('a')).toBe(true)
+      expect(await api.deleteProject('a')).toBe(true)
       expect(api.getSavedProjects().map((p) => p.id)).toEqual(['b'])
     })
 
-    it('returns the requested project or null', () => {
-      seedProjects([makeSavedProject({ id: 'a' })])
+    it('returns the requested project or null', async () => {
+      await seedProjects([makeSavedProject({ id: 'a' })])
 
       expect(api.getProject('a')!.id).toBe('a')
       expect(api.getProject('missing')).toBeNull()
@@ -421,24 +436,24 @@ describe('hooks/useProjects', () => {
   })
 
   describe('project folders', () => {
-    it('moves projects into folders and filters by folder', () => {
-      seedProjects([makeSavedProject({ id: 'a' }), makeSavedProject({ id: 'b' })])
+    it('moves projects into folders and filters by folder', async () => {
+      await seedProjects([makeSavedProject({ id: 'a' }), makeSavedProject({ id: 'b' })])
 
-      expect(api.moveProjectToFolder('a', 'folder-1')).toBe(true)
+      expect(await api.moveProjectToFolder('a', 'folder-1')).toBe(true)
 
       expect(api.getProjectsInFolder('folder-1').map((p) => p.id)).toEqual(['a'])
       expect(api.getProjectsInFolder(null).map((p) => p.id)).toEqual(['b'])
     })
 
-    it('refuses to move an unknown project', () => {
-      expect(api.moveProjectToFolder('nope', 'folder-1')).toBe(false)
+    it('refuses to move an unknown project', async () => {
+      expect(await api.moveProjectToFolder('nope', 'folder-1')).toBe(false)
     })
   })
 
   // ═════════════════════════ Folder storage ═════════════════════════
 
   describe('folder CRUD', () => {
-    it('creates a root folder with timestamps', () => {
+    it('creates a root folder with timestamps', async () => {
       const folder = api.createFolder('Designs')
 
       expect(folder).not.toBeNull()
@@ -448,7 +463,7 @@ describe('hooks/useProjects', () => {
       expect(readStoredFolders()).toHaveLength(1)
     })
 
-    it('creates nested folders with a color', () => {
+    it('creates nested folders with a color', async () => {
       const parent = api.createFolder('Parent')!
       const child = api.createFolder('Child', parent.id, '#ff0000')!
 
@@ -457,7 +472,7 @@ describe('hooks/useProjects', () => {
       expect(readStoredFolders()).toHaveLength(2)
     })
 
-    it('renames folders', () => {
+    it('renames folders', async () => {
       const folder = api.createFolder('Old')!
 
       expect(api.renameFolder(folder.id, 'New')).toBe(true)
@@ -465,7 +480,7 @@ describe('hooks/useProjects', () => {
       expect(api.renameFolder('missing', 'X')).toBe(false)
     })
 
-    it('updates folder colors', () => {
+    it('updates folder colors', async () => {
       const folder = api.createFolder('Folder')!
 
       expect(api.updateFolderColor(folder.id, '#00ff00')).toBe(true)
@@ -473,7 +488,7 @@ describe('hooks/useProjects', () => {
       expect(api.updateFolderColor('missing', '#000')).toBe(false)
     })
 
-    it('lists subfolders of a parent', () => {
+    it('lists subfolders of a parent', async () => {
       const parent = api.createFolder('Parent')!
       const childA = api.createFolder('A', parent.id)!
       api.createFolder('B', parent.id)
@@ -483,7 +498,7 @@ describe('hooks/useProjects', () => {
       expect(childA.parentId).toBe(parent.id)
     })
 
-    it('builds a breadcrumb path for nested folders', () => {
+    it('builds a breadcrumb path for nested folders', async () => {
       const a = api.createFolder('A')!
       const b = api.createFolder('B', a.id)!
       const c = api.createFolder('C', b.id)!
@@ -492,7 +507,7 @@ describe('hooks/useProjects', () => {
       expect(api.getFolderPath(null)).toEqual([])
     })
 
-    it('moves folders but refuses to move one into its own descendant', () => {
+    it('moves folders but refuses to move one into its own descendant', async () => {
       const a = api.createFolder('A')!
       const b = api.createFolder('B', a.id)!
       const c = api.createFolder('C', b.id)!
@@ -502,15 +517,15 @@ describe('hooks/useProjects', () => {
       expect(api.moveFolder(a.id, a.id)).toBe(false)
     })
 
-    it('deletes a folder tree and moves its projects to the root by default', () => {
+    it('deletes a folder tree and moves its projects to the root by default', async () => {
       const a = api.createFolder('A')!
       const b = api.createFolder('B', a.id)!
-      seedProjects([
+      await seedProjects([
         makeSavedProject({ id: 'in-b', folderId: b.id }),
         makeSavedProject({ id: 'at-root', folderId: null }),
       ])
 
-      expect(api.deleteFolder(a.id)).toBe(true)
+      expect(await api.deleteFolder(a.id)).toBe(true)
 
       expect(api.getFolders()).toHaveLength(0)
       const projects = api.getSavedProjects()
@@ -518,11 +533,11 @@ describe('hooks/useProjects', () => {
       expect(projects.find((p) => p.id === 'at-root')).toBeTruthy()
     })
 
-    it('deletes folder contents when requested', () => {
+    it('deletes folder contents when requested', async () => {
       const a = api.createFolder('A')!
-      seedProjects([makeSavedProject({ id: 'inside', folderId: a.id })])
+      await seedProjects([makeSavedProject({ id: 'inside', folderId: a.id })])
 
-      expect(api.deleteFolder(a.id, true)).toBe(true)
+      expect(await api.deleteFolder(a.id, true)).toBe(true)
 
       expect(api.getFolders()).toHaveLength(0)
       expect(api.getSavedProjects()).toHaveLength(0)
@@ -539,15 +554,28 @@ describe('hooks/useProjects', () => {
     })
 
     it('returns false when the project has no canvas data', async () => {
-      seedProjects([makeSavedProject({ canvasData: [] as never })])
+      await seedProjects([makeSavedProject({ canvasData: [] as never })])
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
       expect(await api.loadProject('project-1')).toBe(false)
       consoleError.mockRestore()
     })
 
+    it('does not save the previous canvas into a project whose pages are still being read', async () => {
+      const saved = makeSavedProject()
+      await seedProjects([saved])
+
+      const loading = api.loadProject(saved.id)
+      expect(await api.updateProject(saved.id, { name: 'Renamed' })).toBe(true)
+      await loading
+
+      const stored = (await readStoredProjects())[0]
+      expect(stored.name).toBe('Renamed')
+      expect(stored.canvasData).toEqual(saved.canvasData)
+    })
+
     it('validates, replaces store templates and renders', async () => {
-      seedProjects([makeSavedProject()])
+      await seedProjects([makeSavedProject()])
 
       const ok = await api.loadProject('project-1')
 
@@ -567,7 +595,7 @@ describe('hooks/useProjects', () => {
 
     it('injects a workspace rect when the template lost it', async () => {
       const template = makeTemplatePayload({ objects: [] })
-      seedProjects([makeSavedProject({ canvasData: [template] as never })])
+      await seedProjects([makeSavedProject({ canvasData: [template] as never })])
 
       await api.loadProject('project-1')
 
@@ -580,7 +608,7 @@ describe('hooks/useProjects', () => {
 
     it('applies fallbacks for missing template fields', async () => {
       const sparse = { width: undefined, height: undefined, workSpace: undefined, zoom: undefined }
-      seedProjects([
+      await seedProjects([
         makeSavedProject({
           canvasData: [{ id: 'sparse', objects: [], ...sparse }] as never,
         }),
@@ -596,7 +624,7 @@ describe('hooks/useProjects', () => {
     })
 
     it('still succeeds when the canvas is unavailable', async () => {
-      seedProjects([makeSavedProject()])
+      await seedProjects([makeSavedProject()])
       h.canvas = null
 
       expect(await api.loadProject('project-1')).toBe(true)
@@ -610,9 +638,6 @@ describe('hooks/useProjects', () => {
     let seq = 0
     const uid = (label: string) => `${label}-${++seq}`
 
-    // Thumbnail writes are deferred to an idle callback (setTimeout in jsdom)
-    const flushStorageWrites = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
-
     beforeEach(() => {
       renderTemplateThumbnail.mockReset()
       renderTemplateThumbnail.mockResolvedValue('data:image/jpeg;base64,RENDERED')
@@ -621,7 +646,7 @@ describe('hooks/useProjects', () => {
     it('renders and stores thumbnails for projects that have none', async () => {
       const blank = uid('blank')
       const done = uid('done')
-      seedProjects([
+      await seedProjects([
         makeSavedProject({ id: blank, thumbnail: '' }),
         makeSavedProject({ id: done, thumbnail: 'data:image/jpeg;base64,EXISTING' }),
       ])
@@ -631,15 +656,14 @@ describe('hooks/useProjects', () => {
 
       expect(renderTemplateThumbnail).toHaveBeenCalledTimes(1)
       expect(onUpdate).toHaveBeenCalledTimes(1)
-      await flushStorageWrites()
-      const stored = readStoredProjects()
+      const stored = await readStoredProjects()
       expect(stored.find((p) => p.id === blank)!.thumbnail).toBe('data:image/jpeg;base64,RENDERED')
       expect(stored.find((p) => p.id === done)!.thumbnail).toBe('data:image/jpeg;base64,EXISTING')
     })
 
     it('renders from the saved template and keeps modified untouched', async () => {
       const id = uid('blank')
-      seedProjects([
+      await seedProjects([
         makeSavedProject({
           id,
           modified: 1234,
@@ -653,12 +677,11 @@ describe('hooks/useProjects', () => {
       const [template] = renderTemplateThumbnail.mock.calls[0]
       expect(template.objects).toEqual([])
       expect(template.width).toBe(640)
-      await flushStorageWrites()
-      expect(readStoredProjects().find((p) => p.id === id)!.modified).toBe(1234)
+      expect((await readStoredProjects()).find((p) => p.id === id)!.modified).toBe(1234)
     })
 
     it('hands the page a new array so the grid re-renders', async () => {
-      seedProjects([makeSavedProject({ id: uid('blank'), thumbnail: '' })])
+      await seedProjects([makeSavedProject({ id: uid('blank'), thumbnail: '' })])
       const before = api.getSavedProjects()
 
       await api.generateMissingThumbnails()
@@ -668,7 +691,7 @@ describe('hooks/useProjects', () => {
 
     it('leaves a project blank when rendering yields nothing, and does not retry it', async () => {
       const id = uid('broken')
-      seedProjects([makeSavedProject({ id, thumbnail: '' })])
+      await seedProjects([makeSavedProject({ id, thumbnail: '' })])
       renderTemplateThumbnail.mockResolvedValue('')
       const onUpdate = vi.fn()
 
@@ -677,14 +700,13 @@ describe('hooks/useProjects', () => {
 
       expect(renderTemplateThumbnail).toHaveBeenCalledTimes(1)
       expect(onUpdate).not.toHaveBeenCalled()
-      await flushStorageWrites()
-      expect(readStoredProjects().find((p) => p.id === id)!.thumbnail).toBe('')
+      expect((await readStoredProjects()).find((p) => p.id === id)!.thumbnail).toBe('')
     })
 
     it('keeps going after one project throws', async () => {
       const bad = uid('bad')
       const good = uid('good')
-      seedProjects([
+      await seedProjects([
         makeSavedProject({ id: bad, thumbnail: '' }),
         makeSavedProject({ id: good, thumbnail: '' }),
       ])
@@ -695,8 +717,7 @@ describe('hooks/useProjects', () => {
 
       await api.generateMissingThumbnails()
 
-      await flushStorageWrites()
-      const stored = readStoredProjects()
+      const stored = await readStoredProjects()
       expect(stored.find((p) => p.id === bad)!.thumbnail).toBe('')
       expect(stored.find((p) => p.id === good)!.thumbnail).toBe('data:image/jpeg;base64,GOOD')
       consoleError.mockRestore()
@@ -704,9 +725,9 @@ describe('hooks/useProjects', () => {
 
     it('skips projects deleted while their thumbnail was rendering', async () => {
       const id = uid('gone')
-      seedProjects([makeSavedProject({ id, thumbnail: '' })])
+      await seedProjects([makeSavedProject({ id, thumbnail: '' })])
       renderTemplateThumbnail.mockImplementation(async () => {
-        api.deleteProject(id)
+        await api.deleteProject(id)
         return 'data:image/jpeg;base64,RENDERED'
       })
 
@@ -716,7 +737,7 @@ describe('hooks/useProjects', () => {
     })
 
     it('shares one worker between concurrent callers', async () => {
-      seedProjects([
+      await seedProjects([
         makeSavedProject({ id: uid('a'), thumbnail: '' }),
         makeSavedProject({ id: uid('b'), thumbnail: '' }),
       ])
@@ -734,10 +755,10 @@ describe('hooks/useProjects', () => {
     })
 
     it('picks up projects imported while the worker is running', async () => {
-      seedProjects([makeSavedProject({ id: uid('first'), thumbnail: '' })])
+      await seedProjects([makeSavedProject({ id: uid('first'), thumbnail: '' })])
       // A bulk import lands while the first thumbnail is still rendering
       renderTemplateThumbnail.mockImplementationOnce(async () => {
-        api.importProjectsFromTemplates([
+        await api.importProjectsFromTemplates([
           { name: 'Late', description: '', width: 100, height: 100, template: makeTemplatePayload() },
         ] as never)
         return 'data:image/jpeg;base64,RENDERED'
@@ -746,8 +767,7 @@ describe('hooks/useProjects', () => {
       await api.generateMissingThumbnails()
 
       expect(renderTemplateThumbnail).toHaveBeenCalledTimes(2)
-      await flushStorageWrites()
-      const stored = readStoredProjects()
+      const stored = await readStoredProjects()
       expect(stored).toHaveLength(2)
       expect(stored.every((p) => p.thumbnail)).toBe(true)
     })
@@ -759,12 +779,12 @@ describe('hooks/useProjects', () => {
     })
 
     it('stores a fresh thumbnail for an existing project', async () => {
-      seedProjects([makeSavedProject({ thumbnail: '', modified: 1 })])
+      await seedProjects([makeSavedProject({ thumbnail: '', modified: 1 })])
 
       const ok = await api.generateAndSaveThumbnail('project-1')
 
       expect(ok).toBe(true)
-      const stored = readStoredProjects()[0]
+      const stored = (await readStoredProjects())[0]
       expect(stored.thumbnail).toBe('data:image/jpeg;base64,MOCKTHUMB')
       expect(stored.modified).toBeGreaterThanOrEqual(1)
     })

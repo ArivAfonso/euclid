@@ -81,7 +81,7 @@ describe('useSaveIndicator', () => {
   })
 
   it('saves through the store when asked', () => {
-    const save = vi.spyOn(store, 'saveNow').mockReturnValue(true)
+    const save = vi.spyOn(store, 'saveNow').mockResolvedValue(true)
     saveNow()
     expect(save).toHaveBeenCalledOnce()
   })

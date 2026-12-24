@@ -39,7 +39,7 @@ const mainStore = useMainStore()
 const router = useRouter()
 const templatesStore = useTemplatesStore()
 const snapshotStore = useSnapshotStore()
-const { loadProject, saveProject, getProject } = useProjects()
+const { loadProject, saveProject, getProjectPages } = useProjects()
 const { wrapperRef, canvasRef } = storeToRefs(fabricStore)
 const { drawAreaFocus, imageLoadingTasks } = storeToRefs(mainStore)
 const { keydownListener, keyupListener, pasteListener } = useCanvasHotkey()
@@ -78,8 +78,28 @@ const getTemplateDetail = async (pk: number) => {
   }
 }
 
-const openHistory = (projectId?: string) =>
-  snapshotStore.openProject(projectId ?? null, projectId ? getProject(projectId)?.canvasData : undefined)
+const openHistory = async (projectId?: string) => {
+  const pages = projectId ? await getProjectPages(projectId).catch(() => null) : null
+  await snapshotStore.openProject(projectId ?? null, pages ?? undefined)
+}
+
+/** Store what is on the canvas as a new project; false if storage didn't take it */
+const createProject = async (): Promise<boolean> => {
+  const { query } = router.currentRoute.value
+  const project = await saveProject(typeof query.name === 'string' ? query.name : 'Untitled Project', '')
+  if (!project) return false
+  loadedProjectId.value = project.id
+  await router.replace({ query: { ...query, project: project.id } })
+  return true
+}
+
+/** Creating the project failed when the editor opened; saving tries again (see CanvasHeader) */
+const retryCreateProject = async (): Promise<boolean> => {
+  if (!(await createProject())) return false
+  delete (window as any).__euclidCreate
+  await openHistory(loadedProjectId.value)
+  return true
+}
 
 const initRouter = async (templateId?: number, projectId?: string) => {
   if (projectId) {
@@ -125,13 +145,13 @@ onMounted(async () => {
   // If this is a NEW project (no projectId in URL), save it now that
   // the canvas is fully initialized — this avoids the race condition
   // where CanvasHeader.onMounted tried to save before the canvas existed
-  if (!projectId) {
-    const projectName = typeof query.name === 'string' ? query.name : 'Untitled Project'
-    const project = await saveProject(projectName, '')
-    if (project) {
-      loadedProjectId.value = project.id
-      router.replace({ query: { ...query, project: project.id } })
-    }
+  if (!projectId && !(await createProject())) {
+    (window as any).__euclidCreate = retryCreateProject
+    toast({
+      title: 'This project is not saved',
+      description: 'It could not be stored. Your disk may be full: free up some space, then choose Save to try again.',
+      variant: 'destructive'
+    })
   }
 
   document.addEventListener('keydown', keydownListener)
@@ -153,7 +173,8 @@ watch(
       projectId === previousProjectId ||
       projectId === loadedProjectId.value
     ) return
-    await snapshotStore.closeProject()
+    // Reads the canvas right away; loadProject waits for what it writes
+    void snapshotStore.closeProject()
     const success = await loadProject(projectId)
     if (success) loadedProjectId.value = projectId
     await openHistory(loadedProjectId.value)
@@ -167,6 +188,7 @@ onBeforeUnmount(() => {
 })
 
 onUnmounted(() => {
+  delete (window as any).__euclidCreate
   document.removeEventListener('keydown', keydownListener)
   document.removeEventListener('keyup', keyupListener)
   window.removeEventListener('blur', keyupListener)

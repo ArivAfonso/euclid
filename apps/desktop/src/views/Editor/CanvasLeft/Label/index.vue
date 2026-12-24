@@ -94,6 +94,7 @@ import { useRouter } from 'vue-router'
 import { computed } from 'vue'
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { createLeaveGuard } from '@/utils/leaveUnsaved'
 import SettingsModal from '@/components/SettingsModal.vue'
 
 // Import Lucide icons
@@ -141,20 +142,18 @@ const openSettings = () => {
 
 
 
+const mayLeave = createLeaveGuard('Going to Projects again leaves without saving.')
+
 const goProjects = async () => {
     // Trigger save before navigating to projects list.
     // The "Saving project..." overlay stays up through navigation — the Projects
     // page's onMounted will dismiss it once data is loaded, so there's zero lag.
-    const query = router.currentRoute.value.query
-    const projectId = typeof query.project === 'string' ? query.project : null
-    if (projectId) {
+    if ((window as any).__euclidSave) {
       mainStore.setSavingProject(true)
-      try {
-        if ((window as any).__euclidSave) {
-          await (window as any).__euclidSave()
-        }
-      } catch (e) {
-        console.error('Save before navigate failed:', e)
+      const saved = await (window as any).__euclidSave()
+      if (!mayLeave(saved)) {
+        mainStore.setSavingProject(false)
+        return
       }
       // Don't clear overlay here — Projects/index.vue onMounted does it
     }

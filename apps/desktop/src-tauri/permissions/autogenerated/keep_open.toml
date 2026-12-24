@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keep-open"
+description = "Enables the keep_open command without any pre-configured scope."
+commands.allow = ["keep_open"]
+
+[[permission]]
+identifier = "deny-keep-open"
+description = "Denies the keep_open command without any pre-configured scope."
+commands.deny = ["keep_open"]

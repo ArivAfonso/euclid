@@ -57,7 +57,7 @@ if (!('IntersectionObserver' in globalThis)) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// requestIdleCallback (deferred localStorage writes in useProjects)
+// requestIdleCallback (deferred autosaves in the snapshot store)
 // ─────────────────────────────────────────────────────────────
 if (!('requestIdleCallback' in window)) {
   Object.defineProperty(window, 'requestIdleCallback', {

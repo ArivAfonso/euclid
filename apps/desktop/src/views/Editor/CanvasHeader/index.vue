@@ -260,20 +260,25 @@ const isPresentationActive = ref(false);
 const saveStatus = ref<'saved' | 'unsaved' | 'saving'>('saved')
 const currentProjectId = ref<string | null>(null)
 const currentProjectName = ref<string>('Untitled Project')
-const isSaving = ref(false)
 
 const { canUndo, canRedo } = storeToRefs(useSnapshotStore());
 
 const { redo, undo } = useHistorySnapshot();
 
 // Manual save — called from AppTitlebar (Save button / File → Save) or when
-// the user navigates back to the Projects list via the sidebar Home button
-const triggerManualSave = async () => {
-  if (isSaving.value || !currentProjectId.value) return
-  isSaving.value = true
-  saveStatus.value = 'saving'
+// the user navigates back to the Projects list via the sidebar Home button.
+// False if the project couldn't be stored. A save asked for while one is
+// running comes after it, so it includes the latest changes.
+let lastSave: Promise<boolean> = Promise.resolve(true)
+const triggerManualSave = (): Promise<boolean> => (lastSave = lastSave.then(saveOpenProject))
+
+const saveOpenProject = async (): Promise<boolean> => {
+  let success = false
   try {
-    const success = await updateProject(currentProjectId.value, {
+    // The project couldn't be created when the editor opened (CanvasCenter): try that again
+    if (!currentProjectId.value) return (await (window as any).__euclidCreate?.()) ?? true
+    saveStatus.value = 'saving'
+    success = await updateProject(currentProjectId.value, {
       name: currentProjectName.value
     })
     if (success) {
@@ -282,12 +287,13 @@ const triggerManualSave = async () => {
       // previous thumbnail while the canvas is being unmounted.
       await generateAndSaveThumbnail(currentProjectId.value!)
       saveStatus.value = 'saved'
+    } else {
+      saveStatus.value = 'unsaved'
     }
   } catch (error) {
     console.error('Manual save failed:', error)
-  } finally {
-    isSaving.value = false
   }
+  return success
 }
 
 // Expose so sibling components can call it

@@ -346,12 +346,13 @@ const onEmojiSelect = (emoji: string) => {
   isEmojiPickerOpen.value = false
 }
 
-const handleElement = computed(() => canvasObject.value as Textbox | ArcText)
+// KeepAlive keeps this panel updating after the selection is cleared, so read an empty object then
+const handleElement = computed(() => (canvasObject.value ?? {}) as Textbox | ArcText)
 // While a handle resizes the text, the size it will have when the drag ends, so the field moves with it
 const shownFontSize = computed(() => bakedFontSize(handleElement.value))
 const elementBackgrounColor = computed(() => {
   const element = handleElement.value
-  if (element.type.toLowerCase() === ElementNames.ARCTEXT) {
+  if (element.type?.toLowerCase() === ElementNames.ARCTEXT) {
     return element.textBackgroundColor
   }
   return (element as Textbox).textBackgroundColor || element.backgroundColor

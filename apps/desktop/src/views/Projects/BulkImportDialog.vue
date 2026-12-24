@@ -75,6 +75,9 @@
         <p v-if="invalidCount" class="text-[10px] text-prop-label">
           {{ validCount }} ready · {{ invalidCount }} skipped (invalid)
         </p>
+        <p v-if="importFailed" role="alert" class="text-[11px] text-destructive">
+          The projects could not be saved, so none were imported. Your disk may be full: free up some space, then try again.
+        </p>
       </div>
 
 
@@ -142,6 +145,7 @@ const { importProjectsFromTemplates } = useProjects()
 
 const entries = ref<BulkImportEntry[]>([])
 const isImporting = ref(false)
+const importFailed = ref(false)
 
 const validEntries = computed(() => entries.value.filter((entry) => entry.draft))
 const validCount = computed(() => validEntries.value.length)
@@ -210,13 +214,17 @@ const clearEntries = () => {
   entries.value = []
 }
 
-const handleImport = () => {
+const handleImport = async () => {
   const drafts = validEntries.value.map((entry) => entry.draft!)
-  if (!drafts.length) return
+  if (!drafts.length || isImporting.value) return
 
   isImporting.value = true
-  const created = importProjectsFromTemplates(drafts, props.folderId ?? null)
+  const created = await importProjectsFromTemplates(drafts, props.folderId ?? null)
   isImporting.value = false
+
+  // The files stay listed, so Import tries them again
+  importFailed.value = !created
+  if (!created) return
 
   const skipped = invalidCount.value
   entries.value = []
@@ -232,6 +240,7 @@ watch(
     if (open) {
       entries.value = []
       isImporting.value = false
+      importFailed.value = false
     }
   },
 )

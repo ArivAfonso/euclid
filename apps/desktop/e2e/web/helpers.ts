@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 
 export const ONBOARDING_KEY = 'euclid_onboarding_completed'
-export const PROJECTS_KEY = 'NEXT_SAVED_PROJECTS'
+/** Where versions before IndexedDB kept projects; the app moves them over when it starts */
+export const LEGACY_PROJECTS_KEY = 'NEXT_SAVED_PROJECTS'
 
 export interface SeedProjectOptions {
   id?: string
@@ -56,7 +57,7 @@ const makeTemplate = (index: number) => ({
   height: 1080,
 })
 
-/** Builds a SavedProject shaped exactly like useProjects() writes them. */
+/** Builds a project with its pages, shaped as useProjects() saves them. */
 export const buildProject = ({
   id = 'e2e-project-1',
   name = 'E2E Project',
@@ -79,7 +80,8 @@ export const buildProject = ({
 /**
  * Seeds localStorage before every navigation:
  *  - marks the onboarding tour as completed (it would otherwise block clicks)
- *  - optionally pre-creates projects
+ *  - optionally pre-creates projects (through the localStorage key the app
+ *    moves into its database; a copy it already moved doesn't undo later edits)
  */
 export const seedAppState = async (
   page: Page,
@@ -104,7 +106,7 @@ export const seedAppState = async (
         // localStorage may be unavailable on about:blank — ignore
       }
     },
-    { projects, onboarding, onboardingKey: ONBOARDING_KEY, projectsKey: PROJECTS_KEY },
+    { projects, onboarding, onboardingKey: ONBOARDING_KEY, projectsKey: LEGACY_PROJECTS_KEY },
   )
 }
 
@@ -142,6 +144,8 @@ export const createProjectViaUI = async (page: Page, name: string) => {
   await dialog.getByRole('button', { name: 'Create' }).click()
 
   await waitForEditor(page)
+  // The editor puts the project's id in the URL once it is stored
+  await expect(page).toHaveURL(/[?&]project=/)
 }
 
 export type LeftPanelKey =
@@ -180,7 +184,30 @@ export const openLeftPanel = async (page: Page, key: LeftPanelKey) => {
 }
 
 export const readStoredProjects = async (page: Page): Promise<SeededProject[]> =>
-  page.evaluate((key: string) => JSON.parse(localStorage.getItem(key) || '[]'), PROJECTS_KEY)
+  page.evaluate(async () => {
+    const result = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+    const open = indexedDB.open('EuclidProjects')
+    // Never create it: the app couldn't add its tables afterwards
+    open.onupgradeneeded = () => open.transaction!.abort()
+    const db = await result(open)
+    try {
+      const tables = db.transaction(['projects', 'pages'])
+      const [projects, pages] = await Promise.all([
+        result(tables.objectStore('projects').getAll()),
+        result(tables.objectStore('pages').getAll()),
+      ])
+      const jsonOf = new Map(pages.map(({ id, json }) => [id, json]))
+      return projects
+        .sort((a, b) => b.position - a.position)
+        .map((project) => ({ ...project, canvasData: JSON.parse(jsonOf.get(project.id)) }))
+    } finally {
+      db.close()
+    }
+  })
 
 /**
  * Clicks an empty spot on the fabric canvas so no object keeps the selection.

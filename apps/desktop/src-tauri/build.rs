@@ -4,7 +4,9 @@
 /// every registered command is callable from any page in the app.
 const COMMANDS: &[&str] = &[
   "app_info",
+  "close_saving",
   "confirm_close",
+  "keep_open",
   "open_devtools",
   "open_file_dialog",
   "save_file_dialog",

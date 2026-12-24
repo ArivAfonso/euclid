@@ -23,7 +23,7 @@
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-      <div v-if="filteredUploadedImages.length === 0" class="flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
+      <div v-if="uploadsRead && filteredUploadedImages.length === 0" class="flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
         <ImageIcon class="mb-2 h-8 w-8 stroke-[1.25] text-prop-dim" />
         <p class="text-[11px] font-medium text-prop-value select-none">No uploads yet</p>
         <p :class="HINT_CLASS">Images you upload show here, on every page.</p>
@@ -35,7 +35,7 @@
         </FileInput>
       </div>
 
-      <template v-else>
+      <template v-else-if="filteredUploadedImages.length">
         <div class="grid grid-cols-2 gap-2">
           <div v-for="image in filteredUploadedImages" :key="image" class="group relative min-w-0">
             <button
@@ -74,16 +74,15 @@ import FileInput from '@/components/FileInput.vue'
 import { getImageDataURL } from '@/utils/image'
 import useHandleCreate from '@/hooks/useHandleCreate'
 import useCanvas from '@/views/Canvas/useCanvas'
+import { toast } from '@/components/ui/toast'
+import { addUploads, clearUploads, loadUploads, removeUpload, uploads as uploadedImages, uploadsRead } from '@/utils/uploadStorage'
 import { useTemplatesStore } from '@/store'
 
 const { createImageElement } = useHandleCreate()
 const [canvas] = useCanvas()
 const templatesStore = useTemplatesStore()
 
-const STORAGE_KEY = 'uploaded_images'
-const MAX_STORED_IMAGES = 300
 const searchTerm = ref('')
-const uploadedImages = ref<string[]>([])
 
 const normalizeImageUrl = (value: unknown) => {
   if (typeof value !== 'string') return null
@@ -91,14 +90,9 @@ const normalizeImageUrl = (value: unknown) => {
   return trimmed.length > 0 ? trimmed : null
 }
 
-const mergeImageList = (incoming: string[], prepend = false) => {
-  if (!incoming.length) return
-
-  const current = uploadedImages.value
-  const combined = prepend ? [...incoming, ...current] : [...current, ...incoming]
-  const deduped = Array.from(new Set(combined))
-
-  uploadedImages.value = deduped.slice(0, MAX_STORED_IMAGES)
+/** Images already on the pages or the canvas are collected quietly; a failure is only logged */
+const mergeImageList = (incoming: string[], atFront = false) => {
+  if (incoming.length) addUploads(incoming, { atFront })
 }
 
 const extractImageUrlsFromObjects = (objects: any[]): string[] => {
@@ -152,18 +146,8 @@ const handleCanvasObjectAdded = (event: any) => {
   syncImageFromCanvasTarget(event?.target)
 }
 
-// Load uploaded images from localStorage on mount
 onMounted(() => {
-  const stored = localStorage.getItem(STORAGE_KEY)
-  if (stored) {
-    try {
-      uploadedImages.value = JSON.parse(stored)
-    } catch (e) {
-      console.error('Failed to load uploaded images:', e)
-      uploadedImages.value = []
-    }
-  }
-
+  loadUploads()
   syncImagesFromTemplates()
 
   if (canvas) {
@@ -185,11 +169,6 @@ watch(
   { deep: true }
 )
 
-// Save to localStorage whenever uploadedImages changes
-watch(uploadedImages, (newValue) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(newValue))
-}, { deep: true })
-
 const filteredUploadedImages = computed(() => {
   if (!searchTerm.value) return uploadedImages.value
   
@@ -197,6 +176,12 @@ const filteredUploadedImages = computed(() => {
     `image ${index + 1}`.toLowerCase().includes(searchTerm.value.toLowerCase())
   )
 })
+
+/** Say so when something the user did to the list couldn't be stored */
+const report = async (stored: Promise<boolean>, description: string) => {
+  if (await stored) return
+  toast({ title: 'Uploads not saved', description, variant: 'destructive' })
+}
 
 const drawImage = (files: FileList) => {
   const imageFile = files[0]
@@ -206,7 +191,7 @@ const drawImage = (files: FileList) => {
     // Add to canvas
     createImageElement(dataURL)
 
-    mergeImageList([dataURL], true)
+    report(addUploads([dataURL], { atFront: true }), 'The image is on the page, but it couldn’t be kept in Uploads.')
   })
 }
 
@@ -215,12 +200,12 @@ const addImageToCanvas = (imageUrl: string) => {
 }
 
 const removeImage = (imageUrl: string) => {
-  uploadedImages.value = uploadedImages.value.filter(image => image !== imageUrl)
+  report(removeUpload(imageUrl), 'The image couldn’t be removed from Uploads.')
 }
 
 const clearAllImages = () => {
   if (confirm('Are you sure you want to clear all uploaded images? This cannot be undone.')) {
-    uploadedImages.value = []
+    report(clearUploads(), 'Uploads couldn’t be cleared.')
   }
 }
 </script>

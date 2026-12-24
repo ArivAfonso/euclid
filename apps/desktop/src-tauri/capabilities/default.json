@@ -16,7 +16,9 @@
     "core:window:allow-close",
 
     "allow-app-info",
+    "allow-close-saving",
     "allow-confirm-close",
+    "allow-keep-open",
     "allow-open-devtools",
     "allow-open-file-dialog",
     "allow-save-file-dialog",

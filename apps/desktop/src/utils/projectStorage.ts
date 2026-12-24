@@ -1,14 +1,17 @@
+import Dexie from 'dexie'
 import type { Template } from '@/types/canvas'
 import { getTemplateArtboardSize } from '@/utils/projectImport'
-import { runWhenIdle } from '@/utils/async'
 
 /**
- * The saved projects, kept in localStorage as one JSON list (NEXT_SAVED_PROJECTS).
+ * The saved projects, kept in IndexedDB (they used to be one localStorage
+ * item, which WebKit and Chromium cap at about 5 MB for all projects together).
  *
- * Reads are served from an in-memory list. Writes turn the list into JSON
- * reusing each project's JSON from the last write while it hasn't changed,
- * so saving one project doesn't re-serialize all the others. That keeps
- * autosave (a write after every edit) cheap however many projects there are.
+ * What the Projects page lists is held in memory and read synchronously. A
+ * project's pages, which can be megabytes of embedded photos, are stored as
+ * JSON text in a table of their own and only read when something needs them.
+ *
+ * Every write reports whether storage took it, and the list in memory changes
+ * only once it did: a project that is listed is a project that is stored.
  *
  * No store imports here: the history store saves through this module, and
  * the stores must not depend on the useProjects hook.
@@ -21,13 +24,24 @@ export interface SavedProject {
   width: number
   height: number
   thumbnail: string
-  canvasData: Template[]
   created: number
   modified: number
   folderId?: string | null // The folder this project belongs to (null = root)
+  position?: number // Place in the list, highest first (set when it's stored)
 }
 
-export const PROJECTS_STORAGE_KEY = 'NEXT_SAVED_PROJECTS'
+/** A project with its pages, as it is added */
+export interface NewProject extends SavedProject {
+  canvasData: Template[]
+}
+
+interface ProjectPages {
+  id: string
+  json: string
+}
+
+/** Where projects were kept before IndexedDB; moved over by loadProjects() */
+export const LEGACY_PROJECTS_KEY = 'NEXT_SAVED_PROJECTS'
 
 // ── Autosave setting ──
 // On unless turned off (File → Auto Save, Settings). A new key: the old
@@ -60,141 +74,183 @@ export const setAutosave = (on: boolean) => {
   autosaveListeners.forEach((listener) => listener())
 }
 
-let cache: SavedProject[] | null = null
+class ProjectsDB extends Dexie {
+  public projects: Dexie.Table<SavedProject, string>
+  public pages: Dexie.Table<ProjectPages, string>
 
-// Projects saved before the artboard size was derived properly carry the
-// zoomed template size (a 1080×2440 design listed as 353×798). Re-derive the
-// real size from the saved template whenever projects are read from storage.
-const withArtboardSize = (project: SavedProject): SavedProject => {
-  const template = project?.canvasData?.[0]
-  if (!template) return project
-  const { width, height } = getTemplateArtboardSize(template)
-  if (Math.abs(width - project.width) < 0.5 && Math.abs(height - project.height) < 0.5) {
-    return project
-  }
-  return { ...project, width, height }
-}
-
-/** All saved projects (parsed once, then from memory) */
-export const readProjects = (): SavedProject[] => {
-  try {
-    if (cache) return cache
-    const stored = localStorage.getItem(PROJECTS_STORAGE_KEY)
-    const parsed: SavedProject[] = stored ? JSON.parse(stored) : []
-    cache = Array.isArray(parsed) ? parsed.map(withArtboardSize) : []
-    return cache
-  } catch (error) {
-    console.error('Error loading projects:', error)
-    return []
+  public constructor() {
+    // Not prefixed with EUCLID: deleteDiscardedDB() deletes those per-session databases.
+    super('EuclidProjects')
+    this.version(1).stores({
+      projects: 'id',
+      pages: 'id',
+    })
+    this.projects = this.table('projects')
+    this.pages = this.table('pages')
   }
 }
 
-/** Forget the in-memory list; the next read parses storage again */
-export const invalidateProjects = () => {
-  cache = null
+const db = new ProjectsDB()
+
+let projects: SavedProject[] = []
+
+const byPosition = (a: SavedProject, b: SavedProject) => (b.position ?? 0) - (a.position ?? 0)
+
+// Reads and writes run one after another, so each sees what the ones before it did
+let queue: Promise<unknown> = Promise.resolve()
+
+const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
+  const result = queue.then(operation)
+  queue = result.catch(() => undefined)
+  return result
 }
 
-// ── JSON reuse ──
-// Project objects are replaced, not edited, when their data changes; the few
-// in-place edits (rename, move, thumbnail) always bump `modified`. So an
-// object with the same stamp still has the same JSON.
-const stampOf = (project: SavedProject) =>
-  `${project.modified}|${project.name}|${project.folderId ?? ''}|${project.thumbnail?.length ?? 0}|${project.width}x${project.height}`
-const projectJSON = new WeakMap<SavedProject, { stamp: string; json: string }>()
+let persistenceRequested = false
 
-const jsonOf = (project: SavedProject): string => {
-  const stamp = stampOf(project)
-  const cached = projectJSON.get(project)
-  if (cached && cached.stamp === stamp) return cached.json
-  const json = JSON.stringify(project)
-  projectJSON.set(project, { stamp, json })
-  return json
+/** Ask the browser not to clear the projects when the disk runs low */
+const requestPersistence = () => {
+  if (persistenceRequested) return
+  persistenceRequested = true
+  navigator.storage?.persist?.().catch(() => undefined)
 }
 
-/** The list as stored: same text as JSON.stringify(projects) */
-export const stringifyProjects = (projects: SavedProject[]): string => `[${projects.map(jsonOf).join(',')}]`
-
-let warming: { dispose(): void } | null = null
-
-/**
- * Serialize the projects' JSON ahead of time, a little at a time while the
- * browser is idle, so the first save of a session doesn't have to do it all
- * at once.
- */
-export const warmProjectsJSON = () => {
-  if (warming) return
-  const projects = readProjects()
-  let next = 0
-  const step = (idle: IdleDeadline) => {
-    // At least one project per slice, more while the slice lasts
-    let done = 0
-    while (next < projects.length && (done++ === 0 || idle.timeRemaining() > 4)) jsonOf(projects[next++])
-    warming = next < projects.length ? runWhenIdle(step) : null
-  }
-  warming = runWhenIdle(step)
-}
-
-/** Write the list to storage; false if it couldn't be (storage full …) */
-const persist = (): boolean => {
-  try {
-    localStorage.setItem(PROJECTS_STORAGE_KEY, stringifyProjects(cache ?? []))
-    return true
-  } catch (error) {
-    console.error('Error saving projects:', error)
-    return false
-  }
-}
-
-let pendingWrite: { dispose(): void } | null = null
-
-/**
- * Replace the list. The in-memory copy updates at once; storage is written
- * right away when `synchronous` (data that must survive a navigation or close),
- * otherwise when the browser is idle (one write for several quick changes).
- */
-export const writeProjects = (projects: SavedProject[], synchronous = false): boolean => {
-  cache = projects
-  if (synchronous) {
-    pendingWrite?.dispose()
-    pendingWrite = null
-    return persist()
-  }
-  if (pendingWrite) return true
-  pendingWrite = runWhenIdle(() => {
-    pendingWrite = null
-    persist()
-  }, 2000)
-  return true
-}
-
-/**
- * Save a project's pages given as JSON text (as the history already holds
- * them, see documentToJSON), without parsing or re-serializing them. The
- * project's `canvasData` is parsed from that text only if something reads it.
- * Returns false if there is no such project or storage couldn't take it.
- */
-export const saveProjectDocument = (projectId: string, pagesJSON: string, size: { width: number; height: number }): boolean => {
-  const projects = readProjects()
-  const index = projects.findIndex((project) => project.id === projectId)
-  if (index === -1) return false
-
-  const { canvasData: _previous, ...rest } = projects[index]
-  const meta = { ...rest, width: size.width, height: size.height, modified: Date.now() }
-  const project = { ...meta } as SavedProject
-  let parsed: Template[] | undefined
-  Object.defineProperty(project, 'canvasData', {
-    enumerable: true,
-    configurable: true,
-    get: () => (parsed ??= JSON.parse(pagesJSON) as Template[]),
-    set: (value: Template[]) => {
-      parsed = value
-      projectJSON.delete(project)
-    },
+/** Queue a write; false if storage didn't take it (disk full ...) */
+const write = (operation: () => Promise<boolean>): Promise<boolean> =>
+  enqueue(async () => {
+    try {
+      const written = await operation()
+      if (written) requestPersistence()
+      return written
+    } catch (error) {
+      console.error('Error saving projects:', error)
+      return false
+    }
   })
-  const metaJSON = JSON.stringify(meta)
-  projectJSON.set(project, { stamp: stampOf(project), json: `${metaJSON.slice(0, -1)},"canvasData":${pagesJSON}}` })
 
-  const next = projects.slice()
-  next[index] = project
-  return writeProjects(next, true)
+/** Resolves once everything asked for so far has been written (or refused) */
+export const projectWritesDone = (): Promise<void> => enqueue(async () => undefined)
+
+/**
+ * Move projects saved in localStorage to the database. The localStorage copy
+ * is removed only after the database has committed them, so a failure
+ * leaves it for the next try.
+ */
+const importLegacyProjects = async () => {
+  const stored = localStorage.getItem(LEGACY_PROJECTS_KEY)
+  if (stored === null) return
+
+  let legacy: NewProject[]
+  try {
+    legacy = JSON.parse(stored)
+    if (!Array.isArray(legacy)) throw new Error('not a list')
+  } catch (error) {
+    // Unreadable, but not ours to throw away
+    console.error('Error reading the projects in localStorage:', error)
+    return
+  }
+
+  await db.transaction('rw', db.projects, db.pages, async () => {
+    for (const [index, { canvasData, ...project }] of legacy.entries()) {
+      // Already moved (removing the localStorage copy failed then), and maybe edited since
+      const current = await db.projects.get(project.id)
+      if (current && current.modified >= project.modified) continue
+      // Projects saved before the artboard size was derived properly carry the
+      // zoomed template size (a 1080×2440 design listed as 353×798)
+      const size = canvasData?.[0] ? getTemplateArtboardSize(canvasData[0]) : undefined
+      // The list was newest first. New projects get larger positions than these (see addProjects).
+      await db.projects.put({ ...project, ...size, position: current?.position ?? legacy.length - index })
+      await db.pages.put({ id: project.id, json: JSON.stringify(canvasData ?? []) })
+    }
+  })
+  localStorage.removeItem(LEGACY_PROJECTS_KEY)
+  requestPersistence()
 }
+
+/**
+ * Read the list from the database: once before the app mounts, then again
+ * whenever the Projects page opens (another tab may have changed it).
+ * False if saved projects couldn't be read.
+ */
+export const loadProjects = (): Promise<boolean> =>
+  enqueue(async () => {
+    try {
+      let imported = true
+      await importLegacyProjects().catch((error) => {
+        console.error('Error moving projects out of localStorage:', error)
+        imported = false
+      })
+      projects = (await db.projects.toArray()).sort(byPosition)
+      return imported
+    } catch (error) {
+      console.error('Error loading projects:', error)
+      return false
+    }
+  })
+
+/** All saved projects, without their pages. Never edited in place: a change makes a new array. */
+export const readProjects = (): SavedProject[] => projects
+
+/** A project's pages as last saved; null if there is no such project. Rejects if they can't be read. */
+export const readProjectPages = (projectId: string): Promise<Template[] | null> =>
+  enqueue(async () => {
+    const pages = await db.pages.get(projectId)
+    return pages ? (JSON.parse(pages.json) as Template[]) : null
+  })
+
+/** Add projects at the front of the list, all or none */
+export const addProjects = (added: NewProject[]): Promise<boolean> => {
+  // Serialized now: the templates belong to the caller and may change while the write waits
+  const pages = added.map(({ id, canvasData }): ProjectPages => ({ id, json: JSON.stringify(canvasData) }))
+  return write(async () => {
+    // Time based, so they also come out on top if the list couldn't be read
+    const first = Math.max(Date.now(), (projects[0]?.position ?? 0) + 1)
+    const rows = added.map(({ canvasData: _pages, ...project }, index): SavedProject => ({
+      ...project,
+      position: first + added.length - 1 - index,
+    }))
+    await db.transaction('rw', db.projects, db.pages, async () => {
+      await db.projects.bulkAdd(rows)
+      await db.pages.bulkAdd(pages)
+    })
+    projects = [...rows, ...projects]
+    return true
+  })
+}
+
+const applyChanges = (projectIds: string[], changes: Partial<SavedProject>, pages?: ProjectPages) =>
+  write(async () => {
+    const updated = await db.transaction('rw', db.projects, db.pages, async () => {
+      const rows = await db.projects.bulkGet(projectIds)
+      // Deleted, maybe in another tab: don't bring it back
+      if (!rows.every((row) => !!row)) return null
+      const next = rows.map((row): SavedProject => ({ ...row!, ...changes }))
+      await db.projects.bulkPut(next)
+      if (pages) await db.pages.put(pages)
+      return new Map(next.map((project) => [project.id, project]))
+    })
+    if (!updated) return false
+    projects = projects.map((project) => updated.get(project.id) ?? project)
+    return true
+  })
+
+/** Change what is listed for some projects. False if one doesn't exist or storage didn't take it. */
+export const updateProjects = (projectIds: string[], changes: Partial<SavedProject>): Promise<boolean> =>
+  applyChanges(projectIds, changes)
+
+/**
+ * Save a project's pages, given as JSON text (as the history already holds
+ * them, see documentToJSON), along with changes to what is listed for it.
+ * False if there is no such project or storage didn't take it.
+ */
+export const saveProjectPages = (projectId: string, pagesJSON: string, changes: Partial<SavedProject>): Promise<boolean> =>
+  applyChanges([projectId], changes, { id: projectId, json: pagesJSON })
+
+export const removeProjects = (projectIds: string[]): Promise<boolean> =>
+  write(async () => {
+    await db.transaction('rw', db.projects, db.pages, async () => {
+      await db.projects.bulkDelete(projectIds)
+      await db.pages.bulkDelete(projectIds)
+    })
+    projects = projects.filter((project) => !projectIds.includes(project.id))
+    return true
+  })

@@ -22,17 +22,32 @@ describe('close handshake in the Tauri app', () => {
 
     await shellAsksToClose()
     await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
-    // Still saving: the window must stay open
+    // Still saving: the window must stay open, and lib.rs must know to wait
+    expect(callsTo(invoke, 'close_saving')).toHaveLength(1)
     expect(callsTo(invoke, 'confirm_close')).toHaveLength(0)
 
     finishSave()
     await vi.waitFor(() => expect(callsTo(invoke, 'confirm_close')).toHaveLength(1))
   })
 
-  it('still closes when the save fails', async () => {
+  it('keeps the window open when the handler says so, and asks again next time', async () => {
+    const { desktopWindow, invoke, shellAsksToClose } = await loadTauriWindow()
+    const save = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    desktopWindow.onCloseRequested(save)
+
+    await shellAsksToClose()
+    await vi.waitFor(() => expect(callsTo(invoke, 'keep_open')).toHaveLength(1))
+    expect(callsTo(invoke, 'confirm_close')).toHaveLength(0)
+
+    await shellAsksToClose()
+    await vi.waitFor(() => expect(callsTo(invoke, 'confirm_close')).toHaveLength(1))
+    expect(callsTo(invoke, 'keep_open')).toHaveLength(1)
+  })
+
+  it('still closes when the handler itself breaks', async () => {
     const { desktopWindow, invoke, shellAsksToClose } = await loadTauriWindow()
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    desktopWindow.onCloseRequested(() => Promise.reject(new Error('disk full')))
+    desktopWindow.onCloseRequested(() => Promise.reject(new Error('broken')))
 
     await shellAsksToClose()
     await vi.waitFor(() => expect(callsTo(invoke, 'confirm_close')).toHaveLength(1))

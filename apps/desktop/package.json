@@ -70,7 +70,6 @@
     "pako": "^3.0.3",
     "pinia": "^4.1.0",
     "pptxgenjs": "^4.0.1",
-    "pptxtojson": "^1.12.1",
     "reka-ui": "^2.11.0",
     "simple-icons": "^16.38.1",
     "tailwind-merge": "^3.7.1",

@@ -29,7 +29,7 @@ const APP_ORIGIN = 'http://tauri.localhost'
 /** `euclid.log` (lib.rs, `log_plugin`) */
 const logFile = path.join(process.env.LOCALAPPDATA ?? os.homedir(), 'com.euclid.app', 'logs', 'euclid.log')
 
-/** lib.rs logs this when the renderer doesn't answer `prepare-close` within 4 s */
+/** lib.rs logs this when the renderer doesn't answer `prepare-close` in time */
 const CLOSE_TIMEOUT_LOG = 'did not confirm the close in time'
 
 interface RunningApp {

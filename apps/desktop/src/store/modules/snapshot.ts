@@ -19,7 +19,7 @@ import {
 } from "@/utils/history/documentState"
 import { HistoryStack, type HistoryStep } from "@/utils/history/historyStack"
 import { documentFingerprint, fingerprint, forgetHistory, loadHistory, saveHistory } from "@/utils/history/historyPersistence"
-import { isAutosaveOn, onAutosaveChange, saveProjectDocument, warmProjectsJSON } from "@/utils/projectStorage"
+import { isAutosaveOn, onAutosaveChange, saveProjectPages } from "@/utils/projectStorage"
 import { getTemplateArtboardSize } from "@/utils/projectImport"
 import { runWhenIdle } from "@/utils/async"
 
@@ -55,7 +55,6 @@ const AUTOSAVE_TIMEOUT = 2000
 let stack = new HistoryStack()
 let active = false
 let projectId: string | null = null
-let savedFingerprint = ""
 let captureTimer: ReturnType<typeof setTimeout> | undefined
 let persistTimer: ReturnType<typeof setTimeout> | undefined
 let detachListeners: (() => void) | null = null
@@ -66,8 +65,32 @@ let restoring = false
 // are ready, ...) belong to the state just shown, until the user acts.
 let settling = false
 let operations: Promise<void> = Promise.resolve()
-// The document as last written to the saved project (by autosave or a save)
-let savedState: DocumentState | undefined
+
+/** What storage holds of a project */
+interface SavedCopy {
+  /** The document as last written (by autosave or a save) */
+  state?: DocumentState
+  /** fingerprint() of what was written */
+  fingerprint: string
+  /** Writes on their way to storage; until they land, what it holds is unknown */
+  writing: number
+}
+
+/** A save on its way to storage, with everything needed to record that it landed */
+export interface PendingSave {
+  copy: SavedCopy
+  history: HistoryStack
+  state: DocumentState | undefined
+  fingerprint: string
+}
+
+const emptyCopy = (): SavedCopy => ({ fingerprint: "", writing: 0 })
+
+// The open project's. Replaced when another opens, so a write that lands after
+// its project closed only touches that project's own copy.
+let saved = emptyCopy()
+// Closing the last project: its final write, then its history
+let closing: Promise<void> = Promise.resolve()
 // Just opened: until the user acts, follow-up changes are part of what was
 // loaded (it's already saved), not edits to save
 let loading = false
@@ -85,7 +108,7 @@ let savedAt: number | null = null
  *   none     no project open
  *   saved    everything is written
  *   pending  changes not written yet (autosave is off, or it waits for a drag or text edit to end)
- *   saving   changes recorded, the write is queued
+ *   saving   changes recorded, the write is queued or under way
  *   failed   the last write didn't go through
  */
 export type SaveStatus = 'none' | 'saved' | 'pending' | 'saving' | 'failed'
@@ -108,7 +131,7 @@ const persistNow = (): Promise<void> => {
     entries: stack.entries,
     cursor: stack.cursor,
     savedCursor: stack.savedCursor,
-    savedFingerprint,
+    savedFingerprint: saved.fingerprint,
   })
 }
 
@@ -145,8 +168,8 @@ const cancelAutosave = () => {
 const currentSaveStatus = (): SaveStatus => {
   if (!active || !projectId) return 'none'
   if (saveFailed) return 'failed'
-  if (autosaveTask) return 'saving'
-  return typing || (!!stack.current && stack.current !== savedState) ? 'pending' : 'saved'
+  if (autosaveTask || saved.writing) return 'saving'
+  return typing || (!!stack.current && stack.current !== saved.state) ? 'pending' : 'saved'
 }
 
 /** Publish the save status; the store only changes (and so only re-renders the indicator) when it differs */
@@ -167,37 +190,79 @@ const listedSize = (state: DocumentState) => {
   return getTemplateArtboardSize({ ...(page ? JSON.parse(page.meta) : {}), objects: workspace ? [JSON.parse(workspace)] : [] })
 }
 
-/**
- * Write the recorded document to the saved project, if it changed since the
- * last save. False if it couldn't be written (the save status then says so).
- */
-const autosaveNow = (): boolean => {
+const startSave = (state: DocumentState | undefined, fingerprint: string): PendingSave => {
   cancelAutosave()
-  const state = stack.current
-  if (active && projectId && state && state !== savedState) {
-    if (savedState && documentEquals(savedState, state)) {
-      savedState = state
-    } else if (saveProjectDocument(projectId, documentToJSON(state), listedSize(state))) {
-      savedState = state
-      savedAt = Date.now()
-      // The history now resumes from here when the project is reopened
-      stack.markSaved()
-      savedFingerprint = documentFingerprint(state)
-      schedulePersist()
-    } else {
-      saveFailed = true
-      syncSaveStatus()
-      return false
-    }
-  }
+  saved.writing++
   saveFailed = false
   syncSaveStatus()
+  return { copy: saved, history: stack, state, fingerprint }
+}
+
+/**
+ * Record how a save went. The document may have changed while it was being
+ * written, or its project may have closed.
+ */
+const finishSave = ({ copy, history, state, fingerprint }: PendingSave, written: boolean) => {
+  copy.writing--
+  if (written) {
+    copy.state = state
+    copy.fingerprint = fingerprint
+    // The history now resumes from here when the project is reopened
+    history.markSaved(state)
+  }
+  // Closed meanwhile: closeProject() stores its history
+  if (copy !== saved || !active) return
+  if (written) {
+    saveFailed = false
+    savedAt = Date.now()
+    schedulePersist()
+  } else {
+    saveFailed = stack.current === state
+  }
+  // Pick up what changed meanwhile. After a failure, a retry waits for a change.
+  if (!saveFailed) scheduleAutosave()
+  syncSaveStatus()
+}
+
+/** Whether storage already holds this document */
+const isStored = (state: DocumentState) => {
+  if (saved.writing || !saved.state) return false
+  if (saved.state !== state) {
+    if (!documentEquals(saved.state, state)) return false
+    saved.state = state
+    stack.markSaved(state)
+  }
   return true
 }
 
+/**
+ * Write the recorded document to the saved project, if it changed since the
+ * last save. False if it couldn't be written (the save status then says so).
+ * What to write is settled before this returns, so the canvas can go away.
+ */
+const autosaveNow = async (): Promise<boolean> => {
+  cancelAutosave()
+  const state = stack.current
+  if (!active || !projectId || !state || isStored(state)) {
+    saveFailed = false
+    syncSaveStatus()
+    return true
+  }
+  const save = startSave(state, documentFingerprint(state))
+  let written = false
+  try {
+    written = await saveProjectPages(projectId, documentToJSON(state), { ...listedSize(state), modified: Date.now() })
+  } catch (error) {
+    console.error('Autosave failed:', error)
+  }
+  finishSave(save, written)
+  return written
+}
+
 const scheduleAutosave = () => {
-  if (autosaveTask || autosaveRetry !== undefined || !active || !projectId || !isAutosaveOn()) return
-  if (!stack.current || stack.current === savedState) return
+  // While a save is being written, finishSave() schedules the next one
+  if (autosaveTask || autosaveRetry !== undefined || saved.writing || !active || !projectId || !isAutosaveOn()) return
+  if (!stack.current || stack.current === saved.state) return
   autosaveTask = runWhenIdle(() => {
     autosaveTask = null
     const [canvas] = useCanvas()
@@ -210,7 +275,7 @@ const scheduleAutosave = () => {
       syncSaveStatus()
       return
     }
-    autosaveNow()
+    void autosaveNow()
   }, AUTOSAVE_TIMEOUT)
   syncSaveStatus()
 }
@@ -250,7 +315,7 @@ const capture = (force = false): boolean => {
   }
   if (settling) stack.replaceCurrent(state)
   else stack.push(state)
-  if (loading) savedState = stack.current
+  if (loading) saved.state = stack.current
   // A new change: the write is tried again
   saveFailed = false
   syncCounters()
@@ -528,11 +593,10 @@ export const useSnapshotStore = defineStore('snapshot', {
       }
 
       projectId = id
-      savedFingerprint = fingerprintOfSaved
+      saved = { state: stack.current, fingerprint: fingerprintOfSaved, writing: 0 }
       active = true
       settling = true
       loading = true
-      savedState = stack.current
       saveFailed = false
       typing = false
       savedAt = null
@@ -541,58 +605,68 @@ export const useSnapshotStore = defineStore('snapshot', {
       syncCounters()
       schedulePersist()
       syncSaveStatus()
-      if (id && isAutosaveOn()) warmProjectsJSON()
     },
 
-    /** Stop recording, after storing the last changes. Reads the canvas right away, so it can be disposed after. */
+    /**
+     * Stop recording, after storing the last changes. Reads the canvas right
+     * away, so it can be disposed after. Resolves once everything is stored.
+     */
     closeProject(): Promise<void> {
       openRequest++
-      if (!active) return Promise.resolve()
+      if (!active) return closing
       capture(true)
       cancelCapture()
       // Nothing waits for idle time once the project closes
-      if (isAutosaveOn()) autosaveNow()
+      const written = isAutosaveOn() ? autosaveNow() : Promise.resolve(true)
       cancelAutosave()
-      savedState = undefined
-      loading = false
-      saveFailed = false
-      typing = false
-      savedAt = null
-      const closedId = projectId
-      const done = persistNow()
+      clearTimeout(persistTimer)
+      const id = projectId
+      const history = stack
+      const copy = saved
       detachListeners?.()
       detachListeners = null
       active = false
       projectId = null
       settling = false
-      stack = new HistoryStack()
-      syncCounters()
-      syncSaveStatus()
-      return done.finally(() => {
-        if (closedId && closedId !== projectId) forgetHistory(closedId)
-      })
-    },
-
-    /** The project was just saved with `canvasData`; remember which step that is */
-    async markSaved(id: string, canvasData: Template[]) {
-      if (!active || id !== projectId) return
-      capture(true)
-      stack.markSaved()
-      savedState = stack.current
-      cancelAutosave()
+      loading = false
       saveFailed = false
       typing = false
-      savedAt = Date.now()
+      savedAt = null
+      stack = new HistoryStack()
+      saved = emptyCopy()
+      syncCounters()
       syncSaveStatus()
-      savedFingerprint = fingerprint(canvasData)
-      await persistNow()
+      if (!id) return closing
+      closing = written
+        // After the write: the history says which of its steps the project was saved at
+        .then(() => saveHistory(id, {
+          entries: history.entries,
+          cursor: history.cursor,
+          savedCursor: history.savedCursor,
+          savedFingerprint: copy.fingerprint,
+        }))
+        .finally(() => {
+          if (id !== projectId) forgetHistory(id)
+        })
+      return closing
     },
 
-    /** A save of the open project didn't go through (storage full ...) */
-    markSaveFailed(id: string) {
-      if (!active || id !== projectId) return
-      saveFailed = true
-      syncSaveStatus()
+    /**
+     * A full save of the project is about to write `canvasData`, just read from
+     * the canvas. Pass the result to endSave() once the write is over.
+     * Null if that project isn't being recorded.
+     */
+    beginSave(id: string, canvasData: Template[]): PendingSave | null {
+      if (!active || id !== projectId) return null
+      capture(true)
+      return startSave(stack.current, fingerprint(canvasData))
+    },
+
+    /** The save beginSave() announced was written, or didn't go through (storage full ...) */
+    async endSave(save: PendingSave | null, written: boolean) {
+      if (!save) return
+      finishSave(save, written)
+      if (written && save.copy === saved) await persistNow()
     },
 
     /**
@@ -600,7 +674,7 @@ export const useSnapshotStore = defineStore('snapshot', {
      * indicator's click): this is also how a failed save is tried again.
      * False if it still couldn't be written.
      */
-    saveNow(): boolean {
+    async saveNow(): Promise<boolean> {
       if (!active || !projectId) return false
       capture(true)
       return autosaveNow()

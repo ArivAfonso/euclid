@@ -7,32 +7,35 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isTauri } from './env'
 
-/** Runs before the window closes, typically to save the open project */
+/** Runs before the window closes, typically to save the open project. Returning `false` keeps it open. */
 export type CloseHandler = () => unknown
 
 let closeHandler: CloseHandler | undefined
 let listeningForClose = false
 
-async function runCloseHandler(): Promise<void> {
+/** Whether to go ahead with the close. A handler that breaks must not make the window impossible to close. */
+async function runCloseHandler(): Promise<boolean> {
   try {
-    await closeHandler?.()
+    return (await closeHandler?.()) !== false
   } catch (err) {
     console.error('Save before close failed:', err)
+    return true
   }
 }
 
 /**
  * The app asks before closing (OS close button, Alt+F4, or `requestClose`):
- * run the close handler, then tell it to go ahead. Registered once; the window
- * closes anyway after a few seconds if it never hears back (see lib.rs).
+ * run the close handler, then tell it to go ahead or to stay open. Registered
+ * once; the window closes anyway after a few seconds if it never hears back,
+ * so it's told right away that the handler is running (see lib.rs).
  */
 function listenForClose() {
   if (listeningForClose) return
   listeningForClose = true
   if (!isTauri) return
   listen('prepare-close', async () => {
-    await runCloseHandler()
-    await invoke('confirm_close')
+    await invoke('close_saving')
+    await invoke((await runCloseHandler()) ? 'confirm_close' : 'keep_open')
   })
 }
 
@@ -58,7 +61,8 @@ export const desktopWindow = {
   /**
    * Sets the function that runs before the window closes, for every kind of
    * close: the titlebar, the OS close button and Alt+F4. There is one handler;
-   * a later call replaces it. Returns a function that removes it.
+   * a later call replaces it. If it returns `false`, the window stays open.
+   * Returns a function that removes it.
    */
   onCloseRequested(handler: CloseHandler): () => void {
     closeHandler = handler
