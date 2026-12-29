@@ -1,0 +1,20 @@
+{
+    "name": "@euclid/homepage",
+    "version": "0.2.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc --noEmit && vite build",
+        "preview": "vite preview",
+        "type-check": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@fontsource-variable/hanken-grotesk": "^5.3.1",
+        "@fontsource/departure-mono": "^5.2.2"
+    },
+    "devDependencies": {
+        "typescript": "^6.0.3",
+        "vite": "^8.4.0"
+    }
+}

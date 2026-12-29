@@ -1,0 +1,40 @@
+name: Pages
+
+# Builds apps/homepage and publishes it to GitHub Pages.
+# Needs Settings -> Pages -> Source set to "GitHub Actions".
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/homepage/**"
+      - "package-lock.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci -w @euclid/homepage
+      - run: npm run build -w @euclid/homepage
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/homepage/dist
+      - id: deploy
+        uses: actions/deploy-pages@v5

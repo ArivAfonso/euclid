@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Euclid: the open-source design editor</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            name="description"
+            content="Make posters, slides, book covers and charts in a free, open-source editor for Windows, macOS and Linux. No account, and your projects save to your own disk."
+        />
+        <meta name="theme-color" content="#0c0c0c" />
+        <meta property="og:title" content="Euclid" />
+        <meta
+            property="og:description"
+            content="The open-source design editor for Windows, macOS and Linux."
+        />
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link
+            rel="preload"
+            href="/src/fonts/editorial-new-ultralight.woff2"
+            as="font"
+            type="font/woff2"
+            crossorigin
+        />
+        <link rel="stylesheet" href="/src/style.css" />
+    </head>
+    <body>
+        <a class="skip" href="#main">Skip to content</a>
+
+        <header class="hero">
+            <canvas
+                id="flower"
+                role="img"
+                aria-label="A flower drawn in typed characters, white petals around a red centre."
+            ></canvas>
+            <nav class="nav" aria-label="Main">
+                <a class="brand" href="./"
+                    ><img
+                        src="/img/icon-96.png"
+                        alt=""
+                        width="30"
+                        height="30"
+                    />Euclid</a
+                >
+                <div class="nav-links">
+                    <a href="#editor">Editor</a>
+                    <a href="#layers">Layers</a>
+                    <a href="#charts">Charts</a>
+                    <a href="#templates">Templates</a>
+                    <a href="https://github.com/ArivAfonso/euclid">GitHub</a>
+                </div>
+                <a class="button plain" href="#download">Download</a>
+            </nav>
+
+            <div class="hero-text">
+                <h1><span>The open-source</span> <span>design editor</span></h1>
+                <p>
+                    Make posters, slides, book covers and charts on Windows,
+                    macOS and Linux. It’s free, and there’s no account to
+                    create.
+                </p>
+            </div>
+            <div class="hero-foot">
+                <div class="actions">
+                    <a class="button" href="#download"
+                        ><svg
+                            class="arrow"
+                            viewBox="0 0 14 14"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M6 1h2v2H6zM6 5h2v2H6zM6 9h2v2H6zM2 5h2v2H2zM10 5h2v2h-2zM4 7h2v2H4zM8 7h2v2H8z"
+                            /></svg
+                        ><span id="hero-download">Download Euclid</span></a
+                    >
+                </div>
+                <p class="type-hint">
+                    Type anything to redraw the flower:
+                    <output id="typed" data-empty="..."></output
+                    ><i aria-hidden="true"></i>
+                </p>
+            </div>
+        </header>
+
+        <main id="main">
+            <section class="product" id="editor" aria-label="The editor">
+                <div
+                    class="tabs"
+                    role="tablist"
+                    aria-label="Parts of the editor"
+                >
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-edit"
+                        aria-controls="shot-edit"
+                        aria-selected="true"
+                    >
+                        <b>Edit</b
+                        ><span
+                            >Click anything on the page and its controls open
+                            beside it.</span
+                        >
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-layers"
+                        aria-controls="shot-layers"
+                        aria-selected="false"
+                        tabindex="-1"
+                    >
+                        <b>Layers</b
+                        ><span
+                            >Every object is listed. Reorder it, lock it or hide
+                            it.</span
+                        >
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-shapes"
+                        aria-controls="shot-shapes"
+                        aria-selected="false"
+                        tabindex="-1"
+                    >
+                        <b>Shapes</b
+                        ><span
+                            >Lines, arrows and shapes, and Bézier curves you can
+                            edit.</span
+                        >
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-charts"
+                        aria-controls="shot-charts"
+                        aria-selected="false"
+                        tabindex="-1"
+                    >
+                        <b>Charts</b
+                        ><span
+                            >Type, paste or upload a table, then choose a
+                            chart.</span
+                        >
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-export"
+                        aria-controls="shot-export"
+                        aria-selected="false"
+                        tabindex="-1"
+                    >
+                        <b>Export</b
+                        ><span>Choose a format, a size and a resolution.</span>
+                    </button>
+                </div>
+                <div class="window">
+                    <div
+                        role="tabpanel"
+                        id="shot-edit"
+                        aria-labelledby="tab-edit"
+                    >
+                        <img
+                            src="/img/app/edit.webp"
+                            width="2160"
+                            height="1350"
+                            alt="The Euclid editor with a poster’s headline selected, a floating toolbar above it and typography controls on the right."
+                        />
+                    </div>
+                    <div
+                        role="tabpanel"
+                        id="shot-layers"
+                        aria-labelledby="tab-layers"
+                        hidden
+                    >
+                        <img
+                            src="/img/app/layers.webp"
+                            width="2160"
+                            height="1350"
+                            alt="The layers panel listing a watch poster’s text and images, with the photo selected on the canvas."
+                            loading="lazy"
+                        />
+                    </div>
+                    <div
+                        role="tabpanel"
+                        id="shot-shapes"
+                        aria-labelledby="tab-shapes"
+                        hidden
+                    >
+                        <img
+                            src="/img/app/shapes.webp"
+                            width="2160"
+                            height="1350"
+                            alt="The shapes panel open beside a red and black book cover."
+                            loading="lazy"
+                        />
+                    </div>
+                    <div
+                        role="tabpanel"
+                        id="shot-charts"
+                        aria-labelledby="tab-charts"
+                        hidden
+                    >
+                        <img
+                            src="/img/app/charts.webp"
+                            width="2160"
+                            height="1350"
+                            alt="The chart editor with a data table and a red and grey column chart in the preview."
+                            loading="lazy"
+                        />
+                    </div>
+                    <div
+                        role="tabpanel"
+                        id="shot-export"
+                        aria-labelledby="tab-export"
+                        hidden
+                    >
+                        <img
+                            src="/img/app/export.webp"
+                            width="2160"
+                            height="1350"
+                            alt="The download panel open over a watch poster, set to export a PNG at 300 dpi."
+                            loading="lazy"
+                        />
+                    </div>
+                </div>
+                <ul class="formats">
+                    <li class="formats-title">
+                        <h2>Exports to eight formats</h2>
+                    </li>
+                    <li>
+                        <b>PDF</b
+                        ><span
+                            >Searchable text and working links, or a print
+                            version with bleed and crop marks.</span
+                        >
+                    </li>
+                    <li>
+                        <b>PPTX</b
+                        ><span
+                            >Real PowerPoint objects that other people can
+                            edit.</span
+                        >
+                    </li>
+                    <li>
+                        <b>SVG</b
+                        ><span
+                            >Vectors for the web or another design tool.</span
+                        >
+                    </li>
+                    <li>
+                        <b>PNG</b
+                        ><span>Transparent if you like, at any size.</span>
+                    </li>
+                    <li>
+                        <b>JPG</b
+                        ><span>Quality and resolution are up to you.</span>
+                    </li>
+                    <li><b>WebP</b><span>Small files for websites.</span></li>
+                    <li>
+                        <b>TIFF</b><span>For print shops that ask for it.</span>
+                    </li>
+                    <li>
+                        <b>JSON</b
+                        ><span>The design itself, layer by layer.</span>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="local">
+                <canvas
+                    id="portrait"
+                    data-src="./img/portrait.webp"
+                    role="img"
+                    aria-label="Euclid holding a compass over a tablet, drawn in typed characters with his robe in red."
+                ></canvas>
+                <div class="local-text">
+                    <h2>
+                        Your work stays
+                        <em
+                            >on your own computer, in an editor anyone can read,
+                            change and share</em
+                        >
+                    </h2>
+                    <p>
+                        Projects save to your disk as you go. There’s nothing to
+                        sign up for, and the whole of Euclid is on GitHub under
+                        the GNU AGPL.
+                    </p>
+                    <a
+                        class="button"
+                        href="https://github.com/ArivAfonso/euclid"
+                        ><svg
+                            class="arrow"
+                            viewBox="0 0 14 14"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M6 1h2v2H6zM6 5h2v2H6zM6 9h2v2H6zM2 5h2v2H2zM10 5h2v2h-2zM4 7h2v2H4zM8 7h2v2H8z"
+                            /></svg
+                        >View on GitHub</a
+                    >
+                </div>
+                <p class="credit">
+                    Euclid with his compass, after Justus van Gent, about 1474
+                </p>
+            </section>
+
+            <section class="layers" id="layers">
+                <div class="layers-text">
+                    <h2>
+                        Take any design apart
+                        <em
+                            >and change one piece without disturbing the
+                            rest</em
+                        >
+                    </h2>
+                    <ol class="steps">
+                        <li class="step">
+                            <span>Page</span>
+                            <h3>Start with a page</h3>
+                            <p>
+                                Choose a preset or type a size. If it’s going to
+                                a printer, set the bleed and safe area here too.
+                            </p>
+                        </li>
+                        <li class="step">
+                            <span>Photo</span>
+                            <h3>Put a picture on it</h3>
+                            <p>
+                                Use your own, or search Unsplash, Pixabay and
+                                Flickr from the sidebar. Crop it freehand or to
+                                a shape, then add shadows, filters or a warp.
+                            </p>
+                        </li>
+                        <li class="step">
+                            <span>Headline</span>
+                            <h3>Set the type</h3>
+                            <p>
+                                Use any font on your system, or add your own.
+                                Text can follow an arc, stand upright, go hollow
+                                or bend.
+                            </p>
+                        </li>
+                        <li class="step">
+                            <span>Details</span>
+                            <h3>Add the working parts</h3>
+                            <p>
+                                QR codes, barcodes, tables, LaTeX formulas and
+                                charts are objects too, so they move, resize and
+                                export with everything else.
+                            </p>
+                        </li>
+                        <li class="step">
+                            <span>Lettering</span>
+                            <h3>Change your mind later</h3>
+                            <p>
+                                Each piece stays separate and editable. Come
+                                back next month and only the word that needs
+                                changing has to change.
+                            </p>
+                        </li>
+                    </ol>
+                </div>
+                <div class="board-wrap">
+                    <div
+                        class="board"
+                        role="img"
+                        aria-label="A watch poster separated into five floating layers: page, photo, headline, details and lettering."
+                    >
+                        <div class="stack">
+                            <div class="plate" style="--i: 0">
+                                <img
+                                    src="/img/layers/page.webp"
+                                    alt=""
+                                    loading="lazy"
+                                /><i></i>
+                            </div>
+                            <div class="plate" style="--i: 1">
+                                <img
+                                    src="/img/layers/photo.webp"
+                                    alt=""
+                                    loading="lazy"
+                                /><i></i>
+                            </div>
+                            <div class="plate" style="--i: 2">
+                                <img
+                                    src="/img/layers/type.webp"
+                                    alt=""
+                                    loading="lazy"
+                                /><i></i>
+                            </div>
+                            <div class="plate" style="--i: 3">
+                                <img
+                                    src="/img/layers/small.webp"
+                                    alt=""
+                                    loading="lazy"
+                                /><i></i>
+                            </div>
+                            <div class="plate" style="--i: 4">
+                                <img
+                                    src="/img/layers/script.webp"
+                                    alt=""
+                                    loading="lazy"
+                                /><i></i>
+                            </div>
+                        </div>
+                        <span class="callout">Page</span>
+                        <span class="callout">Photo</span>
+                        <span class="callout">Headline</span>
+                        <span class="callout">Details</span>
+                        <span class="callout">Lettering</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="charts" id="charts">
+                <div class="head">
+                    <h2>
+                        <span>One table,</span> <span>26 kinds of chart</span>
+                    </h2>
+                    <p>
+                        Enter your numbers once and try them as anything from a
+                        bar chart to a Sankey diagram. Drag these six and watch
+                        every chart redraw.
+                    </p>
+                </div>
+                <div class="chart-grid" id="chart-grid">
+                    <div class="data" id="data"></div>
+                </div>
+            </section>
+
+            <section class="templates" id="templates">
+                <div class="head">
+                    <h2>
+                        <span>Templates,</span>
+                        <span>open to the last layer</span>
+                    </h2>
+                    <p>
+                        Book covers, menus, invitations, sale posts and event
+                        posters. Open one, swap the words and pictures, and keep
+                        what works.
+                    </p>
+                </div>
+                <ul class="reel" id="reel" tabindex="0" aria-label="Templates">
+                    <li style="--r: 0.625">
+                        <img
+                            src="/img/templates/yoga-book.webp"
+                            alt="Book cover: Yoga Techniques"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1600 × 2560</span>
+                    </li>
+                    <li style="--r: 1.1929">
+                        <img
+                            src="/img/templates/smoothie.webp"
+                            alt="Post: Juiceba smoothie stand"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">940 × 788</span>
+                    </li>
+                    <li style="--r: 0.625">
+                        <img
+                            src="/img/templates/lincoln.webp"
+                            alt="Book cover: The Journeys of Abraham Lincoln"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1600 × 2560</span>
+                    </li>
+                    <li style="--r: 1.7778">
+                        <img
+                            src="/img/templates/bbq.webp"
+                            alt="Banner: BBQ event"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1600 × 900</span>
+                    </li>
+                    <li style="--r: 0.75">
+                        <img
+                            src="/img/templates/market.webp"
+                            alt="Poster: Holiday Market"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1080 × 1440</span>
+                    </li>
+                    <li style="--r: 1.1929">
+                        <img
+                            src="/img/templates/turntable.webp"
+                            alt="Post: The Sounds of the Future"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">940 × 788</span>
+                    </li>
+                    <li style="--r: 0.75">
+                        <img
+                            src="/img/templates/clock.webp"
+                            alt="Poster: Tick Tock watch sale"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1080 × 1440</span>
+                    </li>
+                    <li style="--r: 1">
+                        <img
+                            src="/img/templates/sale.webp"
+                            alt="Post: 50% off, shop today"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1080 × 1080</span>
+                    </li>
+                    <li style="--r: 0.625">
+                        <img
+                            src="/img/templates/mongol-empire.webp"
+                            alt="Book cover: The Mongol Empire"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1600 × 2560</span>
+                    </li>
+                    <li style="--r: 1.1929">
+                        <img
+                            src="/img/templates/save-the-date.webp"
+                            alt="Save the date card with roses"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">940 × 788</span>
+                    </li>
+                    <li style="--r: 0.625">
+                        <img
+                            src="/img/templates/shapes-book.webp"
+                            alt="Book cover: The Art of Typography"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1600 × 2560</span>
+                    </li>
+                    <li style="--r: 1">
+                        <img
+                            src="/img/templates/fried-chicken.webp"
+                            alt="Post: fried chicken offer"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1080 × 1080</span>
+                    </li>
+                    <li style="--r: 0.625">
+                        <img
+                            src="/img/templates/peace-book.webp"
+                            alt="Book cover: Peace, but at what cost?"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1600 × 2560</span>
+                    </li>
+                    <li style="--r: 1.7786">
+                        <img
+                            src="/img/templates/wedding.webp"
+                            alt="Wedding invitation with flowers"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1599 × 899</span>
+                    </li>
+                    <li style="--r: 0.625">
+                        <img
+                            src="/img/templates/business-book.webp"
+                            alt="Book cover: How to Build a Business Empire"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1600 × 2560</span>
+                    </li>
+                    <li style="--r: 1">
+                        <img
+                            src="/img/templates/startup-summit.webp"
+                            alt="Event post: Startup Summit"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1080 × 1080</span>
+                    </li>
+                    <li style="--r: 1">
+                        <img
+                            src="/img/templates/pizza.webp"
+                            alt="Post: It’s Pizza Time"
+                            loading="lazy"
+                        />
+                        <span aria-hidden="true">1080 × 1080</span>
+                    </li>
+                </ul>
+                <div class="reel-buttons">
+                    <button
+                        type="button"
+                        id="reel-back"
+                        aria-label="Previous template"
+                    >
+                        <svg
+                            class="arrow"
+                            viewBox="0 0 14 14"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M1 6h2v2H1zM5 6h2v2H5zM9 6h2v2H9zM5 2h2v2H5zM5 10h2v2H5zM3 4h2v2H3zM3 8h2v2H3z"
+                            />
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
+                        id="reel-on"
+                        aria-label="Next template"
+                    >
+                        <svg
+                            class="arrow"
+                            viewBox="0 0 14 14"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M11 6h2v2h-2zM7 6h2v2H7zM3 6h2v2H3zM7 2h2v2H7zM7 10h2v2H7zM9 4h2v2H9zM9 8h2v2H9z"
+                            />
+                        </svg>
+                    </button>
+                </div>
+            </section>
+
+            <section class="download" id="download">
+                <div class="head">
+                    <h2>
+                        <span>Download</span> <span>Euclid %VITE_RELEASE%</span>
+                    </h2>
+                    <p>
+                        This is an early prerelease. The builds aren’t
+                        code-signed yet, so your system will warn you the first
+                        time you open one.
+                    </p>
+                </div>
+                <ul class="builds">
+                    <li class="build" id="build-windows">
+                        <div class="build-top">
+                            <h3>Windows</h3>
+                            <span>64-bit, 97 MB</span>
+                            <svg viewBox="0 0 200 200" aria-hidden="true">
+                                <circle cx="100" cy="100" r="80" />
+                                <circle cx="100" cy="116" r="64" />
+                                <circle cx="100" cy="132" r="48" />
+                                <circle cx="100" cy="148" r="32" />
+                            </svg>
+                        </div>
+                        <div class="build-foot">
+                            <p>
+                                If SmartScreen steps in, choose More info, then
+                                Run anyway.
+                            </p>
+                            <a
+                                class="button"
+                                href="https://github.com/ArivAfonso/euclid/releases/download/v%VITE_RELEASE%/Euclid_%VITE_RELEASE%_x64-setup.exe"
+                                aria-label="Download for Windows"
+                                ><svg
+                                    class="arrow"
+                                    viewBox="0 0 14 14"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M6 1h2v2H6zM6 5h2v2H6zM6 9h2v2H6zM2 5h2v2H2zM10 5h2v2h-2zM4 7h2v2H4zM8 7h2v2H8z"
+                                    /></svg
+                                >Download</a
+                            >
+                        </div>
+                    </li>
+                    <li class="build" id="build-mac">
+                        <div class="build-top">
+                            <h3>macOS</h3>
+                            <span>Apple silicon, 97 MB</span>
+                            <svg viewBox="0 0 200 200" aria-hidden="true">
+                                <circle cx="72" cy="104" r="56" />
+                                <circle cx="128" cy="104" r="56" />
+                                <path d="M72 104H128L100 55.5Z" class="solid" />
+                            </svg>
+                        </div>
+                        <div class="build-foot">
+                            <p>
+                                If it’s blocked, open System Settings, Privacy
+                                &amp; Security, and choose Open Anyway.
+                            </p>
+                            <a
+                                class="button"
+                                href="https://github.com/ArivAfonso/euclid/releases/download/v%VITE_RELEASE%/Euclid_%VITE_RELEASE%_aarch64.dmg"
+                                aria-label="Download for macOS"
+                                ><svg
+                                    class="arrow"
+                                    viewBox="0 0 14 14"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M6 1h2v2H6zM6 5h2v2H6zM6 9h2v2H6zM2 5h2v2H2zM10 5h2v2h-2zM4 7h2v2H4zM8 7h2v2H8z"
+                                    /></svg
+                                >Download</a
+                            >
+                        </div>
+                    </li>
+                    <li class="build" id="build-linux">
+                        <div class="build-top">
+                            <h3>Linux</h3>
+                            <span>AppImage, 172 MB</span>
+                            <svg viewBox="0 0 200 200" aria-hidden="true">
+                                <circle cx="100" cy="102" r="80" />
+                                <path
+                                    d="M100 22L176.1 77.3L147 166.7L53 166.7L23.9 77.3ZM100 22L147 166.7L23.9 77.3L176.1 77.3L53 166.7Z"
+                                />
+                            </svg>
+                        </div>
+                        <div class="build-foot">
+                            <p>
+                                Make it executable with <code>chmod +x</code>,
+                                then run it.
+                            </p>
+                            <a
+                                class="button"
+                                href="https://github.com/ArivAfonso/euclid/releases/download/v%VITE_RELEASE%/Euclid_%VITE_RELEASE%_amd64.AppImage"
+                                aria-label="Download for Linux"
+                                ><svg
+                                    class="arrow"
+                                    viewBox="0 0 14 14"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M6 1h2v2H6zM6 5h2v2H6zM6 9h2v2H6zM2 5h2v2H2zM10 5h2v2h-2zM4 7h2v2H4zM8 7h2v2H8z"
+                                    /></svg
+                                >Download</a
+                            >
+                        </div>
+                    </li>
+                </ul>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <div class="slab">
+                <p>Free software under the GNU AGPL, version 3</p>
+                <nav aria-label="Footer">
+                    <a href="https://github.com/ArivAfonso/euclid"
+                        >Source code</a
+                    >
+                    <a href="https://github.com/ArivAfonso/euclid/releases"
+                        >All releases</a
+                    >
+                    <a href="https://github.com/ArivAfonso/euclid/issues"
+                        >Report a problem</a
+                    >
+                    <a
+                        href="https://github.com/ArivAfonso/euclid/blob/main/LICENSE.md"
+                        >Licence</a
+                    >
+                </nav>
+                <div class="wordmark" aria-hidden="true">Euclid</div>
+            </div>
+        </footer>
+
+        <script type="module" src="/src/main.ts"></script>
+    </body>
+</html>
