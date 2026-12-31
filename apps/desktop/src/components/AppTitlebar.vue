@@ -740,7 +740,7 @@ const handleReportBug = () => {
 const handleAbout = async () => {
   const info = await getAppInfo().catch(() => undefined)
   const lines = [
-    `Euclid Canvas Editor v${info?.appVersion ?? '0.2.0'}`,
+    `Euclid Canvas Editor v${info?.appVersion ?? '0.2.1'}`,
     ...(info?.versions ?? []).map(([name, version]) => `${name}: ${version}`),
   ]
   toast({ title: 'About Euclid', description: lines.join('\n') })

@@ -12,7 +12,7 @@
   <a href="https://github.com/ArivAfonso/euclid"><img src="https://img.shields.io/github/stars/ArivAfonso/euclid?style=flat&logo=github&color=181717" alt="GitHub stars" /></a>
   <a href="https://github.com/ArivAfonso/euclid/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ArivAfonso/euclid?style=flat&color=green" alt="License" /></a>
   <br />
-  <img src="https://img.shields.io/badge/version-0.2.0-181717?style=flat&logo=github&logoColor=white" alt="Version 0.2.0" />
+  <img src="https://img.shields.io/badge/version-0.2.1-181717?style=flat&logo=github&logoColor=white" alt="Version 0.2.1" />
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat&logo=tauri&logoColor=white" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/Vue-3-42B883?style=flat&logo=vuedotjs&logoColor=white" alt="Vue 3" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white" alt="TypeScript" />
