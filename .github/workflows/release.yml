@@ -187,3 +187,13 @@ jobs:
           files: release-assets/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  homepage:
+    name: Update homepage downloads
+    needs: publish
+    # Draft releases are picked up when you publish them
+    if: ${{ !inputs.draft && !inputs.prerelease }}
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/homepage-release.yml

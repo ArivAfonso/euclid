@@ -9,6 +9,8 @@ This repository intentionally does **not** publish on pushes or every commit. Re
 5. Start the workflow. GitHub builds Windows, macOS, and Linux in parallel and uploads all installers to the release.
 6. If the release was created as a draft, review its notes/assets on GitHub and click **Publish release** when ready.
 
+Once a release is published (not a prerelease), `homepage-release.yml` commits its version to `VITE_RELEASE` in `apps/homepage/.env` and redeploys the homepage. Pull that commit before your next push. The workflow needs permission to push to the default branch, so a branch protection rule or ruleset there must let GitHub Actions through.
+
 The workflow uses the repository-provided `GITHUB_TOKEN`; no personal access token is required. The GitHub repository must allow Actions to create releases, and the workflow permissions must remain set to `contents: write`. Published releases use tags in the form `v<version>`, for example `v0.2.0`.
 
 ## One-time setup

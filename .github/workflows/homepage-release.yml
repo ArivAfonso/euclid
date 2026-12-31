@@ -1,0 +1,64 @@
+name: Point homepage at latest release
+
+# Sets VITE_RELEASE in apps/homepage/.env to the newest published release, then
+# redeploys the homepage.
+on:
+  # A draft release published by hand
+  release:
+    types: [published]
+  # release.yml publishing without a draft. Releases made with GITHUB_TOKEN don't
+  # raise the 'release' event, so it has to call this itself.
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: homepage-release
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update VITE_RELEASE
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          # A release event would otherwise check out the tag
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Commit the latest release version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 'latest' skips drafts and prereleases, and publishing an older
+          # release late doesn't move the homepage backwards
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          version=${tag#v}
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected latest release tag: $tag"
+            exit 1
+          fi
+
+          sed -i "s/^VITE_RELEASE=.*/VITE_RELEASE=$version/" apps/homepage/.env
+          if git diff --quiet; then
+            echo "Homepage already points at $version"
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Point homepage downloads at v$version" apps/homepage/.env
+          git push
+
+      # A push made with GITHUB_TOKEN doesn't start pages.yml by itself. This
+      # runs even without a new commit, so a rerun can retry a failed deploy.
+      - name: Redeploy the homepage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
