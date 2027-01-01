@@ -192,7 +192,7 @@ jobs:
     name: Update homepage downloads
     needs: publish
     # Draft releases are picked up when you publish them
-    if: ${{ !inputs.draft && !inputs.prerelease }}
+    if: ${{ !inputs.draft }}
     permissions:
       contents: write
       actions: write

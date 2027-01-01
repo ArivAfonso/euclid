@@ -1,7 +1,8 @@
 name: Point homepage at latest release
 
 # Sets VITE_RELEASE in apps/homepage/.env to the newest published release, then
-# redeploys the homepage.
+# redeploys the homepage. Releases marked as prerelease count too; versions with
+# a suffix (0.3.0-beta.1) don't.
 on:
   # A draft release published by hand
   release:
@@ -35,12 +36,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # 'latest' skips drafts and prereleases, and publishing an older
-          # release late doesn't move the homepage backwards
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          version=${tag#v}
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Unexpected latest release tag: $tag"
+          # Not releases/latest: GitHub leaves prereleases out of that, and answers
+          # "Not Found" when there is nothing else. The highest version is taken, so
+          # publishing an older release late doesn't move the homepage backwards.
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name')
+          version=$(sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' <<< "$tags" | sort -V | tail -n 1)
+          if [ -z "$version" ]; then
+            echo "::error::No published release with a version like v1.2.3"
             exit 1
           fi
 
